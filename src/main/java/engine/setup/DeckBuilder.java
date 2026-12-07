@@ -6,7 +6,9 @@ import engine.player.Player;
 
 public class DeckBuilder {
     /**
-     * Builds the main deck for a player by adding a list of cards to the player's deck and shuffling it.
+     * Builds the main deck for a player by adding a list of cards to the player's deck.
+     * The deck is not shuffled here: {@link GameSetup#initializeGame()} shuffles it with
+     * the game's seeded random source once the GameState exists.
      * @param player The player for whom the main deck is being built.
      * @param cardList A list of cards to be added to the player's main deck.
      */
@@ -15,7 +17,6 @@ public class DeckBuilder {
         for (Card card : cardList) {
             player.getDeck().add(card);
         }
-        player.getDeck().shuffle();
     }
     /**
      * Builds the Don deck for a player by adding a list of Don cards to the player's Don deck.

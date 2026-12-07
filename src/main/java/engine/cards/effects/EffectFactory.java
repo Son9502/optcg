@@ -83,7 +83,7 @@ public class EffectFactory {
                         else                                         c.addCostModifier(costVal);
                     });
                 }
-                case SHUFFLE_DECK -> source.getDeck().shuffle();
+                case SHUFFLE_DECK -> gameState.shuffle(source);
                 case GRANT_KEYWORD -> {
                     if (effectData.keyword() != null) {
                         boolean permanent = effectData.duration() == Duration.WHILE_IN_PLAY;

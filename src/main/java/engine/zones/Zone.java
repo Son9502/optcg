@@ -68,9 +68,17 @@ public class Zone {
         card.setZone(null);
         return card;
     }
-    public void shuffle() {
+    /**
+     * Shuffles this zone using the given random source. There is deliberately no
+     * no-argument version: every shuffle in a game goes through the GameState's
+     * seeded Random (see {@link engine.core.GameState#getRandom()}), so a game can
+     * be replayed exactly from its seed.
+     *
+     * @param random the random source to shuffle with
+     */
+    public void shuffle(java.util.Random random) {
         List<Card> tempList = new ArrayList<>(cards);
-        java.util.Collections.shuffle(tempList);
+        java.util.Collections.shuffle(tempList, random);
         cards.clear();
         cards.addAll(tempList);
     }

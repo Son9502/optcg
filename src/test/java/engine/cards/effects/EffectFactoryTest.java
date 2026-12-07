@@ -148,29 +148,42 @@ class EffectFactoryTest {
         assertEquals(2, source.getDeck().getCards().size(), "Shuffling should not change number of cards in deck");
     }
 
-    @Test
-    void shuffle_randomizesCardOrder() {
-        // Note: This test is not guaranteed to pass (there's a very small chance the
-        // order is the same after shuffling),
-        // but it should be sufficient to catch if the shuffle method is not randomizing
-        // at all.
-        Card c1 = makeCharCard(source, 3000, 0);
-        Card c2 = makeCharCard(source, 4000, 0);
-        Card c3 = makeCharCard(source, 5000, 0);
-        gs.moveCard(c1, source.getDeck());
-        gs.moveCard(c2, source.getDeck());
-        gs.moveCard(c3, source.getDeck());
-
-        List<String> originalOrder = List.of(c1.getCardId(), c2.getCardId(), c3.getCardId());
-
+    /** Puts 10 distinct cards in a fresh player's deck and shuffles it with a game seeded with {@code seed}. */
+    private List<String> deckOrderAfterSeededShuffle(long seed) {
+        Player p1 = new Player("p1");
+        Player p2 = new Player("p2");
+        GameState seeded = new GameState(p1, p2, seed);
+        for (int i = 0; i < 10; i++) {
+            seeded.moveCard(makeCharCard(p1, 1000 * (i + 1), 0), p1.getDeck());
+        }
         EffectFactory.build(eff(EffectType.SHUFFLE_DECK, 0, null, null, null, null, null), null)
-                .apply(gs, source);
-
-        List<String> newOrder = source.getDeck().getCards().stream()
-                .map(Card::getCardId).toList();
-
-        assertNotEquals(originalOrder, newOrder, "Shuffling should change the order of cards in the deck");
+                .apply(seeded, p1);
+        return p1.getDeck().getCards().stream().map(Card::getCardId).toList();
     }
+
+    @Test
+    void shuffle_sameSeed_sameOrder() {
+        assertEquals(deckOrderAfterSeededShuffle(42L), deckOrderAfterSeededShuffle(42L),
+                "The same seed must always produce the same deck order");
+    }
+
+    @Test
+    void shuffle_changesCardOrder() {
+        // Deterministic: seed 42 is a fixed input, so this either always passes or always
+        // fails. With 10 cards an unshuffled deck is 1 order in 3,628,800.
+        List<String> unshuffled = new java.util.ArrayList<>();
+        for (int i = 0; i < 10; i++) unshuffled.add("c-char-" + 1000 * (i + 1));
+
+        assertNotEquals(unshuffled, deckOrderAfterSeededShuffle(42L),
+                "Shuffling should change the order of cards in the deck");
+    }
+
+    @Test
+    void shuffle_differentSeeds_differentOrders() {
+        assertNotEquals(deckOrderAfterSeededShuffle(1L), deckOrderAfterSeededShuffle(2L),
+                "Different seeds should give different deck orders");
+    }
+
     // ── DRAW ────────────────────────────────────────────────────────────────────
 
     @Test

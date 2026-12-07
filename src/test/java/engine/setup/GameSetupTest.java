@@ -37,6 +37,27 @@ public class GameSetupTest {
         }
     }
 
+    /** Sets up a fresh game with the given seed, deals both hands and returns player 1's hand as card IDs. */
+    private java.util.List<String> openingHandForSeed(long seed) {
+        Player p1 = new Player("player_1");
+        Player p2 = new Player("player_2");
+        populateDeck(p1, 50);
+        populateDeck(p2, 50);
+        new GameSetup(new GameState(p1, p2, seed)).initializeGame();
+        return p1.getHand().getCards().stream().map(c -> c.getCardId()).toList();
+    }
+
+    @Test
+    void initializeGame_sameSeed_sameOpeningHand() {
+        assertEquals(openingHandForSeed(7L), openingHandForSeed(7L),
+                "A game replayed from the same seed must deal the same opening hand");
+    }
+
+    @Test
+    void gameState_recordsSeed() {
+        assertEquals(7L, new GameState(player1, player2, 7L).getSeed());
+    }
+
     @Test
     void testGameSetup() {
         populateDeck(player1, 50);
