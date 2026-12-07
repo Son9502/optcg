@@ -54,7 +54,7 @@
 
 ## Phase 2 complete — 370 tests green, 1903/2322 cards fully playable
 
-Deferred engine work moved to `memory/phase3.md`. Next phase: `memory/phase2.5.md` (Tmux UI + IPC layer).
+Deferred engine work moved to `documentation/planning/phase3.md`. Next phase: `documentation/planning/phase2.5.md` (Tmux UI + IPC layer).
 
 ---
 

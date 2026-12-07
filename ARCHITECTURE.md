@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how `optcg` is put together: the two subsystems in the repo, how a card goes from scraped text to a runtime object, how a turn actually executes, and the invariants that keep those pieces from drifting apart. For feature status and what's left to build, see [README.md](README.md)'s Roadmap and `memory/phase3.md`; for what "minimum shippable product" concretely means, see [MVP.md](MVP.md) — this file is about structure, not progress or scope.
+This document describes how `optcg` is put together: the two subsystems in the repo, how a card goes from scraped text to a runtime object, how a turn actually executes, and the invariants that keep those pieces from drifting apart. For feature status and what's left to build, see [ROADMAP.md](ROADMAP.md) and [documentation/planning/phase3.md](documentation/planning/phase3.md); for what "minimum shippable product" concretely means, see [MVP.md](MVP.md) — this file is about structure, not progress or scope.
 
 ---
 
@@ -38,7 +38,7 @@ CardCompatibilityReport / LexerCoverageReport / CsvGenerator
       write reports to csv/. Never imported by engine/.
 ```
 
-Key point: `CardCompiler` is the only place that writes `compiled/`. If `CardCompatibilityReport` or `CardDatabase` ever report numbers that look implausibly low, the fix is almost always "re-run `CardCompiler`," not "the engine regressed" — `compiled/` is a local build artifact (gitignored), and it can quietly go stale relative to the current `AbilityData`/`EffectData` schema if raw data changes or the compiler's output shape changes but the directory isn't regenerated. See the note at the bottom of `memory/phase3.md` for a concrete instance of this.
+Key point: `CardCompiler` is the only place that writes `compiled/`. If `CardCompatibilityReport` or `CardDatabase` ever report numbers that look implausibly low, the fix is almost always "re-run `CardCompiler`," not "the engine regressed" — `compiled/` is a local build artifact (gitignored), and it can quietly go stale relative to the current `AbilityData`/`EffectData` schema if raw data changes or the compiler's output shape changes but the directory isn't regenerated. See the note at the bottom of `documentation/planning/phase3.md` for a concrete instance of this.
 
 `Parser` (top-level, not in `tools/`'s sub-namespace despite living in `tools/`) is the bridge: it's what `CardCompiler` calls per-card, and it's also unit-tested directly (`ParserTest`) independent of the file-writing side of the pipeline.
 
@@ -91,7 +91,7 @@ Card / Leader / DonCard  (the runtime, mutable, owned-by-a-player instance)
 played onto a Zone (Deque-backed: add()=addFirst/top, draw()=removeFirst/top, addBottom()=addLast)
 ```
 
-`GameFactory`/`DeckBuilder` currently build the 12 synthetic single/dual-color test decks directly (not yet sourced from `CardDatabase` — see `memory/phase3.md` item 9), so today's actual games never exercise the `CardDatabase` load path. `CardCompatibilityReport` is the only thing currently exercising full-database loading end-to-end.
+`GameFactory`/`DeckBuilder` currently build the 12 synthetic single/dual-color test decks directly (not yet sourced from `CardDatabase` — see `documentation/planning/phase3.md` item 9), so today's actual games never exercise the `CardDatabase` load path. `CardCompatibilityReport` is the only thing currently exercising full-database loading end-to-end.
 
 ---
 
@@ -206,4 +206,4 @@ src/
 
 ## Testing shape
 
-Tests mirror the package layout under `src/test/java/` (`engine.battle`, `engine.core`, `engine.cards.effects`, `tools`, …) and are unit-level: each test exercises one class's behavior in isolation (battle resolution math, a single `EffectFactory` case, turn-phase transitions). There is currently no test that plays a full game via `CliController`/`GameEngine` end-to-end to a win condition — that's a deliberate gap, not an oversight; see the README's "Honest Status"-equivalent notes before treating unit-green as "the game works."
+Tests mirror the package layout under `src/test/java/` (`engine.battle`, `engine.core`, `engine.cards.effects`, `tools`, …) and are unit-level: each test exercises one class's behavior in isolation (battle resolution math, a single `EffectFactory` case, turn-phase transitions). There is currently no test that plays a full game via `CliController`/`GameEngine` end-to-end to a win condition — that's a deliberate gap, not an oversight; see the README's Current Status before treating unit-green as "the game works."
