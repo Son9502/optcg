@@ -1,5 +1,7 @@
 # One Piece Virtual TCG — `optcg`
 
+[![Tests](https://github.com/Son9502/optcg/actions/workflows/test.yml/badge.svg)](https://github.com/Son9502/optcg/actions/workflows/test.yml)
+
 A Java-based digital engine for the One Piece Card Game (OPTCG), built primarily as a **text-based learning and practice tool** for new and returning players. It has four goals:
 
 1. **Play the game correctly:** full games in the terminal against an AI opponent whose difficulty can be tuned.

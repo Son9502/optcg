@@ -151,7 +151,7 @@ public class ZoneTest {
         deck.add(card1);
         deck.add(card2);
         deck.add(card3);
-        deck.shuffle();
+        deck.shuffle(new java.util.Random(42));
         assertTrue(deck.getCards().contains(card1));
         assertTrue(deck.getCards().contains(card2));
         assertTrue(deck.getCards().contains(card3));

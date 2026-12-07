@@ -15,6 +15,7 @@ import engine.zones.ZoneType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 public class GameState {
     private Player player1;
@@ -56,11 +57,39 @@ public class GameState {
         this.modalSelector = ms;
     }
 
+    /** Seed for every shuffle in this game; recorded so the game can be replayed. */
+    private final long seed;
+    private final Random random;
+
+    /**
+     * Creates a game with a fresh random seed. The seed is still recorded and
+     * available from {@link #getSeed()}.
+     */
     public GameState(Player player1, Player player2) {
+        this(player1, player2, new Random().nextLong());
+    }
+
+    /**
+     * Creates a game whose shuffles are fully determined by {@code seed}: the same
+     * seed and the same decisions produce the same game.
+     */
+    public GameState(Player player1, Player player2, long seed) {
         this.player1 = player1;
         this.player2 = player2;
         this.gameOver = false;
         this.winner = null;
+        this.seed = seed;
+        this.random = new Random(seed);
+    }
+
+    /** The seed this game's shuffles were derived from. */
+    public long getSeed() {
+        return seed;
+    }
+
+    /** The game's single random source. Use this for anything random in a game. */
+    public Random getRandom() {
+        return random;
     }
 
     /**
@@ -155,7 +184,7 @@ public class GameState {
      *               whose deck will be randomized.
      */
     public void shuffle(Player player) {
-        player.getDeck().shuffle();
+        player.getDeck().shuffle(random);
     }
 
     /**

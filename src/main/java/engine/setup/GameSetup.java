@@ -30,7 +30,7 @@ public class GameSetup {
         player.getHand().clear();
 
         // Shuffle the deck after returning cards
-        player.getDeck().shuffle();
+        gameState.shuffle(player);
 
         // Draw new hand (e.g., 5 cards)
         player.getHand().add(player.getDeck().draw(5));
