@@ -95,4 +95,4 @@ You're welcome to use AI coding tools. Please say so in the PR description, and 
 
 ## Code of conduct
 
-Be kind and assume good faith. Harassment or personal attacks aren't tolerated, and the maintainer may remove comments, close issues or block accounts to keep things civil.
+Be kind and assume good faith. Harassment or personal attacks aren't tolerated, and the maintainer may remove comments, close issues or block accounts to keep things civil. Everyone taking part agrees to the [Code of Conduct](CODE_OF_CONDUCT.md), which also explains how to report a problem.
