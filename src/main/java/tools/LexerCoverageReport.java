@@ -17,6 +17,10 @@ import java.util.stream.Collectors;
  * Output files (written to csv/):
  *   - manual_overrides_generic.csv — generic rows that had unknown tokens
  *   - manual_overrides_unique.csv  — unique rows that had unknown tokens
+ *     (no card text: these two are committed, so they hold effect_type, trigger
+ *     and unknown_tokens only)
+ *   - manual_overrides_{generic,unique}_examples.csv — the same rows plus the
+ *     example ability text; local only (csv/ is gitignored), never commit them
  *
  * Run from the project root, e.g.:
  *   mvn exec:java -Dexec.mainClass="tools.LexerCoverageReport"
@@ -38,8 +42,10 @@ public class LexerCoverageReport {
         scan("GENERIC", Path.of(CSV_DIR + "effect_templates_generic.csv"), genericManual, genericFreq);
         scan("UNIQUE",  Path.of(CSV_DIR + "effect_templates_unique.csv"),  uniqueManual,  uniqueFreq);
 
-        writeManualOverrides(CSV_DIR + "manual_overrides_generic.csv", genericManual);
-        writeManualOverrides(CSV_DIR + "manual_overrides_unique.csv",  uniqueManual);
+        writeManualOverrides(CSV_DIR + "manual_overrides_generic.csv", genericManual, false);
+        writeManualOverrides(CSV_DIR + "manual_overrides_unique.csv",  uniqueManual,  false);
+        writeManualOverrides(CSV_DIR + "manual_overrides_generic_examples.csv", genericManual, true);
+        writeManualOverrides(CSV_DIR + "manual_overrides_unique_examples.csv",  uniqueManual,  true);
 
         System.out.println("\nTop unknown tokens [GENERIC]:");
         printTopUnknowns(genericFreq, 15);
@@ -50,6 +56,7 @@ public class LexerCoverageReport {
         System.out.println("\nManual override files written to csv/:");
         System.out.printf("  csv/manual_overrides_generic.csv  (%d rows)%n", genericManual.size());
         System.out.printf("  csv/manual_overrides_unique.csv   (%d rows)%n", uniqueManual.size());
+        System.out.println("  (+ *_examples.csv with card text, local only)");
     }
 
     // ── Core scan ─────────────────────────────────────────────────────────────
@@ -109,14 +116,27 @@ public class LexerCoverageReport {
 
     // ── Output helpers ────────────────────────────────────────────────────────
 
-    private static void writeManualOverrides(String filename, List<String[]> rows)
-            throws IOException {
+    /**
+     * Writes one manual-override CSV. Rows are {effect_type, trigger, example, unknown_tokens}.
+     * With {@code includeExample} false the example ability text is left out, so the file
+     * holds no card text and is safe to commit.
+     */
+    private static void writeManualOverrides(String filename, List<String[]> rows,
+                                             boolean includeExample) throws IOException {
         try (PrintWriter pw = new PrintWriter(new FileWriter(filename))) {
-            pw.println("effect_type,trigger,example,unknown_tokens");
-            for (String[] row : rows) {
-                pw.printf("%s,%s,%s,%s%n",
-                        csvQuote(row[0]), csvQuote(row[1]),
-                        csvQuote(row[2]), csvQuote(row[3]));
+            if (includeExample) {
+                pw.println("effect_type,trigger,example,unknown_tokens");
+                for (String[] row : rows) {
+                    pw.printf("%s,%s,%s,%s%n",
+                            csvQuote(row[0]), csvQuote(row[1]),
+                            csvQuote(row[2]), csvQuote(row[3]));
+                }
+            } else {
+                pw.println("effect_type,trigger,unknown_tokens");
+                for (String[] row : rows) {
+                    pw.printf("%s,%s,%s%n",
+                            csvQuote(row[0]), csvQuote(row[1]), csvQuote(row[3]));
+                }
             }
         }
     }

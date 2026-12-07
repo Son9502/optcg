@@ -4,9 +4,9 @@
 
 | # | Item | Status | Notes |
 |---|------|--------|-------|
-| 1 | `MAIN` trigger dispatch (231 cards) | pending | Event `[Main]` effect cards — largest single unlock. `CliController.runMainPhases()` needs a "Play Event" path that calls `am.dispatch(Trigger.MAIN, card, player)` after moving card to trash. |
-| 2 | `OPPONENTS_ATTACK` trigger dispatch (42 cards) | pending | `[On Your Opponent's Attack]` fires after opponent's `WHEN_ATTACKING` resolves. Add `am.dispatchAll(Trigger.OPPONENTS_ATTACK, defender, defender)` in `BattleSystem` after attacker's WHEN_ATTACKING dispatch. |
-| 3 | `ON_BLOCK` trigger dispatch (11 cards) | pending | `[On Block]` fires when player declares a Blocker. Hook in `BattleSystem` after blocker is declared, before battle resolves. |
+| 1 | `MAIN` trigger dispatch (298 cards) | pending | Event `[Main]` effect cards — largest single unlock. `CliController.runMainPhases()` needs a "Play Event" path that calls `am.dispatch(Trigger.MAIN, card, player)` after moving card to trash. |
+| 2 | `OPPONENTS_ATTACK` trigger dispatch (56 cards) | pending | `[On Your Opponent's Attack]` fires after opponent's `WHEN_ATTACKING` resolves. Add `am.dispatchAll(Trigger.OPPONENTS_ATTACK, defender, defender)` in `BattleSystem` after attacker's WHEN_ATTACKING dispatch. |
+| 3 | `ON_BLOCK` trigger dispatch (12 cards) | pending | `[On Block]` fires when player declares a Blocker. Hook in `BattleSystem` after blocker is declared, before battle resolves. |
 | 4 | `WHILE_IN_PLAY` recalculate-on-query layer | pending | `getPowerWithEffects()` should scan all field cards for active continuous-effect abilities on each call instead of reading stale `bonusPowerPermanent`. Once this is done, items 4+5 from Future Rescoping collapse into one fix. |
 | 5 | Replacement effects ("if this would be K.O.'d… instead") | pending | Needs an interrupt hook in `BattleSystem` and `GameState` that queries all field cards for active replacement-effect abilities before applying the action. |
 
@@ -21,7 +21,7 @@
 
 ## Note on GUI
 
-*(2026-11-15: the GUI is now **v2 — Play in the browser**, a web client instead of JavaFX; Phase 3's engine items are now scoped to the v1 starter decks — see MVP.md item 3.)* JavaFX GUI moved to **Phase 5** (Battle Mode). An existing OPTCG sim already covers the "play a game visually" use case; the engine + training work in Phases 3–4 are more valuable first. The IPC socket layer from Phase 2.5 makes the GUI swap trivial when Phase 5 arrives — it's a renderer drop-in, not a re-architecture.
+*(2026-11-15: the GUI is now **v2 — Play in the browser**, a web client instead of JavaFX; Phase 3's engine items are now scoped to the v1 starter decks — see [MVP.md](../../MVP.md) item 3.)* JavaFX GUI moved to **Phase 5** (Battle Mode). An existing OPTCG sim already covers the "play a game visually" use case; the engine + training work in Phases 3–4 are more valuable first. The IPC socket layer from Phase 2.5 makes the GUI swap trivial when Phase 5 arrives — it's a renderer drop-in, not a re-architecture.
 
 ---
 

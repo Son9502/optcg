@@ -1,0 +1,39 @@
+name: Card behaves incorrectly
+description: A card's ability does the wrong thing, or nothing, in a game.
+labels: ["card-bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please refer to the card by **ID and name only**: don't paste its full card text or images (see CONTRIBUTING.md).
+  - type: input
+    id: card
+    attributes:
+      label: Card ID and name
+      placeholder: "OP01-001 Roronoa Zoro"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+      description: A § reference to the Comprehensive Rules helps a lot, if you have one.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What the engine did
+      description: Paste the relevant CLI output if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce
+      description: The deck, the board state, and what you chose in the menus.
+  - type: input
+    id: report
+    attributes:
+      label: CardCompatibilityReport flags for this card (if any)
+      placeholder: "none / EMPTY_ABILITY / UNKNOWN_TOKENS: ..."

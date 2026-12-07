@@ -1,0 +1,96 @@
+# Contributing to optcg
+
+Thanks for your interest. This is a personal learning and portfolio project, built in the open. Some areas are open to contributions and some are kept for the maintainer. Please read this page before you start, so your time isn't wasted.
+
+## What's open, and what isn't
+
+**Contributions welcome:**
+- **Card bug reports**: a card that does the wrong thing in a game. Use the *Card behaves incorrectly* issue template.
+- **Parser coverage**: cards that `CardCompatibilityReport` flags as `UNKNOWN_TOKENS` or `EMPTY_ABILITY`. These fixes live in `tools/` (`EffectTables`, `EffectLexer`, `EffectParser`), each one is small, and the report tells you when it's done.
+- **Scripted card tests**: tests that play a specific card and check the result.
+- **Rules clarifications**: corrections to [documentation/rules.md](documentation/rules.md), each backed by a § reference to the [Comprehensive Rules](https://en.onepiece-cardgame.com/pdf/rule_comprehensive.pdf).
+- **Docs**: typos, broken links, unclear explanations.
+
+Issues labelled **`good first issue`** or **`help wanted`** are ready to pick up. Comment on the issue before you start, so two people don't do the same work.
+
+**Not open to outside contributions (for now):**
+- The v1 core: the `PlayerController` layer, the legal-move list, the AI opponent, difficulty levels and the move advisor. These issues carry the **`maintainer`** label. The project's [DEVLOG.md](DEVLOG.md) records which parts were designed and written by hand, and these are among them.
+- Large refactors of `engine/`. Please open an issue to discuss them first. The controller layer (v1 item 1) will change how every decision is made, and work done before it lands will likely need redoing.
+
+If you're not sure where something falls, open an issue and ask.
+
+## The one hard rule: no card text, no card art
+
+"One Piece Card Game," its card names, text and art belong to Bandai. This repo ships **code and card IDs only**. Please don't commit:
+
+- scraped or compiled card data (`raw/`, `compiled/` and the generated CSVs are gitignored for this reason)
+- card images or scans
+- decklists that include card text (a list of card IDs such as `OP01-001` is fine)
+- copies of Bandai's rule documents (link to them instead)
+
+In issues and tests, refer to cards by ID and name. A test may quote the single ability line it's testing, but no more than that.
+
+PRs that add bulk card data or art will be closed.
+
+## Getting set up
+
+**Prerequisites:** Java 21+ and Maven 3.8+.
+
+```bash
+git clone https://github.com/Son9502/optcg.git
+cd optcg
+mvn test
+```
+
+The game runs without card data (it uses synthetic decks), but most parser and coverage work needs it. To fetch and compile it locally:
+
+```bash
+mvn exec:java -Dexec.mainClass="tools.CardScraper"
+mvn exec:java -Dexec.mainClass="tools.CardCompiler"
+mvn exec:java -Dexec.mainClass="tools.CardCompatibilityReport"   # writes csv/card_compatibility_report.csv
+```
+
+The [card pipeline doc](documentation/card-pipeline.md) explains each step and what each report flag means. [ARCHITECTURE.md](ARCHITECTURE.md) explains how `tools/` and `engine/` fit together. Read it before changing anything that crosses the compiled-JSON boundary between them.
+
+## Tests
+
+`mvn test` runs the whole suite. Some `CardDatabaseTest` cases need compiled card data and skip themselves (via `assumeTrue`) when it isn't there, so a clean checkout passes without it.
+
+Tests mirror the package layout under `src/test/java/`:
+
+| Test class | Covers |
+|---|---|
+| `BattleHandlerTest` | Attackers, targets, battle resolution, keyword semantics |
+| `AbilityManagerTest` | Trigger dispatch, DON!! conditions, once-per-turn, activation costs |
+| `TurnManagerTest` | Phase transitions, turn count, DON draws, opponent's-turn dispatch |
+| `GameStateTest` | Draw, trash, play card, life, refresh, cost payment, field/stage limits |
+| `GameSetupTest` | Initialization, mulligan, life setup |
+| `CardTest` | Rest/activate, DON attach/detach, summoning sickness, granted keywords |
+| `EffectFactoryTest` | Every `EffectType`, targets, conditions, durations |
+| `DeckTest`, `ZoneTest`, `PlayerTest` | Zones and player setup |
+| `CardDatabaseTest` | Card loading and lookups (partly data-dependent) |
+| `GameFactoryTest` | The synthetic decks |
+| `ParserTest`, `EffectLexerTest`, `EffectParserTest`, `TokenTest` | The card-text pipeline |
+
+Every PR that changes behavior should add or update a test. For a card bug, the best PR has a failing test that reproduces it, then the fix.
+
+## Making a change
+
+1. Fork the repo and create a branch from `main` (`fix/op05-091-on-play`, `parser/unknown-token-treat`, and so on).
+2. Keep each PR to one change. A parser fix and a refactor go in separate PRs.
+3. Run `mvn test`. If you touched `tools/`, re-run `CardCompiler` and `CardCompatibilityReport` and put the before/after counts in the PR description.
+4. Write the commit message as `type: what changed`, e.g. `fix: dispatch ON_BLOCK after a Blocker is declared` or `docs: fix broken link in card-pipeline.md`.
+5. Open the PR and link the issue it closes.
+
+## Using AI tools
+
+You're welcome to use AI coding tools. Please say so in the PR description, and roughly what they did. This project keeps an honest record of what was AI-assisted (see [DEVLOG.md](DEVLOG.md)), and that only works if contributions are labelled too. You're responsible for understanding and testing everything you submit.
+
+## Reporting a bug
+
+- **A card does the wrong thing:** use the *Card behaves incorrectly* template. Give the card ID, what should happen (with a § reference if you can), and what the engine did.
+- **Anything else:** use the *Bug report* template, with steps to reproduce.
+
+## Code of conduct
+
+Be kind and assume good faith. Harassment or personal attacks aren't tolerated, and the maintainer may remove comments, close issues or block accounts to keep things civil.
