@@ -54,7 +54,7 @@ The [card pipeline doc](documentation/card-pipeline.md) explains each step and w
 
 ## Tests
 
-`mvn test` runs the whole suite. Some `CardDatabaseTest` cases need compiled card data and skip themselves (via `assumeTrue`) when it isn't there, so a clean checkout passes without it.
+`mvn test` runs the whole suite. GitHub Actions runs it on Java 21 for every pull request; please make sure it's green before asking for a review. Some `CardDatabaseTest` cases need compiled card data and skip themselves (via `assumeTrue`) when it isn't there, so a clean checkout passes without it.
 
 Tests mirror the package layout under `src/test/java/`:
 
@@ -72,7 +72,9 @@ Tests mirror the package layout under `src/test/java/`:
 | `GameFactoryTest` | The synthetic decks |
 | `ParserTest`, `EffectLexerTest`, `EffectParserTest`, `TokenTest` | The card-text pipeline |
 
-Every PR that changes behavior should add or update a test. For a card bug, the best PR has a failing test that reproduces it, then the fix.
+Every PR that changes behavior should add or update a test.
+
+Tests must give the same result on every run. Anything random in the engine goes through the game's seeded `Random` (`GameState.getRandom()`, or `gameState.shuffle(player)` for decks), so a test that needs a shuffle builds its `GameState` with a fixed seed: `new GameState(p1, p2, 42L)`. For a card bug, the best PR has a failing test that reproduces it, then the fix.
 
 ## Making a change
 
