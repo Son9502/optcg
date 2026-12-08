@@ -293,4 +293,63 @@ public class ParserTest {
         assertEquals("Trigger", abilities.get(0).trigger());
         assertNotNull(abilities.get(0).effect());
     }
+
+    // -------------------------------------------------------------------------
+    // Synthetic compound optional costs ("X and Y")
+    // -------------------------------------------------------------------------
+
+    @Test
+    void parse_syntheticCompoundCost_twoClauses_extractsCostAndEffect() {
+        List<ParsedAbility> abilities = Parser.parse(
+                "[Activate: Main] You may rest this Character and trash 1 card from hand: Draw 1 card.");
+
+        assertEquals(1, abilities.size());
+        ParsedAbility a = abilities.get(0);
+        assertEquals("Activate:Main", a.trigger());
+        assertNull(a.condition());
+        assertEquals("Optional: rest this Character and trash 1 card from hand", a.cost());
+        assertEquals("Draw 1 card.", a.effect());
+    }
+
+    @Test
+    void parse_syntheticCompoundCost_threeClauses_preservesAllClauses() {
+        List<ParsedAbility> abilities = Parser.parse(
+                "[On Play] You may rest 1 of your DON!! cards and trash 1 card from hand and return this Character to your hand: Draw 2 cards.");
+
+        assertEquals(1, abilities.size());
+        ParsedAbility a = abilities.get(0);
+        assertEquals("On Play", a.trigger());
+        assertNull(a.condition());
+        assertEquals("Optional: rest 1 of your DON!! cards and trash 1 card from hand and return this Character to your hand",
+                a.cost());
+        assertEquals("Draw 2 cards.", a.effect());
+    }
+
+    @Test
+    void parse_syntheticCompoundCost_withActivationCostAndCondition() {
+        List<ParsedAbility> abilities = Parser.parse(
+                "[Activate: Main] [Once Per Turn] (2) (You may rest the specified number of DON!! cards in your cost area.) " +
+                "You may rest this Character and trash 1 card from hand: If you have 2 or less Life cards, draw 1 card.");
+
+        assertEquals(1, abilities.size());
+        ParsedAbility a = abilities.get(0);
+        assertEquals("Activate:Main", a.trigger());
+        assertEquals("Once Per Turn; if you have 2 or less Life cards", a.condition());
+        assertEquals("(2) DON, Optional: rest this Character and trash 1 card from hand", a.cost());
+        assertEquals("If you have 2 or less Life cards, draw 1 card.", a.effect());
+    }
+
+    @Test
+    void parse_syntheticCompoundCost_caseInsensitiveAndPreserved() {
+        List<ParsedAbility> abilities = Parser.parse(
+                "[When Attacking] You may rest 2 of your DON!! cards AND trash this Character: " +
+                "Give up to 1 of your opponent's Characters -2000 power during this turn.");
+
+        assertEquals(1, abilities.size());
+        ParsedAbility a = abilities.get(0);
+        assertEquals("When Attacking", a.trigger());
+        assertNull(a.condition());
+        assertEquals("Optional: rest 2 of your DON!! cards AND trash this Character", a.cost());
+        assertEquals("Give up to 1 of your opponent's Characters -2000 power during this turn.", a.effect());
+    }
 }

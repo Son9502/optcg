@@ -342,4 +342,206 @@ class AbilityManagerTest {
         assertFalse(result, "Should return false when any cost cannot be paid");
         assertFalse(card.isRested(), "Card should not be rested (atomic failure — no partial payment)");
     }
+
+    private static Cost cost(Cost.CostType type, int amount) {
+        Cost c = new Cost();
+        c.type = type;
+        c.amount = amount;
+        return c;
+    }
+
+    // 1. DON_REST + TRASH_SELF
+
+    @Test
+    void payActivationCost_donRestAndTrashSelf_succeedsWhenBothPayable() {
+        Card card = TestUtils.makeCard(source, 2000);
+        gs.moveCard(card, source.getField());
+        DonCard don1 = new DonCard(source);
+        DonCard don2 = new DonCard(source);
+        gs.moveCard(don1, source.getField());
+        gs.moveCard(don2, source.getField());
+
+        boolean result = gs.payActivationCost(
+                source, List.of(cost(Cost.CostType.DON_REST, 2), cost(Cost.CostType.TRASH_SELF, 1)), card);
+
+        assertTrue(result);
+        assertTrue(don1.isRested());
+        assertTrue(don2.isRested());
+        assertFalse(source.getField().contains(card));
+        assertTrue(source.getTrash().contains(card));
+        assertTrue(source.getHand().isEmpty());
+        assertTrue(source.getLife().isEmpty());
+    }
+
+    @Test
+    void payActivationCost_donRestAndTrashSelf_atomicFailureWhenInsufficientActiveDon() {
+        Card card = TestUtils.makeCard(source, 2000);
+        gs.moveCard(card, source.getField());
+        DonCard activeDon = new DonCard(source);
+        DonCard restedDon = new DonCard(source);
+        restedDon.rest();
+        gs.moveCard(activeDon, source.getField());
+        gs.moveCard(restedDon, source.getField());
+
+        boolean result = gs.payActivationCost(
+                source, List.of(cost(Cost.CostType.DON_REST, 2), cost(Cost.CostType.TRASH_SELF, 1)), card);
+
+        assertFalse(result);
+        assertFalse(activeDon.isRested(), "Active DON should stay un-rested on failed payment");
+        assertTrue(restedDon.isRested());
+        assertTrue(source.getField().contains(card), "Source card should stay on field");
+        assertFalse(card.isRested());
+        assertTrue(source.getTrash().isEmpty());
+    }
+
+    // 2. TRASH + REST_SELF
+
+    @Test
+    void payActivationCost_trashAndRestSelf_succeedsWhenBothPayable() {
+        Card card = TestUtils.makeCard(source, 2000);
+        gs.moveCard(card, source.getField());
+        Card handCard1 = TestUtils.makeCard(source, 1000);
+        Card handCard2 = TestUtils.makeCard(source, 3000);
+        gs.moveCard(handCard2, source.getHand());
+        gs.moveCard(handCard1, source.getHand());
+
+        boolean result = gs.payActivationCost(
+                source, List.of(cost(Cost.CostType.TRASH, 1), cost(Cost.CostType.REST_SELF, 0)), card);
+
+        assertTrue(result);
+        assertTrue(card.isRested());
+        assertTrue(source.getField().contains(card));
+        assertEquals(List.of(handCard2), source.getHand().getCards());
+        assertEquals(List.of(handCard1), source.getTrash().getCards());
+    }
+
+    @Test
+    void payActivationCost_trashAndRestSelf_atomicFailureWhenInsufficientHand() {
+        Card card = TestUtils.makeCard(source, 2000);
+        gs.moveCard(card, source.getField());
+        Card handCard = TestUtils.makeCard(source, 1000);
+        gs.moveCard(handCard, source.getHand());
+
+        boolean result = gs.payActivationCost(
+                source, List.of(cost(Cost.CostType.TRASH, 2), cost(Cost.CostType.REST_SELF, 0)), card);
+
+        assertFalse(result);
+        assertEquals(List.of(handCard), source.getHand().getCards(), "Hand card should not be trashed");
+        assertTrue(source.getTrash().isEmpty());
+        assertFalse(card.isRested(), "Source card should remain un-rested");
+        assertTrue(source.getField().contains(card));
+    }
+
+    @Test
+    void payActivationCost_trashAndRestSelf_atomicFailureWhenSourceAlreadyRested() {
+        Card card = TestUtils.makeCard(source, 2000);
+        gs.moveCard(card, source.getField());
+        card.rest();
+        Card handCard = TestUtils.makeCard(source, 1000);
+        gs.moveCard(handCard, source.getHand());
+
+        boolean result = gs.payActivationCost(
+                source, List.of(cost(Cost.CostType.TRASH, 1), cost(Cost.CostType.REST_SELF, 0)), card);
+
+        assertFalse(result);
+        assertEquals(List.of(handCard), source.getHand().getCards(), "Hand card should remain untouched");
+        assertTrue(source.getTrash().isEmpty());
+        assertTrue(card.isRested());
+        assertTrue(source.getField().contains(card));
+    }
+
+    // 3. TRASH_SELF + LIFE_TO_HAND
+
+    @Test
+    void payActivationCost_trashSelfAndLifeToHand_succeedsWhenBothPayable() {
+        Card card = TestUtils.makeCard(source, 2000);
+        gs.moveCard(card, source.getField());
+        Card bottomLife = TestUtils.makeCard(source, 1000);
+        Card topLife = TestUtils.makeCard(source, 3000);
+        gs.moveCard(bottomLife, source.getLife());
+        gs.moveCard(topLife, source.getLife());
+
+        boolean result = gs.payActivationCost(
+                source, List.of(cost(Cost.CostType.TRASH_SELF, 1), cost(Cost.CostType.LIFE_TO_HAND, 1)), card);
+
+        assertTrue(result);
+        assertFalse(source.getField().contains(card));
+        assertEquals(List.of(card), source.getTrash().getCards());
+        assertEquals(List.of(topLife), source.getHand().getCards());
+        assertEquals(List.of(bottomLife), source.getLife().getCards());
+    }
+
+    @Test
+    void payActivationCost_trashSelfAndLifeToHand_atomicFailureWhenLifeInsufficient() {
+        Card card = TestUtils.makeCard(source, 2000);
+        gs.moveCard(card, source.getField());
+        Card lifeCard = TestUtils.makeCard(source, 1000);
+        gs.moveCard(lifeCard, source.getLife());
+
+        boolean result = gs.payActivationCost(
+                source, List.of(cost(Cost.CostType.TRASH_SELF, 1), cost(Cost.CostType.LIFE_TO_HAND, 2)), card);
+
+        assertFalse(result);
+        assertTrue(source.getField().contains(card), "Source card should stay on field");
+        assertTrue(source.getTrash().isEmpty());
+        assertTrue(source.getHand().isEmpty());
+        assertEquals(List.of(lifeCard), source.getLife().getCards(), "Life card should stay in Life");
+    }
+
+    // 4. REST_SELF + LIFE_TO_TRASH
+
+    @Test
+    void payActivationCost_restSelfAndLifeToTrash_succeedsWhenBothPayable() {
+        Card card = TestUtils.makeCard(source, 2000);
+        gs.moveCard(card, source.getField());
+        Card bottomLife = TestUtils.makeCard(source, 1000);
+        Card topLife = TestUtils.makeCard(source, 3000);
+        gs.moveCard(bottomLife, source.getLife());
+        gs.moveCard(topLife, source.getLife());
+
+        boolean result = gs.payActivationCost(
+                source, List.of(cost(Cost.CostType.REST_SELF, 0), cost(Cost.CostType.LIFE_TO_TRASH, 1)), card);
+
+        assertTrue(result);
+        assertTrue(card.isRested());
+        assertTrue(source.getField().contains(card));
+        assertEquals(List.of(bottomLife), source.getLife().getCards());
+        assertEquals(List.of(topLife), source.getTrash().getCards());
+        assertTrue(source.getHand().isEmpty());
+    }
+
+    @Test
+    void payActivationCost_restSelfAndLifeToTrash_atomicFailureWhenSourceAlreadyRested() {
+        Card card = TestUtils.makeCard(source, 2000);
+        gs.moveCard(card, source.getField());
+        card.rest();
+        Card lifeCard = TestUtils.makeCard(source, 1000);
+        gs.moveCard(lifeCard, source.getLife());
+
+        boolean result = gs.payActivationCost(
+                source, List.of(cost(Cost.CostType.REST_SELF, 0), cost(Cost.CostType.LIFE_TO_TRASH, 1)), card);
+
+        assertFalse(result);
+        assertTrue(card.isRested());
+        assertTrue(source.getField().contains(card));
+        assertEquals(List.of(lifeCard), source.getLife().getCards(), "Life should remain untouched");
+        assertTrue(source.getTrash().isEmpty());
+    }
+
+    @Test
+    void payActivationCost_restSelfAndLifeToTrash_atomicFailureWhenLifeInsufficient() {
+        Card card = TestUtils.makeCard(source, 2000);
+        gs.moveCard(card, source.getField());
+        Card lifeCard = TestUtils.makeCard(source, 1000);
+        gs.moveCard(lifeCard, source.getLife());
+
+        boolean result = gs.payActivationCost(
+                source, List.of(cost(Cost.CostType.REST_SELF, 0), cost(Cost.CostType.LIFE_TO_TRASH, 2)), card);
+
+        assertFalse(result);
+        assertFalse(card.isRested(), "Source card should stay un-rested");
+        assertTrue(source.getField().contains(card));
+        assertEquals(List.of(lifeCard), source.getLife().getCards(), "Life should remain untouched");
+        assertTrue(source.getTrash().isEmpty());
+    }
 }

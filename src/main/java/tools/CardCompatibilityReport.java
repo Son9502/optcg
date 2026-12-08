@@ -45,11 +45,24 @@ public class CardCompatibilityReport {
         UNIMPLEMENTED_EFFECT,
         UNIMPLEMENTED_COST,
         UNIMPLEMENTED_CONDITION,
-        COMPOUND_COST, // costs.size() > 1
+        COMPOUND_COST, // costs.size() > 1 (informational — engine supports compound costs)
         WHILE_IN_PLAY_DURATION, // Future Rescoping — source-dependent continuous
         NO_ABILITIES, // non-blank card_text but abilities list is empty
         EMPTY_ABILITY, // ability parsed with no effects (and not a pure keyword like Blocker)
         UNKNOWN_TOKENS // EffectLexer left words it could not classify (same check as card_checklist.csv)
+    }
+
+    private static final Set<Flag> INFORMATIONAL_FLAGS = Set.of(Flag.COMPOUND_COST);
+
+    static boolean isInformationalFlag(Flag flag) {
+        return flag != null && INFORMATIONAL_FLAGS.contains(flag);
+    }
+
+    static Set<String> issueCardIds(List<Row> rows) {
+        return rows.stream()
+                .filter(row -> !isInformationalFlag(row.flag()))
+                .map(Row::cardId)
+                .collect(toSet());
     }
 
     record Row(
@@ -78,71 +91,79 @@ public class CardCompatibilityReport {
     }
 
     /**
-     * Collects rows of card data for cards that are not fully supported by the
-     * engine, along with the reason(s) why.
+     * Collects rows of card data for cards with compatibility issues or informational flags.
      * Criteria for inclusion:
      * - Card has non-blank description but no abilities (likely missing parsing of
      * abilities)
      * - Card has at least one ability with an unimplemented trigger, effect, cost,
      * or condition
-     * - Card has at least one ability with a compound cost (costs.size() > 1)
+     * - Card has at least one ability with a compound cost (costs.size() > 1 —
+     * emitted as informational; excluded from failure counts)
      * - Card has at least one ability with a "while in play" continuous effect
      * (duration
      * of CONTINUOUS and a trigger other than KEYWORD or PASSIVE)
      * 
      * @param db the CardDatabase to analyze
-     * @return a list of rows representing cards with compatibility issues, along
-     *         with the reason(s
+     * @return a list of collected report rows
      */
     private static List<Row> collectRows(CardDatabase db) {
-        // For each card, collect flag rows
         List<Row> rows = new ArrayList<>();
         for (CardData card : db.getAllCards()) {
-            if (card.abilities().isEmpty() && !card.description().isBlank()) {
-                rows.add(new Row(card.id(), card.name(), card.cardType().name(), Flag.NO_ABILITIES,
-                        truncate(card.description(), 60)));
-            }
-
-            for (AbilityData ability : card.abilities()) {
-                if (UNIMPLEMENTED_TRIGGERS.contains(ability.triggerType())) {
-                    rows.add(new Row(card.id(), card.name(), card.cardType().name(), Flag.UNIMPLEMENTED_TRIGGER,
-                            "Trigger: " + ability.triggerType().name()));
-                }
-
-                if (ability.costs() != null && ability.costs().size() > 1) {
-                    rows.add(new Row(card.id(), card.name(), card.cardType().name(), Flag.COMPOUND_COST,
-                            "Costs: " + ability.costs().size()));
-                }
-                if (ability.costs() != null) {
-                    for (Cost cost : ability.costs()) {
-                        if (!IMPLEMENTED_COSTS.contains(cost.type)) {
-                            rows.add(new Row(card.id(), card.name(), card.cardType().name(), Flag.UNIMPLEMENTED_COST,
-                                    "Cost: " + cost.type.name()));
-                        }
-                    }
-                }
-                // Condition and effect checks apply whether or not the ability has costs.
-                checkCondition(card, ability.condition(), rows);
-
-                boolean pureKeyword = ability.triggerType() == Trigger.KEYWORD && ability.keyword() != null;
-                if (ability.effects() == null || ability.effects().isEmpty()) {
-                    if (!pureKeyword) {
-                        rows.add(new Row(card.id(), card.name(), card.cardType().name(), Flag.EMPTY_ABILITY,
-                                "Trigger: " + ability.triggerType().name()));
-                    }
-                } else {
-                    checkEffects(card, ability.effects(), rows);
-                }
-            }
-
-            List<String> unknowns = CardChecklistCsvGenerator.collectUnknownTokens(
-                    CardChecklistCsvGenerator.stripDisclaimer(card.description()));
-            if (!unknowns.isEmpty()) {
-                rows.add(new Row(card.id(), card.name(), card.cardType().name(), Flag.UNKNOWN_TOKENS,
-                        truncate(String.join(" | ", unknowns), 60)));
-            }
+            collectCardRows(card, rows);
         }
         return rows;
+    }
+
+    static List<Row> collectRows(CardData card) {
+        List<Row> rows = new ArrayList<>();
+        collectCardRows(card, rows);
+        return rows;
+    }
+
+    private static void collectCardRows(CardData card, List<Row> rows) {
+        if (card.abilities().isEmpty() && card.description() != null && !card.description().isBlank()) {
+            rows.add(new Row(card.id(), card.name(), card.cardType().name(), Flag.NO_ABILITIES,
+                    truncate(card.description(), 60)));
+        }
+
+        for (AbilityData ability : card.abilities()) {
+            if (UNIMPLEMENTED_TRIGGERS.contains(ability.triggerType())) {
+                rows.add(new Row(card.id(), card.name(), card.cardType().name(), Flag.UNIMPLEMENTED_TRIGGER,
+                        "Trigger: " + ability.triggerType().name()));
+            }
+
+            if (ability.costs() != null && ability.costs().size() > 1) {
+                rows.add(new Row(card.id(), card.name(), card.cardType().name(), Flag.COMPOUND_COST,
+                        "Costs: " + ability.costs().size()));
+            }
+            if (ability.costs() != null) {
+                for (Cost cost : ability.costs()) {
+                    if (cost.type == null || !IMPLEMENTED_COSTS.contains(cost.type)) {
+                        rows.add(new Row(card.id(), card.name(), card.cardType().name(), Flag.UNIMPLEMENTED_COST,
+                                "Cost: " + (cost.type != null ? cost.type.name() : "NULL")));
+                    }
+                }
+            }
+            // Condition and effect checks apply whether or not the ability has costs.
+            checkCondition(card, ability.condition(), rows);
+
+            boolean pureKeyword = ability.triggerType() == Trigger.KEYWORD && ability.keyword() != null;
+            if (ability.effects() == null || ability.effects().isEmpty()) {
+                if (!pureKeyword) {
+                    rows.add(new Row(card.id(), card.name(), card.cardType().name(), Flag.EMPTY_ABILITY,
+                            "Trigger: " + ability.triggerType().name()));
+                }
+            } else {
+                checkEffects(card, ability.effects(), rows);
+            }
+        }
+
+        List<String> unknowns = CardChecklistCsvGenerator.collectUnknownTokens(
+                CardChecklistCsvGenerator.stripDisclaimer(card.description()));
+        if (!unknowns.isEmpty()) {
+            rows.add(new Row(card.id(), card.name(), card.cardType().name(), Flag.UNKNOWN_TOKENS,
+                    truncate(String.join(" | ", unknowns), 60)));
+        }
     }
 
     /**
@@ -199,19 +220,33 @@ public class CardCompatibilityReport {
      * @param totalCards the total number of cards analyzed (for summary statistics)
      */
     private static void printSummary(List<Row> rows, int totalCards) {
-        // Print console summary grouped by flag type
+        System.out.print(formatSummary(rows, totalCards));
+    }
 
-        System.out.println("Card Compatibility Report Summary:");
-        System.out.println("Total cards analyzed: " + totalCards);
-        int distinctCardIds = rows.stream().map(Row::cardId).collect(toSet()).size();
-        System.out.println("Distinct cards with issues: " + distinctCardIds);
+    static String formatSummary(List<Row> rows, int totalCards) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Card Compatibility Report Summary:\n");
+        sb.append("Total cards analyzed: ").append(totalCards).append("\n");
+        int distinctCardIds = issueCardIds(rows).size();
+        sb.append("Distinct cards with issues: ").append(distinctCardIds).append("\n");
         int passing = totalCards - distinctCardIds;
-        System.out.printf("Cards passing the static check: %d (%.1f%%)%n", passing, 100.0 * passing / totalCards);
-        System.out.println("  (static check only: no flags raised; does not execute cards or verify parse correctness)");
+        double passPct = totalCards > 0 ? 100.0 * passing / totalCards : 0.0;
+        sb.append(String.format("Cards passing the static check: %d (%.1f%%)%n", passing, passPct));
+        sb.append("  (static check only: no flags raised; does not execute cards or verify parse correctness)\n");
         Map<Flag, Set<String>> cardsByFlag = rows.stream()
                 .collect(groupingBy(Row::flag, () -> new EnumMap<>(Flag.class), mapping(Row::cardId, toSet())));
-        cardsByFlag.forEach((flag, ids) -> System.out.printf("  %-28s %d cards%n", flag, ids.size()));
-        System.out.println("Report written to csv/card_compatibility_report.csv");
+        cardsByFlag.forEach((flag, ids) -> {
+            if (!isInformationalFlag(flag)) {
+                sb.append(String.format("  %-28s %d cards%n", flag, ids.size()));
+            }
+        });
+        cardsByFlag.forEach((flag, ids) -> {
+            if (isInformationalFlag(flag)) {
+                sb.append(String.format("  %-28s %d cards (informational)%n", flag, ids.size()));
+            }
+        });
+        sb.append("Report written to csv/card_compatibility_report.csv\n");
+        return sb.toString();
     }
 
     /**
