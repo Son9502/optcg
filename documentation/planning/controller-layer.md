@@ -1,0 +1,189 @@
+# Player controller layer: design
+
+Design for [#20](https://github.com/Son9502/optcg/issues/20), item 1 of [MVP.md](../../MVP.md). Status: **agreed: option A (§3); open questions resolved (§6).**
+
+## Goal
+
+Today every decision in a game is read from the keyboard inside [`CliController`](../../src/main/java/engine/ui/cli/CliController.java), and much of the turn's rules logic lives there with it. After this change:
+
+- the engine asks every question through **one interface**, `PlayerController`, so human, scripted, random and (later) AI players are interchangeable;
+- at each decision point the **engine** produces the list of legal moves, and a controller only picks one by index;
+- there is **one** reader on `System.in`.
+
+It must hold to the four v1 design rules in MVP.md: numbered actions, cloneable and seeded state, per-player views, loggable decisions.
+
+---
+
+## 1. Every decision point
+
+Line numbers refer to `CliController.java` at the time of writing unless another file is named.
+
+| # | Decision | Where now | Chooser | Options today | Notes |
+|---|---|---|---|---|---|
+| 1 | Mulligan | `runStartPhase` L487 | each player | y / n | Sees own hand only |
+| 2 | Main-phase action | `runMainPhases` L519 | active player | Attack, Reveal Hand, Reveal Your Field, Reveal Opponent's Field, Play Card, Attach Don, Activate, End Phase | The three "Reveal" items only display things. They are not moves and should leave the list (see §2.4). Attack is hidden before turn 3 by menu arithmetic (L507), a rule living in the UI |
+| 3 | Attacker | `battle` L573 | active player | `getValidAttackers` + Cancel | |
+| 4 | Attack target | `battle` L584 | active player | `getValidTargets` + Cancel | |
+| 5 | Blocker | `defend` L608–609 | **defender** | "Use a blocker?" y/n, then blockers + Cancel | Two prompts for one decision. `blocker.rest()` (L611) is rules logic in the UI. Skipped for `UNBLOCKABLE` |
+| 6 | Counter | `defend` L621–622 | **defender** | "Play a counter?" y/n, then counters + Cancel, **repeats** | Loops until the defender says no or runs out |
+| 7 | Activate trigger | `trigger` L673 | life card's owner | y / n, once per revealed trigger | |
+| 8 | Activate ability | `activateAbility` L741 | active player | affordable `[Activate: Main]` (card, ability) pairs + Cancel | Pays the cost and dispatches inside the UI (L745–750) |
+| 9 | Play card | `addCardToField` L844 | active player | every non-DON hand card + Cancel | **Not filtered by cost**: unaffordable cards are shown in red but can be chosen |
+| 10 | Replace a Character (field full) | `addCardToField` L855 | active player | 5 field cards + Cancel | Trashes the card itself (L860) |
+| 11 | Replace the Stage | `addCardToField` L864 | active player | y / n | Same |
+| 12 | Attach DON!! to | `attachDon` L915 | active player | field Characters + Leader if not rested + Cancel | Which DON!! is attached is auto-picked (L899). **Bug:** a rested Leader can be given DON!!, so the `!isRested()` check (L906) goes (§6) |
+| 13 | Effect targets, up to N | `selectTargets` L934, via `TargetSelector` | effect's controller | candidates + Cancel, asked up to N times | Called from three places in `EffectFactory`: targeting (L325), deck search (L513), life flip (L586). **The selector is never told which player is choosing** |
+| 14 | Modal branch | `selectModal` L980, via `ModalSelector` (`EffectFactory` L544) | effect's controller | one entry per branch | Same: no chooser |
+
+**Choices made silently today.** Each one has to become a decision, or be documented as making no difference to the game:
+
+| Choice | Where | Today |
+|---|---|---|
+| Which DON!! card to attach | `CliController` L899 | first active one: **stays automatic**, active DON!! cards are interchangeable (§6) |
+| Which hand cards pay a `TRASH` cost | `GameState.payActivationCost` (~L466) | first N in hand |
+| Which cards pay a `REST_CHARACTER` / `REST_ANY` / `REST_NAMED` cost | `GameState` (~L474) | first N unrested on field |
+
+Deck selection in [`Main`](../../src/main/java/engine/Main.java) happens before the game starts. It stays outside `PlayerController` but moves onto the shared input reader.
+
+---
+
+## 2. Proposed interfaces
+
+New package `engine.control`. These are sketches, so names can change.
+
+### 2.1 The controller
+
+```java
+public interface PlayerController {
+    /** Pick one option. Must return an index into decision.options(). */
+    int choose(Decision decision, PlayerView view);
+}
+```
+
+One method covers every decision, not one per decision type. The engine never asks for anything a controller has to parse, so a scripted test, a random player, the heuristic AI and a future network client all implement the same thing.
+
+### 2.2 Decisions and moves
+
+```java
+public record Decision(
+        DecisionType type,      // MULLIGAN, MAIN_ACTION, BLOCK, COUNTER, TRIGGER,
+                                // REPLACE_CHARACTER, REPLACE_STAGE, EFFECT_TARGET,
+                                // MODAL, COST_TRASH, COST_REST
+        Player chooser,
+        String prompt,
+        List<Option> options) {}  // never empty; order is deterministic
+
+public record Option(Move move, String label) {}
+
+public sealed interface Move {
+    // main phase: fully specified, so one decision = one move
+    record PlayCard(int cardId)                     implements Move {}
+    record AttachDon(int targetId)                  implements Move {}
+    record Attack(int attackerId, int targetId)     implements Move {}
+    record ActivateAbility(int cardId, int ability) implements Move {} // index into getAbilities()
+    record EndPhase()                               implements Move {}
+    // everything else
+    record PickCard(int cardId)                     implements Move {}
+    record PickBranch(int index)                    implements Move {}
+    record Confirm(boolean yes)                     implements Move {}
+    record Pass()                                   implements Move {}
+}
+```
+
+Four shape decisions follow from this:
+
+- **The main phase is flat.** The current menu, then attacker, then target, then Cancel becomes one list of complete moves: "Play Nami", "Attach DON!! to Zoro", "Attack: Zoro → Leader", "End phase". There is nothing to back out of, so Cancel disappears, and the AI scores complete moves instead of menu paths. The CLI can still group the list under headings when it prints it.
+- **Pass is an option, not a flag.** Blocker (#5), counter (#6) and "up to N" targets (#13) include a `Pass` entry. The two-prompt blocker and counter flows each become one decision.
+- **"Up to N" means N single picks.** Target selection asks one `PickCard` decision at a time, removing what was already picked and offering `Pass` to stop early. Every decision is then "pick one index", which is the form ISMCTS and OpenSpiel expect.
+- **Moves name cards by instance id, not by object reference.** A reference to a `Card` breaks as soon as the state is cloned, and it can't be written to a log. `Card` doesn't have a unique per-game id yet: `card_id` is the set number (`OP01-001`), which all four copies share. Adding an `int instanceId` assigned at game creation is part of this work.
+
+### 2.3 The player's view
+
+```java
+public interface PlayerView {
+    Player self();
+    // own hand, both fields, both trashes, face-up life cards, DON!! counts
+    // opponent: hand size, deck size, life count only
+}
+```
+
+A read-only wrapper over `GameState` that leaves hidden information out. For v1 it can be a thin delegate. The rule that matters: **the AI and the advisor get only this, never `GameState`.**
+
+### 2.4 Where things live after the change
+
+| Piece | Lives in | Responsibility |
+|---|---|---|
+| `LegalMoves` | engine | builds the option list for each decision type (filters playable cards by cost, hides Attack before turn 3, etc.) |
+| `TurnRunner` (or extend `GameEngine`) | engine | runs the turn: asks, applies the chosen move, runs battle windows (block, counter, trigger), pays costs. Everything currently in `runMainPhases`, `battle`, `defend`, `trigger`, `addCardToField`, `attachDon`, `activateAbility` except printing |
+| `Decider.ask(Decision)` | engine | **the only call site** of `controller.choose()`. Routes to the chooser's controller, validates the returned index, writes the decision log |
+| `CliPlayerController` | `engine.ui.cli` | owns the **only** `Scanner`; prints the view and the options. "Show hand / my field / opponent's field" are local commands that re-prompt without returning a move |
+| `ScriptedController` | test or engine | plays a queue of expected moves. Fails loudly if the next scripted move isn't legal |
+| `RandomController` | engine | seeded `Random`, picks uniformly. Used for the full-game test (#21) and as the easiest AI |
+| `TargetSelector`, `ModalSelector` | engine | become adapters that build a `Decision` and call `Decider`. They gain a chooser parameter, which `EffectFactory` fills with the effect's controller |
+
+`CliController` keeps its display and `announce*` methods. The engine calls those through a small listener interface, and AI-only or test games get a no-op listener.
+
+### 2.5 Decision log
+
+`Decider` writes one record per decision:
+
+```java
+record DecisionRecord(int turn, Phase phase, DecisionType type, int chooser,
+                      List<Move> options, int chosen, long seed, int decisionIndex) {}
+```
+
+Seed + decks + the sequence of `chosen` indices is enough to replay a game, which is the v2.1 format. Option order must therefore be deterministic: built from zone order, never from hash-set iteration. Keeping `options` in the record is what v1.5 needs to compare the player's choice with the advisor's.
+
+---
+
+## 3. Decided: the engine calls the controller (option A)
+
+**Option A: the engine calls the controller.** `TurnRunner` runs the game loop and calls `Decider.ask(...)` whenever it needs a choice, blocking until it gets an answer. This is how `CliController` works today.
+
+- Smallest change from the current code. Effects that need a choice halfway through resolving (#13, #14) keep working as they do now.
+- v2's WebSocket server still fits: run the game on its own thread with a controller that blocks on a queue the socket fills.
+- ISMCTS fits once state is cloneable: clone, then play the rest of the game out with `RandomController`s.
+
+**Option B: the engine yields decisions.** The engine becomes a step function: `Decision pending()` and `apply(int choice)`. The caller drives the loop.
+
+- This is OpenSpiel's model, and it makes "pause here, clone, try each option" trivial for search.
+- Every place that asks mid-resolution (effects inside effects, the counter loop) has to become resumable state instead of a call stack. That is much more work, done before anything plays a game.
+
+**Decision: A for v1**, with three rules that keep B reachable:
+
+1. `Decider.ask` is the only way any code gets a choice: no `Scanner`, no callbacks that skip it.
+2. Controllers contain no rules logic. They pick from the list they are given.
+3. Controllers decide from `PlayerView` only.
+
+If v4 needs B, the change is then limited to `TurnRunner` and `Decider`.
+
+---
+
+## 4. Build order
+
+Each step is its own PR targeting `main`, and the game stays playable after each one.
+
+1. **Types only:** `Decision`, `Option`, `Move`, `PlayerController`, `PlayerView`, card `instanceId`. No behavior change.
+2. **One input reader:** `CliPlayerController` owns the `Scanner`. `InputHandler`'s static `Scanner` and `Main`'s `Scanner` both go, and deck selection uses the shared reader.
+3. **Move the turn out of the UI,** one window at a time, each with `ScriptedController` tests:
+   1. mulligan (#1)
+   2. main-phase actions (#2–4, #8–12), with `LegalMoves`, the cost filter on play, and DON!! allowed onto a rested Leader
+   3. block, counter, trigger windows (#5–7)
+4. **Effects:** route `TargetSelector` and `ModalSelector` through `Decider` with a chooser (#13–14), and turn the silent cost choices into decisions.
+5. **`RandomController` + decision log**, then hand over to the full-game test (#21).
+
+## 5. Done when
+
+- [ ] Every row in the §1 tables goes through `Decider.ask`, or is written down as making no difference to the game
+- [ ] `grep -rF "System.in" src/main/java` finds exactly one place (two today: `Main` and `InputHandler`)
+- [ ] `CliController` has no calls into `BattleSystem`, `GameState` mutators or `AbilityManager`
+- [ ] A test plays a full turn with two `ScriptedController`s and no stdin
+- [ ] Two `RandomController`s with the same seed produce the same decision log twice
+
+## 6. Resolved questions
+
+- **Engine calls controller, or engine yields?** Option A for v1 (§3).
+- **Can DON!! be given to a rested Leader?** Yes. The current code refuses (`CliController` L906); `LegalMoves` offers the Leader whether rested or not, the same as Characters.
+- **Does it matter which DON!! card is given?** Normally no: active DON!! cards in the cost area are interchangeable, so the engine keeps picking one automatically and it is not a decision. The exception is card text that lets you give *rested* DON!!. That is part of the effect that says so, resolved by the effect, not by decision #12.
+- **How is an ability identified?** By its index in `card.getAbilities()`, which follows the order of the card text. At runtime the list only grows by appending granted keywords at the end (`EffectFactory` L91–118 via `Card.addAbility`), so printed abilities keep their index. Cloning must preserve the order.
+- **Advisor hook:** "suggest a move" (MVP item 7) is a local command in `CliPlayerController` that calls the advisor with the same `Decision` and `PlayerView`. It is never a move in the list, so the interface doesn't change when the advisor arrives.
