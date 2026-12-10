@@ -13,8 +13,22 @@ Thanks for your interest. This is a personal learning and portfolio project, bui
 
 Issues labelled **`good first issue`** or **`help wanted`** are ready to pick up. Comment on the issue before you start, so two people don't do the same work.
 
+Each issue also carries one **area** label, saying which part of the system it touches (the parts are described in [ARCHITECTURE.md](ARCHITECTURE.md#system-roles)), and a **version** label once it's scheduled (`v1` is the MVP):
+
+| Label | Area |
+|---|---|
+| `tools` | The card-text pipeline (`src/main/java/tools/`) |
+| `engine` | The rules: game state, turns, battles, abilities, effects |
+| `controller` | The decision layer: `Decider`, legal moves, player controllers, `PlayerView`, the decision log |
+| `ai` | The evaluator, the CPU opponent, difficulty levels and the move advisor |
+| `cli` | The terminal UI: menus, prompts, display |
+| `content` | The walkthrough and the leader guides |
+| `testing` | Tests and CI that aren't part of another area's change |
+| `ml` | The ML track |
+| `documentation` | Docs only |
+
 **Not open to outside contributions (for now):**
-- The v1 core: the `PlayerController` layer, the legal-move list, the AI opponent, difficulty levels and the move advisor. These issues carry the **`maintainer`** label. The project's [DEVLOG.md](DEVLOG.md) records which parts were designed and written by hand, and these are among them.
+- The v1 core: the `PlayerController` layer, the legal-move list, the AI opponent, difficulty levels, the move advisor, the walkthrough and the leader guides. These issues carry the **`maintainer`** label. The project's [DEVLOG.md](DEVLOG.md) records which parts were designed and written by hand, and these are among them.
 - Large refactors of `engine/`. Please open an issue to discuss them first. The controller layer (v1 item 1) will change how every decision is made, and work done before it lands will likely need redoing.
 
 If you're not sure where something falls, open an issue and ask.
@@ -72,7 +86,14 @@ Tests mirror the package layout under `src/test/java/`:
 | `GameFactoryTest` | The synthetic decks |
 | `ParserTest`, `EffectLexerTest`, `EffectParserTest`, `TokenTest` | The card-text pipeline |
 
-Every PR that changes behavior should add or update a test.
+**Every PR that changes behavior must add or update a test**, and a PR without one will be asked for it. The [test plan](documentation/test-plan.md) says which kind fits which change. In short:
+
+- A card bug: a scenario test that plays the card and fails before the fix.
+- A rules or engine change: a unit test for the class, plus a scenario test if it changes what happens in a game.
+- A `tools/` change: parser tests, plus `CardCompatibilityReport` before/after counts in the PR description.
+- Docs only: no test, but check the links still work.
+
+Once the full-game test exists, it runs in every PR too, and it must stay green.
 
 Tests must give the same result on every run. Anything random in the engine goes through the game's seeded `Random` (`GameState.getRandom()`, or `gameState.shuffle(player)` for decks), so a test that needs a shuffle builds its `GameState` with a fixed seed: `new GameState(p1, p2, 42L)`. For a card bug, the best PR has a failing test that reproduces it, then the fix.
 
