@@ -1,23 +1,23 @@
 # ML Track
 
-*Step 0 starts now; steps 1–5 run alongside v1.5–v4 (see [ROADMAP.md](../ROADMAP.md)).*
+*Step 0 can start now, alongside the MVP. Steps 1 and 3 follow the MVP directly (v1.1), because they learn from AI-vs-AI games. Steps 2 and 4 wait for human games (v2.1), and step 5 comes with v4. See [ROADMAP.md](../ROADMAP.md).*
 
 A staircase of machine-learning work, from a supervised model over card text up to self-play reinforcement learning. Each step produces something the project uses, and each is judged against a published baseline. Existing OPTCG simulators with AI opponents keep their engines and models closed. This track is built to be inspectable instead: the code that rebuilds each dataset, the baselines and the evaluation harness live in the repo, and every result can be rerun. Card text itself stays out of the repo, as with the rest of the scraped data.
 
 ## Evaluation harness
 
-Built with v1, used by every step. A ladder of bots: random → greedy heuristic (v1) → ISMCTS (v4) → learned policies. Matches use fixed decks, fixed seeds and swapped seats, and results are reported as Elo with confidence intervals and committed as CSV. "Model X is better" always means a ladder result, not a single win rate against the previous version.
+Built in v1.1, growing out of the MVP's win-rate checks between difficulty levels, and used by every step after. A ladder of bots: random → greedy heuristic (v1) → learned models (v1.1 on) → ISMCTS (v4) → self-play policies. Matches use fixed decks, fixed seeds and swapped seats, and results are reported as Elo with confidence intervals and committed as CSV. "Model X is better" always means a ladder result, not a single win rate against the previous version.
 
 ## Steps
 
-| Step | Model | Learns from | Used for | Yardstick |
-|---|---|---|---|---|
-| 0 | **Card text → structured effects**: a small sequence-to-structure model (e.g. fine-tuned T5-small), with constrained LLM decoding as a comparison | (card text, compiled `effects[]`) pairs from the hand-written pipeline, plus a hand-verified gold set | Same-day support for new sets; proposed parses for the cards `CardCompatibilityReport` flags | Exact-match and per-field accuracy on a **held-out set split** (train on OP01–OP14, test on OP15–OP17, EB05 and each new release), compared with the hand-written parser on the same gold set |
-| 1 | **Deck strength**: regression, then random forests / gradient boosting (scikit-learn) | Deck features (cost curve, removal density, keyword counts, DON ramp) → win rate over simulated games | v3's deck rating | Beats a rating built from hand-picked weights |
-| 2 | **Player style**: clustering players with similar habits, then a supervised model once v2.1 has human games | Logged decisions compared with the advisor's ranking, plus quiz answers | Replaces v1.5's hand-written style measures; better deck and leader recommendations | Recommended decks beat a randomly assigned deck on the player's *next* games |
-| 3 | **Win probability from a position**: classifier, then a small neural net | Positions from simulated games, labeled with who won | Replaces the AI's hand-tuned scoring; better advisor reasons | Climbs the ladder above the heuristic AI |
-| 4 | **Behavior cloning**: predict the move a human makes | v2.1 recorded human games | More human-like opponents; first step toward deck-archetype simulation | Move-prediction accuracy on held-out games |
-| 5 | **Self-play RL**: OpenSpiel (e.g. PPO, NFSP) | The engine itself, starting from step 3/4 models | v4's strongest opponents | Ladder rating vs. ISMCTS and vs. step 3 |
+| Step | When | Model | Learns from | Used for | Yardstick |
+|---|---|---|---|---|---|
+| 0 | Now, alongside v1 | **Card text → structured effects**: a small sequence-to-structure model (e.g. fine-tuned T5-small), with constrained LLM decoding as a comparison | (card text, compiled `effects[]`) pairs from the hand-written pipeline, plus a hand-verified gold set | Same-day support for new sets; proposed parses for the cards `CardCompatibilityReport` flags | Exact-match and per-field accuracy on a **held-out set split** (train on OP01–OP14, test on OP15–OP17, EB05 and each new release), compared with the hand-written parser on the same gold set |
+| 1 | v1.1 | **Deck strength**: regression, then random forests / gradient boosting (scikit-learn) | Deck features (cost curve, removal density, keyword counts, DON ramp) → win rate over simulated games | v1.5's matchup notes; v3's deck rating | Beats a rating built from hand-picked weights |
+| 2 | v2.1, once human games are collected | **Player style**: clustering players with similar habits, then a supervised model once v2.1 has human games | Logged decisions compared with the advisor's ranking, plus quiz answers | Replaces v1.5's hand-written style measures; better deck and leader recommendations | Recommended decks beat a randomly assigned deck on the player's *next* games |
+| 3 | v1.1 | **Win probability from a position**: classifier, then a small neural net | Positions from simulated games, labeled with who won | Replaces the hand-tuned score behind the top difficulty and the advisor's ranking. Reasons still come from the evaluator's features | Climbs the ladder above the heuristic AI |
+| 4 | v2.1, once human games are collected | **Behavior cloning**: predict the move a human makes | v2.1 recorded human games | More human-like opponents; first step toward deck-archetype simulation | Move-prediction accuracy on held-out games |
+| 5 | v4 | **Self-play RL**: OpenSpiel (e.g. PPO, NFSP) | The engine itself, starting from step 3/4 models | v4's strongest opponents | Ladder rating vs. ISMCTS and vs. step 3 |
 
 ## Step 0 needs nothing from v1
 

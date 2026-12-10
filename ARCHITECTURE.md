@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how `optcg` is put together: the two subsystems in the repo, how a card goes from scraped text to a runtime object, how a turn actually executes, and the invariants that keep those pieces from drifting apart. For feature status and what's left to build, see [ROADMAP.md](ROADMAP.md) and [documentation/planning/phase3.md](documentation/planning/phase3.md); for what "minimum shippable product" concretely means, see [MVP.md](MVP.md) — this file is about structure, not progress or scope.
+This document describes how `optcg` is put together: the two subsystems in the repo, how a card goes from scraped text to a runtime object, how a turn actually executes, and the invariants that keep those pieces from drifting apart. For feature status and what's left to build, see [ROADMAP.md](ROADMAP.md) and [MVP.md](MVP.md#current-capabilities); for what "minimum shippable product" concretely means, see [MVP.md](MVP.md) — this file is about structure, not progress or scope.
 
 ---
 
@@ -14,6 +14,37 @@ engine/  game runtime       compiled JSON  ──►  a playable match (run ever
 ```
 
 Nothing in `engine/` ever calls into `tools/`, and nothing in `tools/` depends on game state. The only contract between them is the compiled JSON file shape that `CardCompiler` writes and `CardDatabase` reads. This separation is why `tools/` is allowed to be messy/iterative (CSV reports, coverage stats, manual-override lists) without risking the runtime, and why the runtime never pays a text-parsing cost during a game.
+
+---
+
+## System roles
+
+Above the class level, the system is a small set of roles. Some exist today and some are planned. What they're for, and what each must *not* do, matters more than which classes implement them. Status per role is tracked in [MVP.md](MVP.md#current-capabilities), not here.
+
+```
+Librarian (tools/) ──compiled JSON──► Referee (engine) ──Decision + legal moves──► Decider ──► Players
+                                            │                                         │        ├─ Human (through Presentation: CLI, later browser)
+                                            │                                         │        ├─ CPU ─────────┐
+                                       PlayerView                                 Recorder                     ├─ shared Evaluator
+                                   (hidden info removed)                       (decision log)                  │
+                                                                                      │          Advisor ──────┘
+                                                                                      └──► replay (v2.1), playstyle profiler (v1.5), training data (v4)
+```
+
+| Role | What it does | What it must not do |
+|---|---|---|
+| **Librarian**: `tools/` | Translates card text into structured ability records (trigger, condition, cost, effect) that use only building blocks the engine knows. Reports which cards it can't translate, so a person can extend the grammar or add a manual override. | Decide what an effect *does* at runtime. A mechanic the engine hasn't implemented is engine work, and `CardCompatibilityReport` flags it. |
+| **Referee**: `engine/` (`GameState`, `TurnManager`, `BattleSystem`, `AbilityManager`, `EffectFactory`) | Owns the rules and the full game state. Builds the list of legal moves at every decision point, applies the chosen move, and declares the winner. | Read input or print output. Show any player more than that player is allowed to see. |
+| **Decider**: planned, `engine.control` | The one go-between for the referee and every player. It sends each `Decision` to the right player, checks the answer is a legal index, and logs it. | Contain rules. It routes and records, nothing more. |
+| **Players**: `PlayerController` implementations | Pick one option by index. Human, CPU, scripted (tests) and random (smoke tests, easiest difficulty) are interchangeable. | Know the rules or see `GameState`. A player decides from the option list and its `PlayerView` only. |
+| **PlayerView**: planned | A read-only view of the game for one player: own hand, both fields and trashes, face-up cards, and counts for everything hidden. | Leak the opponent's hand, face-down life or deck order. |
+| **Presentation**: `ui/cli/` today, a web client in v2 | Displays the game and turns a person's keystrokes or clicks into an option index for the human player. | Decide what is legal. Today `CliController` breaks this rule. Moving that logic out is [controller-layer.md](documentation/planning/controller-layer.md). |
+| **Evaluator**: planned | Scores moves or positions and returns its *reasons* as structured data. The CPU and the advisor share it, so advice always matches how the AI plays. Hand-written rules of thumb in v1; search and learned models in v4. | Use hidden information, or restate rules the referee already enforces. |
+| **CPU**: planned | A player that picks using the evaluator. Difficulty changes how it picks (noise, aggression, lookahead), not what it is allowed to see. | Cheat. Same view as a human. |
+| **Advisor**: planned | Runs the evaluator on the human's current decision and explains the ranking in sentences. It's a local command in the human's controller, never a move. | Choose the move, or state a rule on its own authority. An optional LLM may reword the reasons, never invent them. |
+| **Recorder**: planned (decision log) | Writes one record per decision: the options offered and the index chosen. Seed + decks + that list replays a game exactly. | Store live object references. `GameHistoryManager` does this today, so it can't replay anything (see the note below the diagram in [Orchestration](#orchestration)). |
+
+The rule that holds this together: **only the referee knows the rules.** The CPU and the advisor judge the moves the referee offers. If either kept its own copy of the rules, the copies would drift, and the advisor would teach the wrong game.
 
 ---
 
@@ -38,7 +69,7 @@ CardCompatibilityReport / LexerCoverageReport / CsvGenerator
       write reports to csv/. Never imported by engine/.
 ```
 
-Key point: `CardCompiler` is the only place that writes `compiled/`. If `CardCompatibilityReport` or `CardDatabase` ever report numbers that look implausibly low, the fix is almost always "re-run `CardCompiler`," not "the engine regressed" — `compiled/` is a local build artifact (gitignored), and it can quietly go stale relative to the current `AbilityData`/`EffectData` schema if raw data changes or the compiler's output shape changes but the directory isn't regenerated. See the note at the bottom of `documentation/planning/phase3.md` for a concrete instance of this.
+Key point: `CardCompiler` is the only place that writes `compiled/`. If `CardCompatibilityReport` or `CardDatabase` ever report numbers that look implausibly low, the fix is almost always "re-run `CardCompiler`," not "the engine regressed" — `compiled/` is a local build artifact (gitignored), and it can quietly go stale relative to the current `AbilityData`/`EffectData` schema if raw data changes or the compiler's output shape changes but the directory isn't regenerated. See the note under [Current baseline](documentation/card-pipeline.md#current-baseline) in card-pipeline.md for a concrete instance of this.
 
 `Parser` (top-level, not in `tools/`'s sub-namespace despite living in `tools/`) is the bridge: it's what `CardCompiler` calls per-card, and it's also unit-tested directly (`ParserTest`) independent of the file-writing side of the pipeline.
 
@@ -61,6 +92,8 @@ Main.java
 
 `GameEngine.run()` drives the loop: it asks `TurnManager` what phase it is, and only hands control to `CliController` when `Phase.isInteractive()` is true (MAIN). REFRESH/DRAW/DON auto-advance and are merely announced after the fact (`announcePhaseResult`) — there's no interactive step for them.
 
+`GameHistoryManager` keeps a linked list of `GameHistory` nodes, but each node holds live `Player` references, not copies. Every node therefore points at the current state, and only its phase and turn number are really historical. Replay will come from the decision log instead (see [System roles](#system-roles)).
+
 ### Where logic is allowed to live
 
 | Concern | Owner | Notes |
@@ -73,6 +106,20 @@ Main.java
 | Human interaction | `ui/cli/CliController` + `InputHandler` | menus, prompts, announcements — **no rules logic**, only calls into `GameState`/`BattleSystem` |
 
 `CliController` is UI-only by convention, not by compiler enforcement — if you find rules logic growing there (anything that decides a *legal* outcome rather than *displaying* one), it belongs in `BattleSystem` or `GameState` instead.
+
+### Where each trigger is dispatched
+
+| Trigger | Dispatched from |
+|---|---|
+| `ON_PLAY` | `GameState`, after the card enters its zone (normal and free plays) |
+| `WHEN_ATTACKING` | `BattleSystem`, after the attacker is declared |
+| `COUNTER` | `BattleSystem`, when a counter Event is played |
+| `TRIGGER` | `BattleSystem.resolveTrigger`, after the life card's owner accepts it; the card is trashed afterwards |
+| `ON_KO` | `GameState.trash`, when the card left the field |
+| `OPPONENTS_TURN` | `TurnManager`, at the DON → MAIN boundary, for the non-active player's cards |
+| `END_OF_YOUR_TURN` / `END_OF_OPPONENTS_TURN` | `TurnManager`, at end of turn |
+| `ACTIVATED_MAIN` | `CliController.activateAbility`, after the cost is paid (moves to the engine with the controller layer) |
+| `MAIN`, `OPPONENTS_ATTACK`, `ON_BLOCK`, `PASSIVE` | Not dispatched yet; see [MVP.md engine gaps](MVP.md#engine-gaps) |
 
 ### Card data lifecycle (compiled JSON → object you can call `.attack()` on)
 
@@ -91,7 +138,7 @@ Card / Leader / DonCard  (the runtime, mutable, owned-by-a-player instance)
 played onto a Zone (Deque-backed: add()=addFirst/top, draw()=removeFirst/top, addBottom()=addLast)
 ```
 
-`GameFactory`/`DeckBuilder` currently build the 12 synthetic single/dual-color test decks directly (not yet sourced from `CardDatabase` — see `documentation/planning/phase3.md` item 9), so today's actual games never exercise the `CardDatabase` load path. `CardCompatibilityReport` is the only thing currently exercising full-database loading end-to-end.
+`GameFactory`/`DeckBuilder` currently build the 12 synthetic single/dual-color test decks directly (not yet sourced from `CardDatabase` — see [MVP.md](MVP.md) item 4), so today's actual games never exercise the `CardDatabase` load path. `CardCompatibilityReport` is the only thing currently exercising full-database loading end-to-end.
 
 ---
 
@@ -115,7 +162,7 @@ src/
 │   │   │   │   ├── DonCard.java
 │   │   │   │   ├── Leader.java
 │   │   │   │   ├── abilities/                   ← Trigger, Condition, Cost, AbilityData, Ability, AbilityFactory
-│   │   │   │   ├── effects/                     ← EffectData, EffectType, Duration, Target, EffectFactory
+│   │   │   │   ├── effects/                     ← Effect, EffectData, EffectType, Duration, Target, EffectFactory, TargetSelector, ModalSelector
 │   │   │   │   ├── keywords/                    ← Keyword enum (Rush, Blocker, Double Attack, Banish, Unblockable, Trigger, Rush: Character)
 │   │   │   │   └── types/                       ← CardType, Color, Attribute, Rarity enums
 │   │   │   ├── core/
@@ -128,7 +175,7 @@ src/
 │   │   │   │   └── NullableIntDeserializer.java ← Handles "NULL" string / string-encoded ints
 │   │   │   ├── history/
 │   │   │   │   ├── GameHistory.java
-│   │   │   │   └── GameHistoryManager.java      ← Snapshot chain for replay/undo
+│   │   │   │   └── GameHistoryManager.java      ← Snapshot chain (live references today, so not yet usable for replay)
 │   │   │   ├── player/
 │   │   │   │   └── Player.java
 │   │   │   ├── setup/
@@ -142,6 +189,7 @@ src/
 │   │   │   └── zones/
 │   │   │       ├── Deck.java
 │   │   │       ├── DonDeck.java
+│   │   │       ├── DonZone.java
 │   │   │       ├── Zone.java                    ← Deque-backed; add = top, draw = top
 │   │   │       └── ZoneType.java
 │   │   └── tools/                               ← Offline data pipeline (not part of game runtime)
@@ -159,7 +207,6 @@ src/
 │   │       ├── EffectTemplateCsvGenerator.java  ← Reads compiled JSON → Parser → generalise → split compound effects → write generic/unique CSV pair
 │   │       ├── CardChecklistCsvGenerator.java   ← Reads compiled cards → EffectLexer → collects UNKNOWN tokens → writes csv/card_checklist.csv
 │   │       ├── LexerCoverageReport.java         ← Runs EffectLexer on all CSV templates; reports fully-tokenised % and top unknown tokens
-│   │       ├── Report.java                      ← Shared CSV row record used by LexerCoverageReport
 │   │       └── CardCompatibilityReport.java     ← Static check: flags cards using unimplemented mechanics, empty abilities or unknown words; writes csv/card_compatibility_report.csv
 │   └── resources/
 │       ├── compiled/data/                       ← Engine-ready JSON (CardDatabase reads this)
@@ -176,6 +223,8 @@ src/
         │   ├── TestUtils.java                   ← Shared makeCardData / makeCard helpers
         │   ├── battle/BattleHandlerTest.java
         │   ├── cards/CardTest.java
+        │   ├── cards/effects/EffectFactoryTest.java
+        │   ├── core/AbilityManagerTest.java
         │   ├── core/GameStateTest.java
         │   ├── core/TurnManagerTest.java
         │   ├── data/CardDatabaseTest.java
@@ -206,4 +255,4 @@ src/
 
 ## Testing shape
 
-Tests mirror the package layout under `src/test/java/` (`engine.battle`, `engine.core`, `engine.cards.effects`, `tools`, …) and are unit-level: each test exercises one class's behavior in isolation (battle resolution math, a single `EffectFactory` case, turn-phase transitions). There is currently no test that plays a full game via `CliController`/`GameEngine` end-to-end to a win condition — that's a deliberate gap, not an oversight; see the README's Current Status before treating unit-green as "the game works."
+Tests mirror the package layout under `src/test/java/` (`engine.battle`, `engine.core`, `engine.cards.effects`, `tools`, …) and are unit-level: each test exercises one class's behavior in isolation (battle resolution math, a single `EffectFactory` case, turn-phase transitions). There is currently no test that plays a full game via `CliController`/`GameEngine` end-to-end to a win condition — that's a deliberate gap, not an oversight; see the README's Current Status before treating unit-green as "the game works." The [test plan](documentation/test-plan.md) lays out the levels above unit tests (scenario, whole-game, replay, statistical) and which role each one covers.

@@ -1,5 +1,7 @@
 # One Piece Virtual TCG — `optcg`
 
+[![Tests](https://github.com/Son9502/optcg/actions/workflows/test.yml/badge.svg)](https://github.com/Son9502/optcg/actions/workflows/test.yml)
+
 A Java-based digital engine for the One Piece Card Game (OPTCG), built primarily as a **text-based learning and practice tool** for new and returning players. It has four goals:
 
 1. **Play the game correctly:** full games in the terminal against an AI opponent whose difficulty can be tuned.
@@ -63,14 +65,16 @@ mvn exec:java -Dexec.mainClass="tools.CardCompiler"
 
 | Version | What a player gets | Status |
 |---|---|---|
-| **v1 — MVP** | Learn and practice in the terminal: real decks, an AI opponent with difficulty levels, a move advisor and a short walkthrough | Not started |
+| **v1 — MVP** | Learn and practice in the terminal: real decks, an AI opponent with difficulty levels, a move advisor, a short walkthrough and a guide for each starter-deck leader | Not started |
+| **v1.1 — Smarter opponent** | A stronger AI and better advice, from models trained on AI-vs-AI games and measured on a bot ladder | Planned |
 | **v1.5 — Find your playstyle** | A beginner quiz and a playstyle profile that recommends colors, starter decks and matchups | Planned |
-| **Leader guides** | One guide per leader, with practice games against the advisor | Planned, from v1.5 |
+| **More leader guides** | Guides for leaders beyond the starter decks, with practice games against the advisor | Planned, as coverage grows |
 | **v2 — Play in the browser** | The same game against the AI in a web page | Planned |
 | **v2.1 — Game recording** | Every game saved as a replayable log | Planned |
 | **v3 — Deck builder & online play** | Build and rate decks; play friends online | Planned |
 | **v4 — Stronger AI** | Search- and learning-based opponents | Planned |
-| **ML track** | A card-text model for new sets, then learned models measured on a public bot ladder | Step 0 can start now |
+
+The machine-learning work runs along the same timeline: a card-text model can start now, alongside the MVP; models trained on AI-vs-AI games come in v1.1; models trained on human games wait for v2.1's recordings. See [documentation/ml-track.md](documentation/ml-track.md).
 
 Details for each version are in [ROADMAP.md](ROADMAP.md).
 
@@ -80,7 +84,7 @@ Details for each version are in [ROADMAP.md](ROADMAP.md).
 
 | Doc | What's in it |
 |---|---|
-| [MVP.md](MVP.md) | What v1 must do, in build order, with a checkable definition of done |
+| [MVP.md](MVP.md) | What v1 must do, what works today, the order to build it in, and a checkable definition of done |
 | [ROADMAP.md](ROADMAP.md) | Every version after Phase 2, in detail |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the engine and the offline tools fit together, and the invariants between them |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to help, what's open for contributions, and the no-card-text rule |
@@ -90,9 +94,10 @@ Details for each version are in [ROADMAP.md](ROADMAP.md).
 | [documentation/color-identity.md](documentation/color-identity.md) | Each color's playstyle, from effect counts across the card corpus |
 | [documentation/card-pipeline.md](documentation/card-pipeline.md) | Scraping, compiling and checking card data |
 | [documentation/effect-grammar.md](documentation/effect-grammar.md) | The token vocabulary and grammar the effect parser uses |
+| [documentation/test-plan.md](documentation/test-plan.md) | How each part is tested, at which level, and how each MVP done-check is verified |
 | [documentation/ml-track.md](documentation/ml-track.md) | The machine-learning plan, step by step, with its evaluation ladder |
 | [documentation/hosting-aws.md](documentation/hosting-aws.md) | How v2's game server and v2.1's logs will be hosted |
-| [documentation/planning/](documentation/planning/) | Working notes per phase, including the current engine-completion checklist |
+| [documentation/planning/](documentation/planning/) | Design docs for work in progress (currently the player controller layer) |
 
 ---
 

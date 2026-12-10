@@ -1,17 +1,17 @@
 # Roadmap
 
-Phases 0–2 built the engine (see [CHANGELOG.md](CHANGELOG.md)). From here the roadmap is organised by **versions**, each one something a player can actually use.
+Phases 0–2 built the engine (see [CHANGELOG.md](CHANGELOG.md)). From here the roadmap is organised by **versions**, each one something a player can actually use. Machine-learning work is placed on the same timeline, at the earliest version whose data it needs; the full plan is in [documentation/ml-track.md](documentation/ml-track.md).
 
-| Version | What a player gets | Status |
-|---|---|---|
-| **v1 — MVP** | Learn and practice in the terminal: real decks, an AI opponent with difficulty levels, a move advisor and a short walkthrough | Not started; see [MVP.md](MVP.md) |
-| **v1.5 — Find your playstyle** | A short beginner quiz, concept-focused teaching decks, and a playstyle profile that recommends colors, starter decks and matchups, with reasons | Planned; needs v1's advisor and decision log |
-| **Leader guides** | One guide per leader: its win plan, key cards, how to pilot it, and practice games with the advisor. Rolls out leader by leader | Planned; from v1.5, each leader added once its deck is fully supported |
-| **v2 — Play in the browser** | The same game against the AI in a web page, replacing the planned Tmux UI and JavaFX GUI | Planned |
-| **v2.1 — Game recording** | Every game saved as a replayable log; the data the v4 AI learns from | Planned |
-| **v3 — Deck builder & online play** | Build and rate decks; play friends online; tournaments | Planned |
-| **v4 — Stronger AI** | Search- and learning-based opponents (OpenSpiel), and "play like this deck" simulation | Planned; needs v2.1 data |
-| **ML track** | A card-text model for new sets, then learned models that improve the AI and deck ratings, all measured on a public bot ladder | Planned; step 0 can start now, steps 1–5 after v1. See [documentation/ml-track.md](documentation/ml-track.md) |
+| Version | What a player gets | ML steps | Status |
+|---|---|---|---|
+| **v1 — MVP** | Learn and practice in the terminal: real starter decks, an AI opponent with difficulty levels, a move advisor, a short walkthrough and a guide for each starter-deck leader | Step 0 (card text → effects) can run alongside; it isn't part of the MVP | Not started; see [MVP.md](MVP.md) |
+| **v1.1 — Smarter opponent** | A stronger top difficulty and better-ranked advice, from models trained on AI-vs-AI games and measured on a bot ladder | 1 (deck strength), 3 (win probability) | Planned; needs v1's AI |
+| **v1.5 — Find your playstyle** | A short beginner quiz, concept-focused teaching decks, and a playstyle profile that recommends colors, starter decks and matchups, with reasons | — (rule-based) | Planned; needs v1's advisor and decision log |
+| **More leader guides** | Guides for leaders beyond the starter decks, added one by one | — | Planned; each leader added once its deck is fully supported |
+| **v2 — Play in the browser** | The same game against the AI in a web page | — | Planned |
+| **v2.1 — Game recording** | Every game saved as a replayable log, and opt-in collection of anonymous games | 2 (player style) and 4 (behavior cloning), once enough games are collected | Planned |
+| **v3 — Deck builder & online play** | Build and rate decks; play friends online; tournaments | Step 1's model rates decks | Planned |
+| **v4 — Stronger AI** | Search- and learning-based opponents, and "play like this deck" simulation | 5 (self-play) | Planned; needs v2.1 data |
 
 ---
 
@@ -21,12 +21,24 @@ The full definition, build order, design rules and a checkable definition of don
 
 1. **Player controller layer**: a `PlayerController` interface (human CLI, AI, scripted), an engine-generated legal-move list, and one stdin reader
 2. **Full-game test**: plays a whole game through the real engine entry points to a declared winner
-3. **Engine completion, scoped to the starter decks**: every card in the v1 decks passes `CardCompatibilityReport` *and* is played by a scripted test. The remaining engine items and the current coverage baseline are tracked in [documentation/planning/phase3.md](documentation/planning/phase3.md)
+3. **Engine completion, scoped to the starter decks**: every card in the MVP decks passes `CardCompatibilityReport` *and* is played by a scripted test
 4. **Real-card decks**: 4–6 real starter decks shipped as card-ID lists only, covering the basic concepts between them
 5. **Heuristic AI opponent**: greedy selection over the legal-move list
 6. **Difficulty levels**
-7. **Move advisor**: the AI's scoring exposed as "what's the best move here and why"; an optional LLM may reword the reasons but never picks the move or states a rule
+7. **Move advisor**: the AI's scoring exposed as "what's the best move here and why"
 8. **Short walkthrough**
+9. **A guide for each starter-deck leader**, ending in a practice game with the advisor
+
+**Alongside v1:** ML step 0, a model that turns card text into structured effects. It only needs the existing card pipeline, so it can start at any time without touching the MVP's critical path.
+
+## v1.1 — Smarter opponent
+
+Once v1's heuristic AI exists, AI-vs-AI games are an unlimited source of training data. No human games are needed.
+
+- **Bot ladder**: random → heuristic (each v1 difficulty) → learned models, with fixed decks, fixed seeds and swapped seats, reported as Elo with confidence intervals. Every "better" claim from here on is a ladder result.
+- **Win probability from a position** (ML step 3): a classifier, then a small neural net, trained on positions from simulated games. It replaces the hand-tuned score behind the top difficulty and the advisor's ranking. The advisor still explains with the evaluator's reasons; a learned ranking that the reasons can't explain is shown without a made-up reason.
+- **Deck strength** (ML step 1): predicts a deck's win rate from its features. Trained here on simulated games; used for v1.5's matchup notes and v3's deck rating. Limited to cards the engine supports, so it grows with coverage.
+- Models are trained offline in Python and exported to Java (e.g. ONNX). The game never depends on Python.
 
 ## v1.5 — Find your playstyle
 
@@ -36,60 +48,63 @@ After learning the rules, a beginner's first real question is "which deck should
    - *Card-game background:* which games they've played before (Magic: The Gathering, Pokémon, Yu-Gi-Oh!, Hearthstone, Lorcana, none). This only sets a starting guess, for example that players who liked aggressive decks elsewhere often enjoy Red, and real play data replaces it as it comes in.
    - *6–8 "what would you do?" positions*, the same for everyone and with no deck involved. Example: "Your opponent is at 1 life. Attack with everything, or keep a Blocker back?"
 2. **A few teaching decks, not every starter deck.** 2–3 decks from v1's starter set, chosen so that together they cover the basic concepts: attacking and DON attachment, Blockers and counters, life and Triggers, drawing and card advantage, and trash and removal. Each concept is introduced in the deck where it matters most.
-3. **Style measures, compared with the advisor.** Every decision is logged with its options (v1's loggable-decisions rule). Each measure compares the player's choice with the advisor's top move *in the same position*, so it describes the player rather than the deck they happen to hold:
+3. **Style measures, compared with the advisor.** Every decision is logged with its options (v1's decision log). Each measure compares the player's choice with the advisor's top move *in the same position*, so it describes the player rather than the deck they happen to hold:
    - attacking when it's optional, and hitting the leader versus characters
    - blocking and countering when not forced to
    - attaching DON versus playing cards
    - how many cards they keep in hand, and what they remove first
 4. **Two separate signals.** *Style* is how the player consistently differs from the advisor. *Skill per deck* is how close their moves are to the advisor's best, plus their results against a fixed AI difficulty. What someone enjoys and what they're good at can differ, and the recommendation says so when they do. Profiles are built from individual decisions rather than only wins, show how confident they are, and weight recent games more, because beginners improve fast.
-5. **Recommendations that explain themselves**, in the advisor's voice. Example: "You attack whenever you can and rarely save counters, which is closest to Red. Your best results so far are with Green, so try a Red/Green deck. Your Red struggles against Blue control because you commit too much into bounce effects." Matchup notes combine the player's own results with AI-vs-AI deck win rates.
+5. **Recommendations that explain themselves**, in the advisor's voice. Example: "You attack whenever you can and rarely save counters, which is closest to Red. Your best results so far are with Green, so try a Red/Green deck. Your Red struggles against Blue control because you commit too much into bounce effects." Matchup notes combine the player's own results with AI-vs-AI deck win rates and v1.1's deck-strength model.
 
-v1.5 is rule-based and needs no trained model. ML track step 2 later replaces the hand-written measures with a learned player-style model. The starting point for each color's style is [documentation/color-identity.md](documentation/color-identity.md).
+v1.5 is rule-based and needs no trained model. ML step 2 later replaces the hand-written measures with a learned player-style model, once v2.1 has collected human games. The starting point for each color's style is [documentation/color-identity.md](documentation/color-identity.md).
 
-## Leader guides (rolling out from v1.5)
+## More leader guides
 
-A concrete way to learn how to play each leader, not just which one to pick.
+v1 ships a guide for each starter-deck leader. The rest follow the same format, as engine coverage grows.
 
 - **One guide per leader:** what the leader's ability does, its win plan, the key cards and lines in a sample deck, and common mistakes. Drafted from the engine's own data (the leader's ability, its deck archetype, AI-vs-AI games) and checked by hand.
 - **Practice:** play the leader against the AI with the advisor explaining moves, then a few positions that test the leader's key decisions.
-- **What to try next**, from the playstyle profile: for example, "you liked a Red aggro leader; try a Red/Green leader next."
-- **Honest coverage:** a leader is added only when every card in its sample deck passes `CardCompatibilityReport` and is played by a scripted test. The list grows with engine coverage, with most, ideally all, leaders as the target.
+- **What to try next**, from the v1.5 playstyle profile: for example, "you liked a Red aggro leader; try a Red/Green leader next."
+- **Honest coverage:** a leader is added only when every card in its sample deck passes `CardCompatibilityReport` and is played by a scripted test. Most, ideally all, leaders are the target.
 - Card names and stats are shown as text only, with no card art.
 
 ## v2 — Play in the browser
 
-Replaces the earlier Tmux UI (old Phase 2.5) and JavaFX GUI (old Phase 5) plans with one web client. It keeps their core idea: after every state change, the engine broadcasts a JSON snapshot of the game, and clients render it.
+One web client, replacing the earlier Tmux UI and JavaFX GUI plans. The game runs on a server; each browser is a player like any other.
 
 ```
-GameEngine ──► GameState ──► GameStateServer (WebSocket, JSON snapshots)
-                                    │
-                         ┌──────────┴──────────┐
-                         ▼                     ▼
-                  Browser board          Terminal client
-                (React; plays vs AI)    (CLI, kept for debugging)
+TurnRunner ──► Decider ──► WebSocketController (one per browser)
+     │                          │  sends: that player's PlayerView + the current Decision (JSON)
+     │                          │  waits: for the chosen option index
+     ▼                          ▼
+ GameState                 Browser board (React; plays vs AI)
 ```
 
+- **Each browser gets its own view, never the full `GameState`**, so the opponent's hand, face-down life and deck order never leave the server.
+- The browser's player is a `PlayerController` that sends the decision over the socket and blocks until the answer comes back. This is the engine-calls-controller model from [controller-layer.md](documentation/planning/controller-layer.md#3-decided-the-engine-calls-the-controller-option-a), so the engine doesn't change.
+- The terminal client stays, for debugging.
 - Single-player against the v1 AI. The page stays on GitHub Pages; the game server runs on AWS (see [documentation/hosting-aws.md](documentation/hosting-aws.md))
 - Card names, costs and power shown as text; **no card art**, keeping with the disclaimer in the README
-- The old Tmux design notes stay in [documentation/planning/phase2.5.md](documentation/planning/phase2.5.md) for reference
 
 ## v2.1 — Game recording
 
-- Save every game as an action log (seed + decks + each chosen action), which replays exactly through the engine
-- Replay any previous match, pause it, and take over either side
-- Opt-in, anonymous collection from the web client, stored in S3; this is the dataset v4 depends on. No public OPTCG game-log dataset exists, so starting early matters
+v1's decision log already is the recording format: seed + decks + each chosen option replays a game exactly. What v2.1 adds:
+
+- A replay viewer: step through any previous match, pause it, and take over either side
+- Opt-in, anonymous collection from the web client, stored in S3; this is the dataset ML steps 2, 4 and 5 depend on. No public OPTCG game-log dataset exists, so starting early matters
+- Once enough games are collected: **player style** (ML step 2) replaces v1.5's hand-written measures, and **behavior cloning** (ML step 4) predicts the move a human would make
 
 ## v3 — Deck builder & online play
 
-- Deck builder with legality checks and a deck rating (curve, removal density, keyword density, DON ramp)
-- Online play: vs friend (gamer tag), vs local (region matchmaking), vs global
+- Deck builder with legality checks and a deck rating from v1.1's deck-strength model, explained by its features (curve, removal density, keyword density, DON ramp)
+- Online play: vs friend (gamer tag), vs local (region matchmaking), vs global. Each remote player is a `WebSocketController`, as in v2
 - Tournament mode: bracket-style matchups
 - Needs accounts and a hosted game server, so it's the largest jump in hosting cost. On AWS this adds Cognito (accounts), DynamoDB (players, matches, ratings) and autoscaling for the game servers
 
 ## v4 — Stronger AI and simulation
 
-- **Search-based AI in Java first:** Information Set Monte Carlo Tree Search (ISMCTS), running directly on the v1 cloneable state. Plays hidden-information games well and needs no training data or Python.
-- **OpenSpiel for training:** wrap the engine as an OpenSpiel game (a Python `pyspiel` game backed by the Java engine through the v2 server, or a JSON action protocol). Use it to train policies with self-play (e.g. PPO or NFSP) and with behavior cloning from v2.1 recordings, then export them back to Java (e.g. ONNX). Training runs offline; the game itself never depends on Python.
+- **Search-based AI in Java first:** Information Set Monte Carlo Tree Search (ISMCTS), running on v1's copyable state. Plays hidden-information games well and needs no training data or Python. If search needs to pause the engine mid-effect, this is when the engine switches to yielding decisions (option B in [controller-layer.md](documentation/planning/controller-layer.md#3-decided-the-engine-calls-the-controller-option-a)); v1's design rules keep that change inside `TurnRunner` and `Decider`.
+- **Self-play training** (ML step 5): wrap the engine as an OpenSpiel game (a Python `pyspiel` game backed by the Java engine through the v2 server, or a JSON action protocol). Train policies with self-play (e.g. PPO or NFSP), starting from the v1.1 and v2.1 models, then export them back to Java (e.g. ONNX). Training runs offline; the game itself never depends on Python.
 - **Deck-archetype simulation:** "play like a Red Zoro aggro list", trained on recorded games pooled by decklist
 - **Take over a saved game:** load any point in a v2.1 recording and let the AI play the other side from there
 
