@@ -63,7 +63,26 @@ An offline check of every card in `CardDatabase` against what the engine impleme
 | `UNKNOWN_TOKENS` | The lexer left words it couldn't classify |
 | `NO_ABILITIES` | A card with text but no parsed abilities |
 
-A card that passes has every parsed ability using only implemented mechanics. **That is a static check, not proof the card plays correctly**: no card is executed. The current baseline is in [planning/phase3.md](planning/phase3.md).
+A card that passes has every parsed ability using only implemented mechanics. **That is a static check, not proof the card plays correctly**: no card is executed.
+
+### Current baseline
+
+Re-verified 2026-11-15, after the OP15–OP17 and EB05 rescrape.
+
+| | Cards |
+|---|---|
+| Total | 2851 |
+| Passing the static check | 2242 (78.6%) |
+| `UNIMPLEMENTED_TRIGGER` | 366 (`[Main]` 298, `[On Your Opponent's Attack]` 56, `[On Block]` 12) |
+| `EMPTY_ABILITY` | 213 |
+| `UNKNOWN_TOKENS` | 104 |
+| `COMPOUND_COST` | 6 |
+| `UNIMPLEMENTED_COST` | 0 (`LIFE` was split into `LIFE_TO_HAND` / `LIFE_TO_TRASH`) |
+| `NO_ABILITIES` | 0 (was 107 at the end of Phase 2) |
+
+Update this table after each rescrape or parser change. Which of these gaps the MVP has to close is in [MVP.md](../MVP.md#engine-gaps).
+
+**If the numbers look implausibly low** (for example, only a few hundred cards analyzed), regenerate `compiled/` with `CardCompiler` before trusting them. `compiled/` is gitignored and can go stale against the current schema. It has happened once already: a stale cache still used the old singular `"cost"` field instead of `"costs"`, so `CardDatabase` silently skipped most cards on load. The 1903/82% figure in `DEVLOG.md` is a real snapshot from Phase 2, measured with an older, looser version of the report.
 
 ## CsvGenerator
 

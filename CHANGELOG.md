@@ -1,8 +1,25 @@
 # Changelog
 
-What each finished phase delivered. For what's next, see [ROADMAP.md](ROADMAP.md). For how each piece was built (by hand vs. AI-assisted), see [DEVLOG.md](DEVLOG.md).
+What each finished phase delivered, and from v1 on, what each version delivers. Work merged to `main` but not yet part of a finished version is under **Unreleased**. For what's next, see [ROADMAP.md](ROADMAP.md). For how each piece was built (by hand vs. AI-assisted), see [DEVLOG.md](DEVLOG.md).
 
 > Card-coverage figures recorded while these phases were underway came from an older, looser `CardCompatibilityReport` that called passing cards "fully playable". The report has since been made stricter and only claims a static check; the current figure is in the [README](README.md#current-status).
+
+---
+
+## Unreleased: v1 (MVP) in progress
+
+Design and planning only so far; the game itself hasn't changed.
+
+**Design**
+- Player controller layer designed ([controller-layer.md](documentation/planning/controller-layer.md)): one `PlayerController` interface for every player, engine-built legal-move lists, `PlayerView` for hidden information, and a decision log that replays games exactly
+- [ARCHITECTURE.md](ARCHITECTURE.md): the system described as roles (librarian, referee, decider, players, evaluator, CPU, advisor, recorder), with what each must not do; a table of where each trigger is dispatched
+
+**Planning**
+- [MVP.md](MVP.md): an assessment of what works today, the known engine gaps, and a step-by-step work order. A guide for each starter-deck leader is now part of the MVP. Mentions of later versions removed, so the MVP stands on its own.
+- [ROADMAP.md](ROADMAP.md): new v1.1 (smarter opponent, trained on AI-vs-AI games); ML steps placed on the version timeline instead of after it; v2 sends each browser its own view of the game, never the full state; v2.1 builds on v1's decision log
+- [Test plan](documentation/test-plan.md): seven test levels, what each part of the system is checked by, the invariants every whole game must keep, and how each MVP done-check is verified
+- [CONTRIBUTING.md](CONTRIBUTING.md): a test is required for every behavior change; area labels for issues
+- Removed the Phase 2, 2.5 and 3 planning notes. Their still-current content moved to MVP.md (engine gaps), [card-pipeline.md](documentation/card-pipeline.md#current-baseline) (coverage baseline) and ARCHITECTURE.md (trigger dispatch points)
 
 ---
 
