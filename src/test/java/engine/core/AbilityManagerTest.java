@@ -358,8 +358,8 @@ class AbilityManagerTest {
         gs.moveCard(card, source.getField());
         DonCard don1 = new DonCard(source);
         DonCard don2 = new DonCard(source);
-        gs.moveCard(don1, source.getField());
-        gs.moveCard(don2, source.getField());
+        gs.moveCard(don1, source.getCost());
+        gs.moveCard(don2, source.getCost());
 
         boolean result = gs.payActivationCost(
                 source, List.of(cost(Cost.CostType.DON_REST, 2), cost(Cost.CostType.TRASH_SELF, 1)), card);
@@ -367,10 +367,49 @@ class AbilityManagerTest {
         assertTrue(result);
         assertTrue(don1.isRested());
         assertTrue(don2.isRested());
+        assertEquals(0, source.getCost().getActive());
+        assertEquals(2, source.getCost().getRested());
         assertFalse(source.getField().contains(card));
         assertTrue(source.getTrash().contains(card));
         assertTrue(source.getHand().isEmpty());
         assertTrue(source.getLife().isEmpty());
+    }
+
+    @Test
+    void payActivationCost_donRest_restsOnlyUnattachedActiveCostAreaDon() {
+        Card card = TestUtils.makeCard(source, 2000);
+        Card ally = TestUtils.makeCard(source, 3000);
+        gs.moveCard(card, source.getField());
+        gs.moveCard(ally, source.getField());
+
+        DonCard restedDon = new DonCard(source);
+        restedDon.rest();
+        DonCard attachedDon = new DonCard(source);
+        DonCard activeDon1 = new DonCard(source);
+        DonCard activeDon2 = new DonCard(source);
+        DonCard surplusActiveDon = new DonCard(source);
+        gs.moveCard(restedDon, source.getCost());
+        gs.moveCard(attachedDon, source.getCost());
+        gs.attachDon(ally, attachedDon);
+        gs.moveCard(activeDon1, source.getCost());
+        gs.moveCard(activeDon2, source.getCost());
+        gs.moveCard(surplusActiveDon, source.getCost());
+
+        boolean result = gs.payActivationCost(
+                source, List.of(cost(Cost.CostType.DON_REST, 2), cost(Cost.CostType.TRASH_SELF, 1)), card);
+
+        assertTrue(result);
+        assertTrue(restedDon.isRested());
+        assertFalse(attachedDon.isRested(), "Attached DON must not be rested by DON_REST");
+        assertTrue(attachedDon.isAttached());
+        long newlyRested = List.of(activeDon1, activeDon2, surplusActiveDon).stream()
+                .filter(DonCard::isRested).count();
+        assertEquals(2, newlyRested, "Exactly 2 unattached active DON should be rested");
+        assertEquals(1, source.getCost().getActive());
+        assertEquals(3, source.getCost().getRested());
+        assertEquals(1, source.getCost().getAttached());
+        assertFalse(source.getField().contains(card));
+        assertTrue(source.getTrash().contains(card));
     }
 
     @Test
@@ -380,8 +419,8 @@ class AbilityManagerTest {
         DonCard activeDon = new DonCard(source);
         DonCard restedDon = new DonCard(source);
         restedDon.rest();
-        gs.moveCard(activeDon, source.getField());
-        gs.moveCard(restedDon, source.getField());
+        gs.moveCard(activeDon, source.getCost());
+        gs.moveCard(restedDon, source.getCost());
 
         boolean result = gs.payActivationCost(
                 source, List.of(cost(Cost.CostType.DON_REST, 2), cost(Cost.CostType.TRASH_SELF, 1)), card);
@@ -389,9 +428,83 @@ class AbilityManagerTest {
         assertFalse(result);
         assertFalse(activeDon.isRested(), "Active DON should stay un-rested on failed payment");
         assertTrue(restedDon.isRested());
+        assertEquals(1, source.getCost().getActive());
+        assertEquals(1, source.getCost().getRested());
         assertTrue(source.getField().contains(card), "Source card should stay on field");
         assertFalse(card.isRested());
         assertTrue(source.getTrash().isEmpty());
+    }
+
+    @Test
+    void payActivationCost_donRest_attachedDonCannotSatisfyCost() {
+        Card card = TestUtils.makeCard(source, 2000);
+        Card ally = TestUtils.makeCard(source, 3000);
+        gs.moveCard(card, source.getField());
+        gs.moveCard(ally, source.getField());
+
+        DonCard unattachedActiveDon = new DonCard(source);
+        DonCard attachedActiveDon = new DonCard(source);
+        gs.moveCard(unattachedActiveDon, source.getCost());
+        gs.moveCard(attachedActiveDon, source.getCost());
+        gs.attachDon(ally, attachedActiveDon);
+
+        List<Cost> costs = List.of(cost(Cost.CostType.DON_REST, 2), cost(Cost.CostType.TRASH_SELF, 1));
+        assertFalse(gs.canAffordActivation(source, costs, card),
+                "Attached DON must not count toward DON_REST");
+
+        boolean result = gs.payActivationCost(source, costs, card);
+
+        assertFalse(result);
+        assertFalse(unattachedActiveDon.isRested(), "Unattached active DON should remain active");
+        assertFalse(attachedActiveDon.isRested(), "Attached DON should remain active");
+        assertTrue(attachedActiveDon.isAttached());
+        assertEquals(1, source.getCost().getActive());
+        assertEquals(1, source.getCost().getAttached());
+        assertTrue(source.getField().contains(card), "Source card should stay on field");
+        assertTrue(source.getTrash().isEmpty());
+    }
+
+    @Test
+    void payActivationCost_trashAndDonRest_atomicFailureLeavesHandAndDonUnchanged() {
+        Card card = TestUtils.makeCard(source, 2000);
+        gs.moveCard(card, source.getField());
+        Card handCard = TestUtils.makeCard(source, 1000);
+        gs.moveCard(handCard, source.getHand());
+
+        DonCard activeDon = new DonCard(source);
+        DonCard attachedDon = new DonCard(source);
+        gs.moveCard(activeDon, source.getCost());
+        gs.moveCard(attachedDon, source.getCost());
+        gs.attachDon(card, attachedDon);
+
+        boolean result = gs.payActivationCost(
+                source, List.of(cost(Cost.CostType.TRASH, 1), cost(Cost.CostType.DON_REST, 2)), card);
+
+        assertFalse(result);
+        assertEquals(List.of(handCard), source.getHand().getCards(), "Hand card should not be trashed");
+        assertTrue(source.getTrash().isEmpty());
+        assertFalse(activeDon.isRested(), "Active DON should stay un-rested on failed compound payment");
+        assertFalse(attachedDon.isRested());
+        assertTrue(attachedDon.isAttached());
+        assertTrue(source.getField().contains(card));
+    }
+
+    @Test
+    void payActivationCost_donAndDonRest_atomicFailureWhenSharedPoolInsufficient() {
+        Card card = TestUtils.makeCard(source, 2000);
+        gs.moveCard(card, source.getField());
+        DonCard activeDon = new DonCard(source);
+        gs.moveCard(activeDon, source.getCost());
+
+        List<Cost> costs = List.of(cost(Cost.CostType.DON, 1), cost(Cost.CostType.DON_REST, 1));
+        assertFalse(gs.canAffordActivation(source, costs, card),
+                "1 active DON cannot satisfy both DON(1) and DON_REST(1)");
+
+        boolean result = gs.payActivationCost(source, costs, card);
+
+        assertFalse(result);
+        assertFalse(activeDon.isRested(), "Active DON must remain un-rested on atomic failure");
+        assertEquals(1, source.getCost().getActive());
     }
 
     // 2. TRASH + REST_SELF
