@@ -8,7 +8,11 @@ What each finished phase delivered, and from v1 on, what each version delivers. 
 
 ## Unreleased: v1 (MVP) in progress
 
-Mostly design and planning so far, plus one rules fix.
+Mostly design and planning so far, plus one rules fix and the first step 1 groundwork.
+
+**Engine**
+- Seeded games: `GameFactory.createGame` and `createTestGame` take a seed, and `Main` accepts `--seed <number>` and prints each game's seed, so the same seed and decks deal the same cards
+- The 1 s pause after automatic phases moved from `GameEngine` into `CliController` (`pauseAfterAutomaticPhase`, delay configurable, 0 for none), so rules code never sleeps
 
 **Fixes**
 - `DON_REST` costs ("rest N of your DON!!") now rest active, unattached DON!! from the cost area. Before, they looked for DON!! on the field, where none are ever placed, so those abilities could never be activated. A `DON` and a `DON_REST` cost on the same ability can no longer count the same DON!! twice (#39)

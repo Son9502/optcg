@@ -16,6 +16,7 @@ import engine.zones.ZoneType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 /**
  * Builds a ready-to-play test GameState with two fully populated players.
@@ -48,7 +49,16 @@ import java.util.List;
  */
 public class GameFactory {
 
+    /** Builds the test game with a fresh random seed (recorded in {@link GameState#getSeed()}). */
     public static GameState createTestGame() {
+        return createTestGame(new Random().nextLong());
+    }
+
+    /**
+     * Builds the test game with every shuffle derived from {@code seed}, so the
+     * same seed and the same decisions replay the same game.
+     */
+    public static GameState createTestGame(long seed) {
         Player p1 = new Player("p1", "Monkey D. Luffy", null);
         Player p2 = new Player("p2", "Roronoa Zoro", null);
 
@@ -60,7 +70,7 @@ public class GameFactory {
         DeckBuilder.buildDonDeck(p1, buildDonCards(p1));
         DeckBuilder.buildDonDeck(p2, buildDonCards(p2));
 
-        return new GameState(p1, p2);
+        return new GameState(p1, p2, seed);
     }
 
     // -------------------------------------------------------------------------
@@ -367,14 +377,23 @@ public class GameFactory {
         "12. Black/Yellow — Removal + Resilience (Bartholomew Kuma)",
     };
 
+    /** Builds a game between two of the {@link #DECK_NAMES} decks with a fresh random seed. */
     public static GameState createGame(int p1Deck, int p2Deck) {
+        return createGame(p1Deck, p2Deck, new Random().nextLong());
+    }
+
+    /**
+     * Builds a game between two of the {@link #DECK_NAMES} decks (0-based) with
+     * every shuffle derived from {@code seed}.
+     */
+    public static GameState createGame(int p1Deck, int p2Deck, long seed) {
         p1Deck = Math.max(0, Math.min(11, p1Deck));
         p2Deck = Math.max(0, Math.min(11, p2Deck));
         Player p1 = new Player("p1", leaderNameFor(p1Deck), null);
         Player p2 = new Player("p2", leaderNameFor(p2Deck), null);
         equip(p1, p1Deck);
         equip(p2, p2Deck);
-        return new GameState(p1, p2);
+        return new GameState(p1, p2, seed);
     }
 
     private static String leaderNameFor(int idx) {
