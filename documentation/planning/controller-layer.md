@@ -116,7 +116,7 @@ A snapshot built for each decision that leaves hidden information out: the oppon
 | `LegalMoves` | engine | builds the option list for each decision type (filters playable cards by cost, hides Attack before turn 3, etc.) |
 | `TurnRunner` (or extend `GameEngine`) | engine | runs the turn: asks, applies the chosen move, runs battle windows (block, counter, trigger), pays costs. Everything currently in `runMainPhases`, `battle`, `defend`, `trigger`, `addCardToField`, `attachDon`, `activateAbility` except printing |
 | `Decider.ask(Decision)` | engine | **the only call site** of `controller.choose()`. Routes to the chooser's controller, validates the returned index, writes the decision log |
-| `CliPlayerController` | `engine.ui.cli` | owns the **only** `Scanner`; prints the view and the options. "Show hand / my field / opponent's field" are local commands that re-prompt without returning a move |
+| `CliPlayerController` | `engine.ui.cli` | reads through the game's **only** reader, the shared `InputHandler`; prints the view and the options. "Show hand / my field / opponent's field" are local commands that re-prompt without returning a move |
 | `ScriptedController` | test or engine | plays a queue of expected moves. Fails loudly if the next scripted move isn't legal |
 | `RandomController` | engine | seeded `Random`, picks uniformly. Used for the full-game test (#21) and as the easiest AI |
 | `TargetSelector`, `ModalSelector` | engine | become adapters that build a `Decision` and call `Decider`. They gain a chooser parameter, which `EffectFactory` fills with the effect's controller |
@@ -164,7 +164,7 @@ If v4 needs B, the change is then limited to `TurnRunner` and `Decider`.
 Each step is its own PR targeting `main`, and the game stays playable after each one.
 
 1. **Types only:** `Decision`, `Option`, `Move`, `PlayerController`, `PlayerView`, card `instanceId`. No behavior change. *Done: package `engine.control`. `GameState` numbers every card at game creation in a fixed zone order, so the same decks get the same ids whatever the seed.*
-2. **One input reader:** `CliPlayerController` owns the `Scanner`. `InputHandler`'s static `Scanner` and `Main`'s `Scanner` both go, and deck selection uses the shared reader.
+2. **One input reader:** `InputHandler`'s static `Scanner` and `Main`'s `Scanner` both go, and deck selection uses the shared reader. *Done: the reader is one `InputHandler` instance that `Main` creates and passes to deck selection, `CliController` and every `CliPlayerController`. It isn't owned by `CliPlayerController`, because two people at one terminal are two controllers on one stdin. Running out of input stops the game with a message instead of a stack trace.*
 3. **Move the turn out of the UI,** one window at a time, each with `ScriptedController` tests:
    1. mulligan (#1)
    2. main-phase actions (#2–4, #8–12), with `LegalMoves`, the cost filter on play, and DON!! allowed onto a rested Leader
@@ -175,7 +175,7 @@ Each step is its own PR targeting `main`, and the game stays playable after each
 ## 5. Done when
 
 - [ ] Every row in the §1 tables goes through `Decider.ask`, or is written down as making no difference to the game
-- [ ] `grep -rF "System.in" src/main/java` finds exactly one place (two today: `Main` and `InputHandler`)
+- [x] `grep -rF "System.in" src/main/java` finds exactly one place, `Main` (checked by `SharedInputTest`)
 - [ ] `CliController` has no calls into `BattleSystem`, `GameState` mutators or `AbilityManager`
 - [ ] A test plays a full turn with two `ScriptedController`s and no stdin
 - [ ] Two `RandomController`s with the same seed produce the same decision log twice

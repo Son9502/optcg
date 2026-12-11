@@ -11,13 +11,13 @@ class CliControllerDelayTest {
 
     private static CliController controller(long delayMillis) {
         GameState gs = GameFactory.createTestGame(1L);
-        return new CliController(gs, new TurnManager(gs), delayMillis);
+        return new CliController(gs, new TurnManager(gs), InputHandlerTest.reader(""), delayMillis);
     }
 
     @Test
     void defaultDelay_isOneSecond() {
         GameState gs = GameFactory.createTestGame(1L);
-        assertEquals(1000, new CliController(gs, new TurnManager(gs)).getAutoPhaseDelayMillis());
+        assertEquals(1000, new CliController(gs, new TurnManager(gs), InputHandlerTest.reader("")).getAutoPhaseDelayMillis());
     }
 
     @Test

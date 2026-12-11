@@ -29,7 +29,7 @@ Every test gives the same result on every run: anything random goes through the 
 | **Librarian** (`tools/`) | `ParserTest`, `EffectLexerTest`, `EffectParserTest`, `TokenTest`: each grammar rule and token type | — | — | Level 6. Every card in the starter decks must show no flags. |
 | **Card database** | `CardDatabaseTest` (data-dependent cases skip without compiled data) | Real decks load from card-ID lists | Level 3 runs on the real decks once they're in | A first-run test: with no `compiled/` folder, card data is fetched and compiled, then the game starts |
 | **Referee** (`engine/`) | `GameStateTest`, `TurnManagerTest`, `BattleHandlerTest`, `AbilityManagerTest`, `EffectFactoryTest`, `CardTest`, zone tests | **Every card in the starter decks is played at least once**, and each of its abilities fires. Each rules bug gets a failing scenario first, then the fix. | Level 3 invariants; level 4 | — |
-| **Decider and controllers** | `Decider` rejects an out-of-range index; `ScriptedController` fails loudly on a move that isn't offered | Each decision window (mulligan, main phase, block, counter, trigger, effect targets, modal) asked through `Decider` with the right chooser | Level 4 is the decision log's test | `grep -rF "System.in" src/main/java` finds exactly one place |
+| **Decider and controllers** | `Decider` rejects an out-of-range index; `ScriptedController` fails loudly on a move that isn't offered | Each decision window (mulligan, main phase, block, counter, trigger, effect targets, modal) asked through `Decider` with the right chooser | Level 4 is the decision log's test | `SharedInputTest` checks that `System.in` appears in exactly one source file |
 | **Legal moves** (`LegalMoves`) | For a set of hand-built boards, the offered list matches the expected list exactly, in order | Unaffordable cards, Attack before turn 3, rested Leader for DON!!, full field | Level 3: every move chosen was in the offered list | — |
 | **PlayerView** | The view of each player contains none of the opponent's hand, face-down life or deck order | — | Level 3: checked at every decision | — |
 | **Presentation** (`CliController`) | Display helpers that format cards and costs | — | — | `CliController` makes no calls into `BattleSystem`, `GameState` mutators or `AbilityManager`; checked by review, or by an ArchUnit-style test once it's worth adding |
@@ -54,7 +54,7 @@ Checked after every decision in level 3 and level 4 games. A failure stops the g
 
 | Definition-of-done check ([MVP.md](../MVP.md#definition-of-done)) | Verified by |
 |---|---|
-| Decisions go through `PlayerController`; one stdin reader | Decider and controller unit and scenario tests; the `System.in` grep |
+| Decisions go through `PlayerController`; one stdin reader | Decider and controller unit and scenario tests; `SharedInputTest` |
 | A full game plays to a correctly declared winner | Level 3, on synthetic and then real decks |
 | `GameFactory` deals 4–6 real starter decks | Card database scenario test; level 3 on the real decks |
 | Every card in those decks passes the report and is played by a scripted test | Level 6 on the deck cards; level 2 for each card |

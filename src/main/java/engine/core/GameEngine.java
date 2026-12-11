@@ -5,6 +5,7 @@ import engine.core.Phase;
 import engine.history.GameHistoryManager;
 import engine.setup.GameSetup;
 import engine.ui.cli.CliController;
+import engine.ui.cli.InputHandler;
 
 public class GameEngine {
     private final GameState gameState;
@@ -13,11 +14,14 @@ public class GameEngine {
     private final CliController cliController;
     private final GameHistoryManager historyManager;
 
-    public GameEngine(GameState gameState) {
+    /**
+     * @param input the game's shared reader; every prompt in the game reads from it
+     */
+    public GameEngine(GameState gameState, InputHandler input) {
         this.gameState = gameState;
         this.gameSetup = new GameSetup(gameState);
         this.turnManager = new TurnManager(gameState);
-        this.cliController = new CliController(gameState, turnManager);
+        this.cliController = new CliController(gameState, turnManager, input);
         this.historyManager = new GameHistoryManager();
         gameState.setAbilityManager(new AbilityManager(gameState));
     }
