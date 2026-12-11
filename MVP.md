@@ -8,13 +8,13 @@ Status reporting convention, same as the rest of this repo: a line item below is
 
 ## The one-sentence target
 
-A learner can launch the CLI, pick a difficulty, play a full game against the AI using real OPTCG decks to a win or loss, ask "what's the best move here and why" mid-game, read how to play each starter deck's leader, and trust that what they're seeing reflects the actual rules — not a simplified or buggy approximation of them.
+A learner can download the game, launch the CLI, pick a difficulty, play a full game against the AI using real OPTCG decks to a win or loss, ask "what's the best move here and why" mid-game, read how to play each starter deck's leader, and trust that what they're seeing reflects the actual rules — not a simplified or buggy approximation of them.
 
 ---
 
 ## In scope
 
-Items 1–4 make the game correct and completable; items 5–9 are the purpose-defining features. The order to build them in is under [Work order](#work-order).
+Items 1–4 make the game correct and completable; items 5–9 are the purpose-defining features; item 10 puts it in a learner's hands. The order to build them in is under [Work order](#work-order).
 
 | # | Item | Why it's load-bearing for the MVP | Current status |
 |---|---|---|---|
@@ -27,6 +27,7 @@ Items 1–4 make the game correct and completable; items 5–9 are the purpose-d
 | 7 | **Move advisor** ("what's the best move and why") | This *is* the "helper agent" half of the purpose, and nearly free once #5 exists: the same scoring function exposed as a question instead of an action. The AI returns its reasons as structured data and the advisor prints them as sentences. | Not started |
 | 8 | **Minimal guided walkthrough** (a scripted first-few-turns explainer, not a polished tutorial UI) | "Learning tool for new players" implies *some* onboarding beyond "figure out the CLI menus yourself". | Not started |
 | 9 | **A guide for each starter-deck leader**: what the leader's ability does, its win plan, the key cards in its deck, common mistakes, then a practice game against the AI with the advisor on | Knowing the rules isn't knowing how to play a deck. Each guide covers a deck the MVP already supports and tests in full, so it adds writing and a menu entry, not engine work. | Not started |
+| 10 | **Downloadable release**: a runnable jar attached to a GitHub Release, built and published by a workflow when a version tag is pushed. Needs only Java 21 to run. The jar holds no card data; card data is fetched on first run (item 4) | The learner is someone learning the card game, not a Java developer. Today the only way to play is to clone the repo and run Maven. Building the release in CI means every release is built from tested code the same way, and confirms no card text is packaged. | Not started: `pom.xml` builds a plain jar without its dependencies, and there is no release workflow |
 
 ## Current capabilities
 
@@ -34,14 +35,15 @@ Assessed against the code on 2026-12-10, one row per role in [ARCHITECTURE.md](A
 
 | Role | Works today | Gaps that block the MVP |
 |---|---|---|
-| **Librarian** (`tools/`) | Scraper → lexer → parser → compiled JSON. Lexer coverage 99% / 96%. 2242 of 2851 cards (78.6%) pass the static compatibility check ([baseline](documentation/card-pipeline.md#current-baseline)). About 95 parser tests. | The check is static: no card is ever executed. 213 cards have an ability with no parsed effect, 104 have unknown words, 6 have compound costs. A new player has no way to get card data without running the scraper and compiler by hand (item 4). |
+| **Librarian** (`tools/`) | Scraper → lexer → parser → compiled JSON. Lexer coverage 99% / 96%. 2246 of 2851 cards (78.8%) pass the static compatibility check ([baseline](documentation/card-pipeline.md#current-baseline)). About 95 parser tests. | The check is static: no card is ever executed. 213 cards have an ability with no parsed effect, and 104 have unknown words. A new player has no way to get card data without running the scraper and compiler by hand (item 4). |
 | **Card database** (`CardDatabase`) | Loads compiled JSON, indexes by id, name and subtype. 16 tests. | Real games never use it: `GameFactory` builds 12 synthetic decks. |
 | **Referee** (`engine/`) | Full turn cycle, mulligan, life, win detection. Battles with blocker and counter windows. 25 effect types, about 140 `EffectFactory` tests. Triggers fired: On Play, When Attacking, On K.O., Counter, Trigger, Opponent's Turn, End of Turn, Activate: Main. | The [engine gaps](#engine-gaps) below. Some rules live in `CliController` (blocker resting, Attack hidden before turn 3, card play not filtered by cost). Cards have no per-game id. No deep copy. |
 | **Decider, players, PlayerView** | Design agreed ([controller-layer.md](documentation/planning/controller-layer.md)). | No code. Two readers on `System.in` (`Main`, `InputHandler`). `TargetSelector` and `ModalSelector` aren't told who is choosing. |
 | **Presentation** (`CliController`, 1,164 lines) | Plays a full two-human game in the terminal. | Mixes display with turn logic. Shrinks to display only as item 1 lands. |
 | **Recorder** | `GameHistoryManager` keeps a node per phase. | Nodes hold live references, so they record the phase and turn number only. No decision log. |
 | **Evaluator, CPU, advisor, walkthrough, leader guides** | — | Not started. |
-| **Whole-game tests** | About 370 unit tests. | No test plays a game to a win. |
+| **Whole-game tests** | About 400 unit tests. | No test plays a game to a win. |
+| **Delivery** | CI runs `mvn test` on every PR and push to `main`, and it is a required check. | No runnable jar, no release workflow (item 10). |
 
 ### Engine gaps
 
@@ -55,7 +57,7 @@ Known mechanics the engine doesn't support yet. Item 3 fixes only the ones that 
 | Continuous effects ("while X is in play…") | flagged as `WHILE_IN_PLAY_DURATION` | `getPowerWithEffects()` recalculates from the active continuous abilities on the field at each query, instead of reading a stored bonus. |
 | Replacement effects ("if this would be K.O.'d… instead") | not counted by the report | An interrupt hook in `BattleSystem` and `GameState` that asks the field for an applicable replacement before applying the action. |
 | Global negation (e.g. OP09-081, OP13-064) | a handful | A check in `AbilityManager.dispatch()` for an active "negate all `[On Play]`" effect. |
-| Parser gaps | 213 empty abilities, 104 unknown words, 6 compound costs | `EffectParser` and the token tables; see [effect-grammar.md](documentation/effect-grammar.md). Fixed only for cards in the chosen decks. |
+| Parser gaps | 213 empty abilities, 104 unknown words | `EffectParser` and the token tables; see [effect-grammar.md](documentation/effect-grammar.md). Fixed only for cards in the chosen decks. |
 
 ## Work order
 
@@ -73,14 +75,15 @@ The table under [In scope](#in-scope) lists *what* the MVP needs. This is the or
 | 8 | **Difficulty levels**: noise, aggression and lookahead depth. Done when win rates between levels differ measurably. | 6 | 7 | — |
 | 9 | **Advisor**: a "suggest" command in `CliPlayerController` that prints the evaluator's top moves and reasons as sentences. | 7 | 7 | 10, 11 |
 | 10 | **Walkthrough**: a fixed-seed game with scripted opponent moves, explaining each decision and using the advisor to say why. It ends by pointing the player to the leader guides. | 8 | 5, 9 | 11 |
-| 11 | **Leader guides**: one per starter-deck leader, written as text in the repo (card IDs, no card text), reachable from the main menu, each ending in a practice game with the advisor on. | 9 | 5, 9 | MVP done |
+| 11 | **Leader guides**: one per starter-deck leader, written as text in the repo (card IDs, no card text), reachable from the main menu, each ending in a practice game with the advisor on. | 9 | 5, 9 | 12 |
+| 12 | **Release**: a self-contained runnable jar, and a workflow that runs the tests, builds it and attaches it to a GitHub Release when a `v*` tag is pushed. Checked on a clean machine: download, run, card data fetched, main menu reached. The v1 tag is pushed once every other done-check holds. | 10 | Packaging and the workflow: —. The v1 release: 1–11 | MVP done |
 
 Two changes from the item numbering above, and why:
 
 - **Choosing the decks comes before engine completion.** Item 3 is scoped to "the cards in the MVP decks", so the decks have to be picked first. Picking them only needs the existing report, so it can happen during step 1.
 - **Deep copy is its own step.** The design rules require it, and a CPU that looks even one move ahead needs it. Building it before the evaluator keeps it out of the AI's PR.
 
-Steps 3 and 6–7 don't depend on step 4 or 5, so the AI work can start on synthetic decks while the engine catches up to the real ones. Guide drafting (step 11's writing) can start as soon as step 3 picks the leaders.
+Steps 3 and 6–7 don't depend on step 4 or 5, so the AI work can start on synthetic decks while the engine catches up to the real ones. Guide drafting (step 11's writing) can start as soon as step 3 picks the leaders. The release packaging and workflow (step 12) don't depend on anything and can be built early, with test tags, so the v1 release is only a tag push.
 
 ## Design rules
 
@@ -118,3 +121,4 @@ MVP is complete when all of the following hold simultaneously, not individually.
 - [ ] A player can ask for a move suggestion at any legal decision point and get a reasoned answer, not just a bare card name
 - [ ] A new player with no prior exposure to the CLI can get through their first game with the built-in walkthrough, without needing to read source code or ask someone else how the menus work
 - [ ] Every starter-deck leader has a guide reachable from the main menu, and each guide's practice game starts with that leader's deck
+- [ ] A learner can download the v1 release from GitHub and, with only Java 21 installed, run it, have card data fetched on first run, and reach the main menu. The release was built by the release workflow and contains no card text

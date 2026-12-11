@@ -25,6 +25,7 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 **Planning**
 - [MVP.md](MVP.md): an assessment of what works today, the known engine gaps, and a step-by-step work order. A guide for each starter-deck leader is now part of the MVP. Mentions of later versions removed, so the MVP stands on its own.
 - [ROADMAP.md](ROADMAP.md): new v1.1 (smarter opponent, trained on AI-vs-AI games); ML steps placed on the version timeline instead of after it; v2 sends each browser its own view of the game, never the full state; v2.1 builds on v1's decision log
+- MVP item 10, a downloadable release: a runnable jar built by a tag-triggered workflow and attached to a GitHub Release, so a learner doesn't need to clone the repo or run Maven
 - [Test plan](documentation/test-plan.md): seven test levels, what each part of the system is checked by, the invariants every whole game must keep, and how each MVP done-check is verified
 - [CONTRIBUTING.md](CONTRIBUTING.md): a test is required for every behavior change; area labels for issues
 - Removed the Phase 2, 2.5 and 3 planning notes. Their still-current content moved to MVP.md (engine gaps), [card-pipeline.md](documentation/card-pipeline.md#current-baseline) (coverage baseline) and ARCHITECTURE.md (trigger dispatch points)
