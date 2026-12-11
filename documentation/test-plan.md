@@ -62,12 +62,14 @@ Checked after every decision in level 3 and level 4 games. A failure stops the g
 | A move suggestion at any decision point, with reasons | Advisor unit tests; level 3 with suggestions requested at every decision |
 | A new player gets through the walkthrough unaided | Walkthrough scenario test; level 7 |
 | Every starter-deck leader has a guide and a practice game | Leader-guide unit and scenario tests |
+| A learner can download and run the v1 release | The release workflow (tests pass, jar built, jar checked for card data); a manual run of the downloaded jar on a clean machine |
 
 ## CI
 
-Today CI runs `mvn test` on every pull request and on pushes to `main`. Two additions come with the MVP work:
+Today CI runs `mvn test` on every pull request and on pushes to `main`, and `main` requires it to pass. Three additions come with the MVP work:
 
 - With the full-game test ([MVP.md](../MVP.md#work-order) step 2): a fixed set of seeds in `mvn test`, so every PR plays whole games.
 - With the heuristic CPU (step 7): a nightly workflow that runs the `slow`-tagged tests (more seeds, CPU and difficulty win rates) and uploads the results.
+- With the release (step 12): a workflow on `v*` tags that runs the tests, builds the runnable jar, fails if the jar contains card data, and attaches it to a GitHub Release.
 
 Card data is never fetched in CI, so card text can't reach CI logs. Tests that need real cards skip themselves without compiled data, as `CardDatabaseTest` does today; level 6 and real-deck games run locally until that's solved.
