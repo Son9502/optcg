@@ -50,20 +50,25 @@ public class CliController {
 
     private final long autoPhaseDelayMillis;
 
-    public CliController(GameState gameState, TurnManager turnManager) {
-        this(gameState, turnManager, DEFAULT_AUTO_PHASE_DELAY_MS);
+    /**
+     * @param input the game's shared reader (see {@link InputHandler})
+     */
+    public CliController(GameState gameState, TurnManager turnManager, InputHandler input) {
+        this(gameState, turnManager, input, DEFAULT_AUTO_PHASE_DELAY_MS);
     }
 
     /**
+     * @param input                the game's shared reader (see {@link InputHandler})
      * @param autoPhaseDelayMillis pause after each automatic phase (Refresh, Draw,
      *                             DON!!, End); 0 for none
      */
-    public CliController(GameState gameState, TurnManager turnManager, long autoPhaseDelayMillis) {
+    public CliController(GameState gameState, TurnManager turnManager, InputHandler input,
+                         long autoPhaseDelayMillis) {
         if (autoPhaseDelayMillis < 0)
             throw new IllegalArgumentException("autoPhaseDelayMillis must be >= 0, was " + autoPhaseDelayMillis);
         this.autoPhaseDelayMillis = autoPhaseDelayMillis;
         this.gameState = gameState;
-        this.inputHandler = new InputHandler();
+        this.inputHandler = java.util.Objects.requireNonNull(input, "input");
         this.turnManager = turnManager;
         this.battleSystem = new BattleSystem(gameState, turnManager);
         gameState.setTargetSelector(this::selectTargets);

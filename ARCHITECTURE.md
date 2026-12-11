@@ -85,7 +85,7 @@ Main.java
          ├─ GameSetup        — one-time: shuffle, draw opening hands, mulligan, set starting life
          ├─ TurnManager       — owns Phase sequencing (REFRESH → DRAW → DON → MAIN → END) and turn count
          ├─ AbilityManager    — dispatch(trigger, card, actingPlayer) / dispatchAll(...)
-         ├─ CliController     — the only thing that talks to System.in/out
+         ├─ CliController     — prompts and output; reads through the one shared InputHandler
          ├─ GameHistoryManager — snapshots state after setup and after each recorded point (replay/undo chain)
          └─ GameState         — single source of truth; everything above reads/mutates through it
 ```
@@ -186,7 +186,8 @@ src/
 │   │   │   ├── ui/
 │   │   │   │   └── cli/
 │   │   │   │       ├── CliController.java       ← All player-facing prompts and menus
-│   │   │   │       └── InputHandler.java        ← readInt, confirm, readString
+│   │   │   │       ├── CliPlayerController.java ← PlayerController for a person at the terminal (not called yet)
+│   │   │   │       └── InputHandler.java        ← The only stdin reader, created once in Main and shared: readInt, confirm, readString
 │   │   │   └── zones/
 │   │   │       ├── Deck.java
 │   │   │       ├── DonDeck.java
@@ -227,13 +228,14 @@ src/
         │   ├── cards/effects/EffectFactoryTest.java
         │   ├── control/ControlTypesTest.java, PlayerViewTest.java
         │   ├── core/AbilityManagerTest.java
-        │   ├── core/InstanceIdTest.java
+        │   ├── core/InstanceIdTest.java, SharedInputTest.java
         │   ├── core/GameStateTest.java
         │   ├── core/TurnManagerTest.java
         │   ├── data/CardDatabaseTest.java
         │   ├── player/PlayerTest.java
         │   ├── setup/GameSetupTest.java
         │   ├── setup/GameFactoryTest.java
+        │   ├── ui/cli/InputHandlerTest.java, CliPlayerControllerTest.java, CliControllerDelayTest.java
         │   └── zones/DeckTest.java, ZoneTest.java
         └── tools/
             ├── ParserTest.java

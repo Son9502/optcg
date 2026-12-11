@@ -3,9 +3,9 @@ package engine;
 import engine.core.GameEngine;
 import engine.core.GameState;
 import engine.setup.GameFactory;
+import engine.ui.cli.InputHandler;
 import java.util.OptionalLong;
 import java.util.Random;
-import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) {
@@ -19,21 +19,32 @@ public class Main {
             return;
         }
 
-        Scanner sc = new Scanner(System.in);
+        // The only reader on System.in: everything that asks the player something gets this one
+        InputHandler input = new InputHandler(System.in, System.out);
+        try {
+            play(input, seed);
+        } catch (InputHandler.InputEndedException e) {
+            System.out.println();
+            System.out.println("Input ended, so the game stopped.");
+            System.exit(1);
+        }
+    }
 
+    private static void play(InputHandler input, long seed) {
         System.out.println("=== One Piece TCG ===");
         System.out.println("Select a deck:");
         for (int i = 0; i < GameFactory.DECK_NAMES.length; i++) {
             System.out.println("  " + GameFactory.DECK_NAMES[i]); // names already carry their number
         }
 
-        int p1 = readChoice(sc, "Player 1 deck (1-12): ", 12);
-        int p2 = readChoice(sc, "Player 2 deck (1-12): ", 12);
+        int decks = GameFactory.DECK_NAMES.length;
+        int p1 = input.readInt("Player 1 deck (1-" + decks + "): ", 1, decks);
+        int p2 = input.readInt("Player 2 deck (1-" + decks + "): ", 1, decks);
 
         GameState gameState = GameFactory.createGame(p1 - 1, p2 - 1, seed);
         // Printed so a bug report can name the seed: the same seed, decks and choices replay the game
         System.out.println("Game seed: " + seed + " (replay the same shuffles with --seed " + seed + ")");
-        GameEngine engine = new GameEngine(gameState);
+        GameEngine engine = new GameEngine(gameState, input);
         engine.run();
     }
 
@@ -62,17 +73,5 @@ public class Main {
             }
         }
         return OptionalLong.empty();
-    }
-
-    private static int readChoice(Scanner sc, String prompt, int max) {
-        while (true) {
-            System.out.print(prompt);
-            String line = sc.nextLine().trim();
-            try {
-                int n = Integer.parseInt(line);
-                if (n >= 1 && n <= max) return n;
-            } catch (NumberFormatException ignored) {}
-            System.out.println("Please enter a number between 1 and " + max + ".");
-        }
     }
 }
