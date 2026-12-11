@@ -57,28 +57,30 @@ An offline check of every card in `CardDatabase` against what the engine impleme
 |---|---|
 | `UNIMPLEMENTED_TRIGGER` | The ability's trigger (e.g. `[Main]`, `[On Block]`) isn't dispatched by the engine yet |
 | `UNIMPLEMENTED_EFFECT` / `UNIMPLEMENTED_CONDITION` / `UNIMPLEMENTED_COST` | The parsed ability uses a mechanic the engine doesn't support |
-| `COMPOUND_COST` | An ability with more than one cost |
+| `COMPOUND_COST` | An ability with more than one cost. **Informational:** listed in the report but doesn't make a card fail, since `payActivationCost` pays compound costs all-or-nothing |
 | `WHILE_IN_PLAY_DURATION` | A continuous effect that depends on its source staying in play (needs the recalculate-on-query layer) |
 | `EMPTY_ABILITY` | The parser produced no effects for an ability (excluding pure keywords) |
 | `UNKNOWN_TOKENS` | The lexer left words it couldn't classify |
 | `NO_ABILITIES` | A card with text but no parsed abilities |
 
-A card that passes has every parsed ability using only implemented mechanics. **That is a static check, not proof the card plays correctly**: no card is executed.
+A card that passes has no failure flags: every parsed ability uses only implemented mechanics. Informational flags (`COMPOUND_COST`) are listed but don't count. **That is a static check, not proof the card plays correctly**: no card is executed.
 
 ### Current baseline
 
-Re-verified 2026-11-15, after the OP15–OP17 and EB05 rescrape.
+Re-verified 2026-12-11, after `COMPOUND_COST` became informational (#39). The data is unchanged since the OP15–OP17 and EB05 rescrape.
 
 | | Cards |
 |---|---|
 | Total | 2851 |
-| Passing the static check | 2242 (78.6%) |
+| Passing the static check | 2246 (78.8%) |
 | `UNIMPLEMENTED_TRIGGER` | 366 (`[Main]` 298, `[On Your Opponent's Attack]` 56, `[On Block]` 12) |
 | `EMPTY_ABILITY` | 213 |
 | `UNKNOWN_TOKENS` | 104 |
-| `COMPOUND_COST` | 6 |
+| `COMPOUND_COST` | 6 (informational) |
 | `UNIMPLEMENTED_COST` | 0 (`LIFE` was split into `LIFE_TO_HAND` / `LIFE_TO_TRASH`) |
 | `NO_ABILITIES` | 0 (was 107 at the end of Phase 2) |
+
+Reclassifying `COMPOUND_COST` moved four cards with no other flags (`EB02-060`, `OP09-060`, `OP10-028`, `OP15-100`) from failing to passing (2242 → 2246). The other two compound-cost cards still fail on other flags: `EB05-017` (`UNIMPLEMENTED_TRIGGER`) and `OP11-022` (`EMPTY_ABILITY`). The contributor's run on a newer 2,967-card scrape showed the same +4 (2321 → 2325).
 
 Update this table after each rescrape or parser change. Which of these gaps the MVP has to close is in [MVP.md](../MVP.md#engine-gaps).
 
