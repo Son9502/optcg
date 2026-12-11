@@ -76,17 +76,17 @@ public record Decision(
 public record Option(Move move, String label) {}
 
 public sealed interface Move {
-    // main phase: fully specified, so one decision = one move
-    record PlayCard(int cardId)                     implements Move {}
-    record AttachDon(int targetId)                  implements Move {}
-    record Attack(int attackerId, int targetId)     implements Move {}
-    record ActivateAbility(int cardId, int ability) implements Move {} // index into getAbilities()
-    record EndPhase()                               implements Move {}
+    // main phase: fully specified, so one decision = one move. Every int naming a card is its instanceId
+    record PlayCard(int card)                           implements Move {}
+    record AttachDon(int target)                        implements Move {}
+    record Attack(int attacker, int target)             implements Move {}
+    record ActivateAbility(int card, int abilityIndex)  implements Move {} // index into getAbilities()
+    record EndPhase()                                   implements Move {}
     // everything else
-    record PickCard(int cardId)                     implements Move {}
-    record PickBranch(int index)                    implements Move {}
-    record Confirm(boolean yes)                     implements Move {}
-    record Pass()                                   implements Move {}
+    record PickCard(int card)                           implements Move {}
+    record PickBranch(int index)                        implements Move {}
+    record Confirm(boolean yes)                         implements Move {}
+    record Pass()                                       implements Move {}
 }
 ```
 
@@ -95,19 +95,19 @@ Four shape decisions follow from this:
 - **The main phase is flat.** The current menu, then attacker, then target, then Cancel becomes one list of complete moves: "Play Nami", "Attach DON!! to Zoro", "Attack: Zoro → Leader", "End phase". There is nothing to back out of, so Cancel disappears, and the AI scores complete moves instead of menu paths. The CLI can still group the list under headings when it prints it.
 - **Pass is an option, not a flag.** Blocker (#5), counter (#6) and "up to N" targets (#13) include a `Pass` entry. The two-prompt blocker and counter flows each become one decision.
 - **"Up to N" means N single picks.** Target selection asks one `PickCard` decision at a time, removing what was already picked and offering `Pass` to stop early. Every decision is then "pick one index", which is the form ISMCTS and OpenSpiel expect.
-- **Moves name cards by instance id, not by object reference.** A reference to a `Card` breaks as soon as the state is cloned, and it can't be written to a log. `Card` doesn't have a unique per-game id yet: `card_id` is the set number (`OP01-001`), which all four copies share. Adding an `int instanceId` assigned at game creation is part of this work.
+- **Moves name cards by instance id, not by object reference.** A reference to a `Card` breaks as soon as the state is cloned, and it can't be written to a log. `Card` doesn't have a unique per-game id yet: `card_id` is the set number (`OP01-001`), which all four copies share. Adding an `int instanceId` assigned at game creation is part of this work: `GameState` numbers the cards before any shuffle, and `getCardByInstanceId` turns a move back into a card.
 
 ### 2.3 The player's view
 
 ```java
-public interface PlayerView {
-    Player self();
-    // own hand, both fields, both trashes, face-up life cards, DON!! counts
-    // opponent: hand size, deck size, life count only
+public record PlayerView(List<Card> hand, Side self, Side opponent) {
+    // Side: name, leader, field, stage, trash, face-up life cards,
+    //       and counts: hand, deck, life, active and rested DON!!, DON!! deck
+    public static PlayerView of(GameState state, Player viewer) { ... }
 }
 ```
 
-A read-only wrapper over `GameState` that leaves hidden information out. For v1 it can be a thin delegate. The rule that matters: **the AI and the advisor get only this, never `GameState`.**
+A snapshot built for each decision that leaves hidden information out: the opponent's hand, face-down life cards, and the order of both decks (your own included). The rule that matters: **the AI and the advisor get only this, never `GameState`.** Until the deep copy (#41), the cards in a view are the live objects, and `card.getOwner()` leads back to the full `Player`. Controllers must not follow it.
 
 ### 2.4 Where things live after the change
 
@@ -163,7 +163,7 @@ If v4 needs B, the change is then limited to `TurnRunner` and `Decider`.
 
 Each step is its own PR targeting `main`, and the game stays playable after each one.
 
-1. **Types only:** `Decision`, `Option`, `Move`, `PlayerController`, `PlayerView`, card `instanceId`. No behavior change.
+1. **Types only:** `Decision`, `Option`, `Move`, `PlayerController`, `PlayerView`, card `instanceId`. No behavior change. *Done: package `engine.control`. `GameState` numbers every card at game creation in a fixed zone order, so the same decks get the same ids whatever the seed.*
 2. **One input reader:** `CliPlayerController` owns the `Scanner`. `InputHandler`'s static `Scanner` and `Main`'s `Scanner` both go, and deck selection uses the shared reader.
 3. **Move the turn out of the UI,** one window at a time, each with `ScriptedController` tests:
    1. mulligan (#1)

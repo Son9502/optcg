@@ -165,9 +165,10 @@ src/
 │   │   │   │   ├── effects/                     ← Effect, EffectData, EffectType, Duration, Target, EffectFactory, TargetSelector, ModalSelector
 │   │   │   │   ├── keywords/                    ← Keyword enum (Rush, Blocker, Double Attack, Banish, Unblockable, Trigger, Rush: Character)
 │   │   │   │   └── types/                       ← CardType, Color, Attribute, Rarity enums
+│   │   │   ├── control/                         ← Player controller types (controller-layer.md): PlayerController, Decision, DecisionType, Option, Move, PlayerView. Not wired into the game yet
 │   │   │   ├── core/
 │   │   │   │   ├── GameEngine.java              ← Main game loop
-│   │   │   │   ├── GameState.java               ← All state mutations
+│   │   │   │   ├── GameState.java               ← All state mutations; assigns each card's per-game instanceId
 │   │   │   │   ├── Phase.java                   ← Turn phase enum
 │   │   │   │   └── TurnManager.java             ← Phase transitions, active player
 │   │   │   ├── data/
@@ -224,7 +225,9 @@ src/
         │   ├── battle/BattleHandlerTest.java
         │   ├── cards/CardTest.java
         │   ├── cards/effects/EffectFactoryTest.java
+        │   ├── control/ControlTypesTest.java, PlayerViewTest.java
         │   ├── core/AbilityManagerTest.java
+        │   ├── core/InstanceIdTest.java
         │   ├── core/GameStateTest.java
         │   ├── core/TurnManagerTest.java
         │   ├── data/CardDatabaseTest.java

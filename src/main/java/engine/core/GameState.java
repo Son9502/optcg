@@ -14,7 +14,9 @@ import engine.zones.Zone;
 import engine.zones.ZoneType;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 public class GameState {
@@ -80,6 +82,50 @@ public class GameState {
         this.winner = null;
         this.seed = seed;
         this.random = new Random(seed);
+        assignInstanceIds(player1);
+        assignInstanceIds(player2);
+    }
+
+    // -------------------------------------------------------------------------
+    // Card instance ids
+    // -------------------------------------------------------------------------
+
+    // Lookup only, never iterated, so its order can't leak into option lists or logs
+    private final Map<Integer, Card> cardsByInstanceId = new HashMap<>();
+    private int nextInstanceId = 1;
+
+    /**
+     * Numbers every card the player starts with, in a fixed order (Leader, deck,
+     * DON!! deck, then the other zones as listed), so the same decks always get
+     * the same ids whatever the seed. Ids are assigned before any shuffle.
+     */
+    private void assignInstanceIds(Player player) {
+        if (player == null)
+            return;
+        if (player.getLeader() != null)
+            register(player.getLeader());
+        for (Zone zone : List.of(player.getDeck(), player.getDonDeck(), player.getHand(), player.getField(),
+                player.getStage(), player.getLife(), player.getCost(), player.getTrash())) {
+            for (Card card : zone.getCards())
+                register(card);
+        }
+    }
+
+    /** Gives {@code card} the next instance id if it has none, and makes it findable by id. */
+    private void register(Card card) {
+        if (!card.hasInstanceId())
+            card.assignInstanceId(nextInstanceId++);
+        else // a card numbered elsewhere: keep new ids above it so none collide
+            nextInstanceId = Math.max(nextInstanceId, card.getInstanceId() + 1);
+        cardsByInstanceId.putIfAbsent(card.getInstanceId(), card);
+    }
+
+    /**
+     * The card in this game with the given instance id, or {@code null} if there
+     * is none. This is how a {@code Move} is turned back into a card.
+     */
+    public Card getCardByInstanceId(int instanceId) {
+        return cardsByInstanceId.get(instanceId);
     }
 
     /** The seed this game's shuffles were derived from. */
@@ -105,6 +151,7 @@ public class GameState {
      *               location of the card after it is moved.
      */
     public void moveCard(Card card, Zone target) {
+        register(card); // a card created after the game started gets its id on first entry
         Zone origin = card.getZone();
         if (origin != null) {
             origin.remove(card);
@@ -126,6 +173,7 @@ public class GameState {
      *               location of the card after it is moved.
      */
     public void moveCardtoBottom(Card card, Zone target) {
+        register(card);
         Zone origin = card.getZone();
         if (origin != null) {
             origin.remove(card);

@@ -31,6 +31,15 @@ public class Card {
     private boolean faceUp;
     protected List<Keyword> grantedKeywords;
 
+    /** {@link #getInstanceId()} before the card has joined a game. */
+    public static final int UNASSIGNED_INSTANCE_ID = -1;
+
+    /**
+     * Unique within one game, unlike {@link #card_id} (the set number, shared by every copy).
+     * Assigned by {@code GameState}; moves and the decision log name cards by it.
+     */
+    private int instanceId = UNASSIGNED_INSTANCE_ID;
+
     public Card(String card_id, CardData data, Player owner) {
         this(card_id, data, owner, null);
     }
@@ -58,6 +67,33 @@ public class Card {
     // Accessor methods
     public String getCardId() {
         return card_id;
+    }
+
+    /**
+     * This card's id within its game, or {@link #UNASSIGNED_INSTANCE_ID} if it
+     * hasn't joined one. Not the set number: see {@link #getCardId()}.
+     */
+    public int getInstanceId() {
+        return instanceId;
+    }
+
+    public boolean hasInstanceId() {
+        return instanceId != UNASSIGNED_INSTANCE_ID;
+    }
+
+    /**
+     * Gives the card its per-game id. Called by {@code GameState} only, once: an
+     * id never changes, so a logged move keeps naming the same card.
+     *
+     * @throws IllegalStateException    if the card already has an id
+     * @throws IllegalArgumentException if {@code id} is not positive
+     */
+    public void assignInstanceId(int id) {
+        if (hasInstanceId())
+            throw new IllegalStateException(card_id + " already has instance id " + instanceId);
+        if (id <= 0)
+            throw new IllegalArgumentException("instance id must be positive, was " + id);
+        this.instanceId = id;
     }
 
     public CardData getData() {

@@ -12,6 +12,8 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 
 **Engine**
 - Seeded games: `GameFactory.createGame` and `createTestGame` take a seed, and `Main` accepts `--seed <number>` and prints each game's seed, so the same seed and decks deal the same cards
+- Player controller types in `engine.control`: `PlayerController`, `Decision`, `DecisionType`, `Option`, a sealed `Move`, and `PlayerView` (a per-decision snapshot without hidden information). Nothing calls them yet
+- Every card gets a per-game `instanceId`, assigned by `GameState` at game creation (same decks, same ids, whatever the seed), with `getCardByInstanceId` to look one up. Moves name cards by it
 - The 1 s pause after automatic phases moved from `GameEngine` into `CliController` (`pauseAfterAutomaticPhase`, delay configurable, 0 for none), so rules code never sleeps
 
 **Fixes**
