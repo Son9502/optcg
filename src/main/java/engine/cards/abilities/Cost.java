@@ -4,7 +4,7 @@ public class Cost {
     public enum CostType {
         DON,              // Rest N DON!! from cost area (§8-3-1-5: symbol ①②③...)
         DON_MINUS,        // Return N DON!! to DON!! deck from field/cost areas (§8-3-1-6: DON!! −X)
-        DON_REST,         // Rest N DON!! cards from the field (not the cost zone)
+        DON_REST,         // Rest N active, unattached DON!! cards from the cost area
         TRASH,            // Trash N cards from hand
         TRASH_SELF,       // Trash this card (the card bearing the ability) — 64 cards
         REST_SELF,        // Rest this card (the card bearing the ability) — 128 cards

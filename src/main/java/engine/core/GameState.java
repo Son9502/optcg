@@ -379,12 +379,16 @@ public class GameState {
 
         if (costs == null || costs.isEmpty())
             return true;
+        int donToRest = 0;
         for (Cost cost : costs) {
             if (!canAffordSingleCost(player, cost, sourceCard)) {
                 return false;
             }
+            if (cost.type == Cost.CostType.DON || cost.type == Cost.CostType.DON_REST) {
+                donToRest += Math.max(0, cost.amount);
+            }
         }
-        return true;
+        return activeDonInCostZone(player) >= donToRest;
     }
 
     /**
@@ -398,10 +402,9 @@ public class GameState {
      */
     public boolean canAffordSingleCost(Player player, Cost cost, Card sourceCard) {
         return switch (cost.type) {
-            case DON -> activeDonInCostZone(player) >= cost.amount;
+            case DON, DON_REST -> activeDonInCostZone(player) >= cost.amount;
             case DON_MINUS -> player.getCost().getCards().stream()
                     .filter(c -> c instanceof DonCard).count() >= cost.amount;
-            case DON_REST -> activeDonOnField(player) >= cost.amount;
             case TRASH -> player.getHand().size() >= cost.amount;
             case TRASH_SELF, RETURN_SELF, PLACE_BOTTOM_SELF -> true;
             case REST_SELF -> sourceCard != null && !sourceCard.isRested();
@@ -426,17 +429,7 @@ public class GameState {
             return false;
         for (Cost cost : costs) {
             switch (cost.type) {
-                case DON -> {
-                    int paid = 0;
-                    for (Card c : player.getCost().getCards()) {
-                        if (paid >= cost.amount)
-                            break;
-                        if (c instanceof DonCard don && !don.isRested() && !don.isAttached()) {
-                            don.rest();
-                            paid++;
-                        }
-                    }
-                }
+                case DON, DON_REST -> restActiveDonInCostZone(player, cost.amount);
 
                 case DON_MINUS -> {
                     int returned = 0;
@@ -450,17 +443,6 @@ public class GameState {
                         }
                     }
                     toReturn.forEach(c -> moveCard(c, player.getDonDeck()));
-                }
-                case DON_REST -> {
-                    int rested = 0;
-                    for (Card c : player.getField().getCards()) {
-                        if (rested >= cost.amount)
-                            break;
-                        if (c instanceof DonCard don && !don.isRested()) {
-                            don.rest();
-                            rested++;
-                        }
-                    }
                 }
                 case TRASH -> {
                     // TargetSelector handles interactive pick; auto-picks first in non-CLI contexts
@@ -509,12 +491,16 @@ public class GameState {
         return count;
     }
 
-    private int activeDonOnField(Player player) {
-        int count = 0;
-        for (Card c : player.getField().getCards())
-            if (c instanceof DonCard don && !don.isRested())
-                count++;
-        return count;
+    private void restActiveDonInCostZone(Player player, int amount) {
+        int rested = 0;
+        for (Card c : player.getCost().getCards()) {
+            if (rested >= amount)
+                break;
+            if (c instanceof DonCard don && !don.isRested() && !don.isAttached()) {
+                don.rest();
+                rested++;
+            }
+        }
     }
 
     /**

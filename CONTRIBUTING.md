@@ -105,6 +105,41 @@ Tests must give the same result on every run. Anything random in the engine goes
 4. Write the commit message as `type: what changed`, e.g. `fix: dispatch ON_BLOCK after a Blocker is declared` or `docs: fix broken link in card-pipeline.md`.
 5. Open the PR and link the issue it closes.
 
+### Current `CardCompatibilityReport` before/after counts (2,967-card dataset)
+
+> **Static compatibility check only:** `CardCompatibilityReport` verifies that parsed abilities reference implemented triggers, costs, conditions, and effects and have no `EMPTY_ABILITY` or `UNKNOWN_TOKENS` flags. It does **not** execute cards and is **not** proof of runtime correctness.
+
+Run against the same 2,967-card compiled dataset (`src/main/resources/compiled/data/`):
+
+**Before (`main`):**
+```text
+Card Compatibility Report Summary:
+Total cards analyzed: 2967
+Distinct cards with issues: 646
+Cards passing the static check: 2321 (78.2%)
+  (static check only: no flags raised; does not execute cards or verify parse correctness)
+  UNIMPLEMENTED_TRIGGER        380 cards
+  COMPOUND_COST                6 cards
+  EMPTY_ABILITY                223 cards
+  UNKNOWN_TOKENS               119 cards
+```
+
+**After (`fix/compound-cost-patterns`):**
+```text
+Card Compatibility Report Summary:
+Total cards analyzed: 2967
+Distinct cards with issues: 642
+Cards passing the static check: 2325 (78.4%)
+  (static check only: no flags raised; does not execute cards or verify parse correctness)
+  UNIMPLEMENTED_TRIGGER        380 cards
+  EMPTY_ABILITY                223 cards
+  UNKNOWN_TOKENS               119 cards
+  COMPOUND_COST                6 cards (informational)
+```
+
+- Reclassifying `COMPOUND_COST` (6 cards) as informational moves 4 cards with no other flags (`EB02-060`, `OP09-060`, `OP10-028`, `OP15-100`) from failing to passing the static check (`2321 -> 2325`, `+0.2%`).
+- `EB05-017` (`UNIMPLEMENTED_TRIGGER`) and `OP11-022` (`EMPTY_ABILITY`) retain their failure flags.
+
 ## Using AI tools
 
 You're welcome to use AI coding tools. Please say so in the PR description, and roughly what they did. This project keeps an honest record of what was AI-assisted (see [DEVLOG.md](DEVLOG.md)), and that only works if contributions are labelled too. You're responsible for understanding and testing everything you submit.
