@@ -65,7 +65,7 @@ mvn exec:java -Dexec.mainClass="tools.CardCompiler"
 
 | Version | What a player gets | Status |
 |---|---|---|
-| **v1 — MVP** | Learn and practice in the terminal: real decks, an AI opponent with difficulty levels, a move advisor, a short walkthrough and a guide for each starter-deck leader | Not started |
+| **v1 — MVP** | Learn and practice in the terminal: real decks, an AI opponent with difficulty levels, a move advisor, a short walkthrough and a guide for each starter-deck leader, shipped as a downloadable release | Not started |
 | **v1.1 — Smarter opponent** | A stronger AI and better advice, from models trained on AI-vs-AI games and measured on a bot ladder | Planned |
 | **v1.5 — Find your playstyle** | A beginner quiz and a playstyle profile that recommends colors, starter decks and matchups | Planned |
 | **More leader guides** | Guides for leaders beyond the starter decks, with practice games against the advisor | Planned, as coverage grows |
