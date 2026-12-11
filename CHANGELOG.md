@@ -8,7 +8,11 @@ What each finished phase delivered, and from v1 on, what each version delivers. 
 
 ## Unreleased: v1 (MVP) in progress
 
-Design and planning only so far; the game itself hasn't changed.
+Mostly design and planning so far, plus one rules fix.
+
+**Fixes**
+- `DON_REST` costs ("rest N of your DON!!") now rest active, unattached DON!! from the cost area. Before, they looked for DON!! on the field, where none are ever placed, so those abilities could never be activated. A `DON` and a `DON_REST` cost on the same ability can no longer count the same DON!! twice (#39)
+- `CardCompatibilityReport`: `COMPOUND_COST` is now informational and no longer makes a card fail, since compound costs are paid all-or-nothing (#39). Baseline in [card-pipeline.md](documentation/card-pipeline.md#current-baseline) updated: 2246 of 2851 cards pass (78.8%)
 
 **Design**
 - Player controller layer designed ([controller-layer.md](documentation/planning/controller-layer.md)): one `PlayerController` interface for every player, engine-built legal-move lists, `PlayerView` for hidden information, and a decision log that replays games exactly
