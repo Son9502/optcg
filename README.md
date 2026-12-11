@@ -48,6 +48,8 @@ mvn exec:java -Dexec.mainClass="engine.Main"   # play a two-player local game in
 mvn test                                        # run the test suite
 ```
 
+Each game prints its seed. To replay the same shuffles, pass it back: `mvn exec:java -Dexec.mainClass="engine.Main" -Dexec.args="--seed 42"`. Include the seed when you report a bug.
+
 Or run `engine.Main` from your IDE. Games currently use the synthetic decks in `GameFactory`, so no card data is needed to play.
 
 To work with real card data, run the scraper and compiler. The output is gitignored and stays on your machine; see [documentation/card-pipeline.md](documentation/card-pipeline.md).

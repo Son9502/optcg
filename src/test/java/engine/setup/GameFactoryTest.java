@@ -108,4 +108,39 @@ public class GameFactoryTest {
             assertFalse(p2Cards.contains(card), "p1 and p2 should not share card instances");
         }
     }
+
+    // -------------------------------------------------------------------------
+    // Seeds
+    // -------------------------------------------------------------------------
+
+    /** Sets up a factory game and returns both players' hands and decks, in order, as card IDs. */
+    private static List<List<String>> dealtCards(GameState gs) {
+        new GameSetup(gs).initializeGame();
+        return List.of(
+                ids(gs.getPlayer1().getHand().getCards()), ids(gs.getPlayer1().getDeck().getCards()),
+                ids(gs.getPlayer2().getHand().getCards()), ids(gs.getPlayer2().getDeck().getCards()));
+    }
+
+    private static List<String> ids(List<Card> cards) {
+        return cards.stream().map(Card::getCardId).toList();
+    }
+
+    @Test
+    void createGame_recordsTheGivenSeed() {
+        assertEquals(42L, GameFactory.createGame(0, 1, 42L).getSeed());
+        assertEquals(42L, GameFactory.createTestGame(42L).getSeed());
+    }
+
+    @Test
+    void createGame_sameSeed_dealsTheSameCards() {
+        assertEquals(dealtCards(GameFactory.createGame(0, 1, 42L)), dealtCards(GameFactory.createGame(0, 1, 42L)),
+                "Same decks and seed must deal the same hands and deck order");
+        assertEquals(dealtCards(GameFactory.createTestGame(42L)), dealtCards(GameFactory.createTestGame(42L)));
+    }
+
+    @Test
+    void createGame_differentSeeds_dealDifferentCards() {
+        assertNotEquals(dealtCards(GameFactory.createGame(0, 1, 1L)), dealtCards(GameFactory.createGame(0, 1, 2L)),
+                "Seeds 1 and 2 should shuffle the decks differently");
+    }
 }

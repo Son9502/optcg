@@ -101,11 +101,8 @@ public class GameEngine {
             } else {
                 turnManager.advancePhase();
                 announcePhaseResult(currentPhase, currentTurn);
-                try {
-                    Thread.sleep(1000);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
+                // The pause is for a human reading the terminal, so the CLI owns it
+                cliController.pauseAfterAutomaticPhase();
             }
 
             // Record state after every phase advance

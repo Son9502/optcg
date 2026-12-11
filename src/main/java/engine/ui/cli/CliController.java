@@ -45,7 +45,23 @@ public class CliController {
     public static final String WHITE = "\u001B[37m";
     public static final String BOLD = "\u001B[1m";
 
+    /** How long the terminal pauses after an automatic phase, so a reader can follow it. */
+    public static final long DEFAULT_AUTO_PHASE_DELAY_MS = 1000;
+
+    private final long autoPhaseDelayMillis;
+
     public CliController(GameState gameState, TurnManager turnManager) {
+        this(gameState, turnManager, DEFAULT_AUTO_PHASE_DELAY_MS);
+    }
+
+    /**
+     * @param autoPhaseDelayMillis pause after each automatic phase (Refresh, Draw,
+     *                             DON!!, End); 0 for none
+     */
+    public CliController(GameState gameState, TurnManager turnManager, long autoPhaseDelayMillis) {
+        if (autoPhaseDelayMillis < 0)
+            throw new IllegalArgumentException("autoPhaseDelayMillis must be >= 0, was " + autoPhaseDelayMillis);
+        this.autoPhaseDelayMillis = autoPhaseDelayMillis;
         this.gameState = gameState;
         this.inputHandler = new InputHandler();
         this.turnManager = turnManager;
@@ -1043,6 +1059,24 @@ public class CliController {
      * @param playerName name of the active player
      * @param phaseName  display name of the phase (e.g. "Draw")
      */
+    /**
+     * Pauses after an automatic phase so a human can read what happened. This is
+     * display timing only: rules code never sleeps.
+     */
+    public void pauseAfterAutomaticPhase() {
+        if (autoPhaseDelayMillis == 0)
+            return;
+        try {
+            Thread.sleep(autoPhaseDelayMillis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    public long getAutoPhaseDelayMillis() {
+        return autoPhaseDelayMillis;
+    }
+
     public void announcePhase(int turn, String playerName, String phaseName) {
         System.out.println("\nTurn " + turn + " — " + boldColorize(playerName, (Color) null)
                 + "'s " + phaseName + " Phase");
