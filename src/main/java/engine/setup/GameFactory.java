@@ -172,10 +172,10 @@ public class GameFactory {
                                  String name, int cost, int power, CardType type, int count) {
         for (int i = 1; i <= count; i++) {
             CardData data = new CardData(
-                    idPrefix + "-" + i, "OP-TEST", name, "", "", "Test Set",
+                    idPrefix, "OP-TEST", name, "", "", "Test Set",
                     null, type, null, null,
                     cost, power, null, null, 0.0, null);
-            deck.add(new Card(idPrefix + "-" + i, data, owner));
+            deck.add(new Card(idPrefix, data, owner));
         }
     }
 
@@ -186,10 +186,10 @@ public class GameFactory {
                 Trigger.KEYWORD, 0, null, false, null, keyword, List.of());
         for (int i = 1; i <= count; i++) {
             CardData data = new CardData(
-                    idPrefix + "-" + i, "OP-TEST", name, "", "", "Test Set",
+                    idPrefix, "OP-TEST", name, "", "", "Test Set",
                     null, type, null, null,
                     cost, power, null, null, 0.0, List.of(abilityData));
-            Card card = new Card(idPrefix + "-" + i, data, owner);
+            Card card = new Card(idPrefix, data, owner);
             card.addAbility(new Ability(abilityData));
             deck.add(card);
         }
@@ -200,10 +200,10 @@ public class GameFactory {
                                         int count, String description, AbilityData abilityData) {
         for (int i = 1; i <= count; i++) {
             CardData data = new CardData(
-                    idPrefix + "-" + i, "OP-TEST", name, description, "", "Test Set",
+                    idPrefix, "OP-TEST", name, description, "", "Test Set",
                     null, type, null, null,
                     cost, power, null, null, 0.0, List.of(abilityData));
-            Card card = new Card(idPrefix + "-" + i, data, owner);
+            Card card = new Card(idPrefix, data, owner);
             card.addAbility(new Ability(abilityData));
             deck.add(card);
         }
@@ -214,10 +214,10 @@ public class GameFactory {
                                             String name, int cost, int power, int counter, int count) {
         for (int i = 1; i <= count; i++) {
             CardData data = new CardData(
-                    idPrefix + "-" + i, "OP-TEST", name, "", "", "Test Set",
+                    idPrefix, "OP-TEST", name, "", "", "Test Set",
                     null, CardType.CHARACTER, null, null,
                     cost, power, null, counter, 0.0, null);
-            deck.add(new Card(idPrefix + "-" + i, data, owner));
+            deck.add(new Card(idPrefix, data, owner));
         }
     }
 
@@ -228,10 +228,10 @@ public class GameFactory {
                                              List<AbilityData> abilities) {
         for (int i = 1; i <= count; i++) {
             CardData data = new CardData(
-                    idPrefix + "-" + i, "OP-TEST", name, description, "", "Test Set",
+                    idPrefix, "OP-TEST", name, description, "", "Test Set",
                     null, type, null, null,
                     cost, power, null, counter, 0.0, abilities);
-            Card card = new Card(idPrefix + "-" + i, data, owner);
+            Card card = new Card(idPrefix, data, owner);
             for (AbilityData ad : abilities) card.addAbility(new Ability(ad));
             deck.add(card);
         }

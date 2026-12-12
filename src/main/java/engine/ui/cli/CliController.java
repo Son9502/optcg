@@ -19,14 +19,12 @@ import engine.cards.effects.ModalSelector;
 import engine.cards.effects.TargetSelector;
 import engine.cards.keywords.Keyword;
 import engine.cards.types.Color;
-import engine.battle.BattleSystem;
 
 import java.util.stream.Collectors;
 
 public class CliController implements CliPlayerController.Viewer {
     private final GameState gameState;
     private final InputHandler inputHandler;
-    private final BattleSystem battleSystem;
     private final TurnManager turnManager;
 
     // ANSI escape codes for colored text output
@@ -67,7 +65,6 @@ public class CliController implements CliPlayerController.Viewer {
         this.gameState = gameState;
         this.inputHandler = java.util.Objects.requireNonNull(input, "input");
         this.turnManager = turnManager;
-        this.battleSystem = new BattleSystem(gameState, turnManager);
         gameState.setTargetSelector(this::selectTargets);
         gameState.setModalSelector(this::selectModal);
     }
@@ -249,35 +246,6 @@ public class CliController implements CliPlayerController.Viewer {
         return "[" + Character.toUpperCase(raw.charAt(0)) + raw.substring(1) + "]";
     }
 
-    /**
-     * Displays a numbered list of cards and prompts the player to select one.
-     * Entering 0 cancels the selection.
-     *
-     * @param cards  The list of cards to choose from.
-     * @param prompt The prompt to display to the player.
-     * @return The selected card, or null if the player cancelled.
-     */
-    private Card selectCard(List<Card> cards, String prompt) {
-        if (cards.isEmpty()) {
-            return null;
-        }
-        for (int i = 0; i < cards.size(); i++) {
-            Card card = cards.get(i);
-            String name;
-            if (card instanceof DonCard) {
-                String raw = (card.getData() != null) ? card.getData().name() : "DON!!";
-                name = WHITE + raw + RESET;
-            } else if (card.getData() != null) {
-                name = colorize(card.getData().name(), card.getData().colors());
-            } else {
-                name = "Unknown Card";
-            }
-            System.out.printf("%d. %s%n", i + 1, name);
-        }
-        System.out.println("0. Cancel");
-        int choice = inputHandler.readInt(prompt, 0, cards.size());
-        return (choice == 0) ? null : cards.get(choice - 1);
-    }
 
     // -------------------------------------------------------------------------
     // Display methods
@@ -527,94 +495,11 @@ public class CliController implements CliPlayerController.Viewer {
         printField(getOpponent(chooser));
     }
 
-    /**
-     * Handles the defend phase logic: allows the defending player to either block
-     * with a valid character, use counters,
-     * or take the attack. This method is called from the battle system to give the
-     * defender the opportunity to respond to an attack before it is resolved.
-     * 
-     * @param otherPlayer The defending player.
-     * @param attacker    The attacking card.
-     * @param target      The defending target card.
-     */
-    public void defend(Player otherPlayer, Card attacker, Card target) {
-        int counterBoost = 0;
-
-        // Step 1: blocker window (skipped if attacker is UNBLOCKABLE)
-        if (!attacker.hasKeyword(Keyword.UNBLOCKABLE)) {
-            List<Card> blockers = battleSystem.getValidBlockers(otherPlayer);
-            if (!blockers.isEmpty() && inputHandler.confirm("Use a blocker?")) {
-                Card blocker = selectCard(blockers, "Select blocker: ");
-                if (blocker != null) {
-                    blocker.rest();
-                    target = blocker;
-                    announceBlocker(blocker, attacker);
-                }
-            }
-        }
-
-        // Step 2: counter window against the final target (loop allows multiple
-        // counters)
-        List<Card> counters = battleSystem.getValidCounters(otherPlayer);
-        while (!counters.isEmpty() && inputHandler.confirm("Play a counter card?")) {
-            Card counterCard = selectCard(counters, "Counter card: ");
-            if (counterCard == null)
-                break;
-            int boost = battleSystem.applyCounter(otherPlayer, counterCard, target);
-            counterBoost += boost;
-            announceCounter(counterCard, boost);
-            counters = battleSystem.getValidCounters(otherPlayer);
-        }
-
-        // Step 3: capture pre-resolve state, resolve, then announce outcome
-        boolean targetIsLeader = target instanceof Leader;
-        int lifesBefore = targetIsLeader ? target.getOwner().getLife().size() : 0;
-
-        List<Card> triggers = battleSystem.resolve(attacker, target, counterBoost);
-
-        int lifesAfter = targetIsLeader ? target.getOwner().getLife().size() : 0;
-        boolean attackerWon = targetIsLeader
-                ? lifesAfter < lifesBefore
-                : !target.getOwner().getField().getCards().contains(target);
-        announceBattleResult(attacker, target, attackerWon, lifesAfter, lifesBefore - lifesAfter);
-
-        // Step 4: trigger window for any triggers generated by the battle resolution
-        trigger(target.getOwner(), triggers);
-    }
-
-    /**
-     * Handles the trigger resolution phase after a battle, allowing the attacking
-     * player to choose whether to activate each trigger in order. This method is
-     * called from the battle system after resolving an attack, passing in any
-     * triggers that were generated by the battle resolution (e.g. "When this card
-     * destroys a character, draw a card"). The player can choose to activate each
-     * trigger immediately or skip it. This allows the player to respond to triggers
-     * in a timely manner while also giving them the option to delay or forego
-     * certain triggers based on the evolving game state.
-     * 
-     * @param player   The player who controls the triggers (usually the attacker,
-     *                 but could be the defender if they had a trigger that
-     *                 activated during defense).
-     * @param triggers The list of trigger cards generated by the battle resolution
-     *                 that the player has the option to activate. This list may be
-     *                 empty if no triggers were generated.
-     */
-    public void trigger(Player player, List<Card> triggers) {
-        if (triggers.isEmpty()) {
-            return;
-        }
-        for (Card triggerCard : triggers) {
-            String desc = cardTriggerLine(triggerCard);
-            if (!desc.isEmpty()) {
-                System.out.println("  [Trigger] " + WHITE + desc + RESET);
-            }
-            boolean proceed = inputHandler.confirm("Activate trigger?");
-            if (proceed) {
-                announceTrigger(player, triggerCard);
-                battleSystem.resolveTrigger(player, triggerCard);
-            } else {
-                System.out.println("  Trigger skipped.");
-            }
+    /** Prints a life card's text, which includes its [Trigger], before its owner decides whether to activate it. */
+    public void showTriggerText(Card lifeCard) {
+        String desc = cardTriggerLine(lifeCard);
+        if (!desc.isEmpty()) {
+            System.out.println("  " + WHITE + desc + RESET);
         }
     }
 
@@ -658,7 +543,7 @@ public class CliController implements CliPlayerController.Viewer {
      * targets from a filtered pool (e.g. "K.O. 1 of your opponent's Characters").
      *
      * <p>
-     * Loops up to {@code count} times, each time calling {@link #selectCard}
+     * Loops up to {@code count} times, each time calling {@code selectCardWithVisibility}
      * to present the remaining candidates. The player may cancel (enter 0) at any
      * point, which stops selection early (useful for optional "up to N" effects).
      */
@@ -677,7 +562,7 @@ public class CliController implements CliPlayerController.Viewer {
     }
 
     /**
-     * Like {@link #selectCard}, but respects face-down state: face-down cards are
+     * Lists the cards with a Cancel entry, but respects face-down state: face-down cards are
      * displayed as {@code [???]} so hidden-information rules are preserved when a
      * player chooses among their life cards to flip.
      */
@@ -857,7 +742,7 @@ public class CliController implements CliPlayerController.Viewer {
      * outcome.
      *
      * <p>
-     * State is observed by the caller ({@link #defend}) before and after resolve
+     * State is observed by the caller ({@code engine.core.Battle}) before and after resolve
      * so that the method needs no access to BattleSystem internals.
      *
      * @param attacker          the attacking card

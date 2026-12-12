@@ -31,6 +31,18 @@ public class GameFactoryTest {
     }
 
     @Test
+    void copiesOfACard_shareOneCardId_likeRealCards() {
+        // Copies are told apart by instance id; the card id is the set number, so the
+        // main phase can offer "Play X" once for all copies in hand
+        for (int deck = 0; deck < 12; deck++) {
+            GameState game = GameFactory.createGame(deck, deck, 1L);
+            long names = game.getPlayer1().getDeck().getCards().stream().map(c -> c.getData().name()).distinct().count();
+            long ids = game.getPlayer1().getDeck().getCards().stream().map(c -> c.getData().getId()).distinct().count();
+            assertEquals(names, ids, "deck " + (deck + 1) + ": one card id per distinct card");
+        }
+    }
+
+    @Test
     void testBothDonDecksHave10Cards() {
         assertEquals(10, p1.getDonDeck().size(), "Player 1 Don deck should have 10 cards");
         assertEquals(10, p2.getDonDeck().size(), "Player 2 Don deck should have 10 cards");

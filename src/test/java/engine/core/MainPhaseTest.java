@@ -22,7 +22,7 @@ class MainPhaseTest {
         Card card = b.add(b.p1, b.p1.getHand(), CardType.CHARACTER, 1, 2000, "PLAYME");
         ScriptedController p1 = new ScriptedController(new Move.PlayCard(card.getInstanceId()), new Move.EndPhase());
 
-        b.mainPhase(p1, NOBODY, "").run(b.p1);
+        b.mainPhase(p1, NOBODY).run(b.p1);
 
         assertTrue(b.p1.getField().getCards().contains(card));
         assertEquals(0, LegalMoves.activeDon(b.p1), "The one DON!! paid for it");
@@ -36,7 +36,7 @@ class MainPhaseTest {
         Card dear = b.add(b.p1, b.p1.getHand(), CardType.CHARACTER, 5, 6000, "DEAR");
         ScriptedController p1 = new ScriptedController(new Move.PlayCard(dear.getInstanceId()));
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> b.mainPhase(p1, NOBODY, "").run(b.p1));
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> b.mainPhase(p1, NOBODY).run(b.p1));
         assertTrue(e.getMessage().contains("isn't offered"), e.getMessage());
     }
 
@@ -47,7 +47,7 @@ class MainPhaseTest {
         ScriptedController p1 = new ScriptedController(
                 new Move.AttachDon(b.p1.getLeader().getInstanceId()), new Move.EndPhase());
 
-        b.mainPhase(p1, NOBODY, "").run(b.p1);
+        b.mainPhase(p1, NOBODY).run(b.p1);
 
         assertEquals(1, b.p1.getLeader().countDon());
     }
@@ -62,7 +62,7 @@ class MainPhaseTest {
         ScriptedController p1 = new ScriptedController(new Move.PlayCard(newcomer.getInstanceId()),
                 new Move.PickCard(trashed.getInstanceId()), new Move.EndPhase());
 
-        b.mainPhase(p1, NOBODY, "").run(b.p1);
+        b.mainPhase(p1, NOBODY).run(b.p1);
 
         assertTrue(b.p1.getTrash().getCards().contains(trashed));
         assertTrue(b.p1.getField().getCards().contains(newcomer));
@@ -76,7 +76,7 @@ class MainPhaseTest {
         Card fresh = b.add(b.p1, b.p1.getHand(), CardType.STAGE, 1, 0, "NEWSTAGE");
         ScriptedController p1 = new ScriptedController(new Move.PlayCard(fresh.getInstanceId()), new Move.EndPhase());
 
-        b.mainPhase(p1, NOBODY, "").run(b.p1);
+        b.mainPhase(p1, NOBODY).run(b.p1);
 
         assertEquals(List.of(fresh), b.p1.getStage().getCards());
         assertTrue(b.p1.getTrash().getCards().contains(old));
@@ -90,8 +90,7 @@ class MainPhaseTest {
         ScriptedController p1 = new ScriptedController(
                 new Move.Attack(b.p1.getLeader().getInstanceId(), b.p2.getLeader().getInstanceId()), new Move.EndPhase());
 
-        // The defender's block, counter and trigger windows still read the keyboard (step 3.3): decline each
-        b.mainPhase(p1, NOBODY, "n\nn\nn\nn\n").run(b.p1);
+        b.mainPhase(p1, NOBODY).run(b.p1);
 
         assertTrue(b.p2.getLife().size() < life, "5000 attacks 5000: the attacker wins ties");
         assertTrue(b.p1.getLeader().isRested());
@@ -106,7 +105,7 @@ class MainPhaseTest {
         ScriptedController p1 = new ScriptedController(
                 new Move.Attack(b.p1.getLeader().getInstanceId(), b.p2.getLeader().getInstanceId()));
 
-        b.mainPhase(p1, NOBODY, "n\nn\nn\n").run(b.p1);
+        b.mainPhase(p1, NOBODY).run(b.p1);
 
         assertTrue(b.gs.isGameOver());
         assertSame(b.p1, b.gs.getWinner());

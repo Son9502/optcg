@@ -50,8 +50,10 @@ public class GameEngine {
         this.historyManager = new GameHistoryManager();
         gameState.setAbilityManager(new AbilityManager(gameState));
         this.decider = new Decider(gameState, player1.apply(cliController), player2.apply(cliController));
-        LegalMoves legalMoves = new LegalMoves(gameState, turnManager, new BattleSystem(gameState, turnManager));
-        this.mainPhase = new MainPhase(gameState, turnManager, decider, legalMoves, cliController);
+        BattleSystem battleSystem = new BattleSystem(gameState, turnManager);
+        LegalMoves legalMoves = new LegalMoves(gameState, turnManager, battleSystem);
+        Battle battle = new Battle(gameState, battleSystem, decider, legalMoves, cliController);
+        this.mainPhase = new MainPhase(gameState, turnManager, decider, legalMoves, battle, cliController);
     }
 
     /**

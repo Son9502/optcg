@@ -251,8 +251,7 @@ public class Card {
      */
     public void detachDonCards() {
         if (attachedDons.isEmpty()) {
-            System.out.println("No Don cards to detach from " + card_id);
-            return;
+            return; // normal: most cards leave the field with no DON!! attached
         }
         for (DonCard don : attachedDons) {
             don.rest(); // Rest the Don card as it is detached

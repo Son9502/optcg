@@ -24,9 +24,9 @@ Line numbers refer to `CliController.java` at the time of writing unless another
 | 2 | Main-phase action | **Done:** `MainPhase`, options from `LegalMoves.mainPhase` | active player | One flat list: play, give DON!!, attack, activate, end phase | The "Reveal" items are now the local commands h, f and o in `CliPlayerController`, not moves. No attacks before turn 3 is a rule in `LegalMoves` |
 | 3 | Attacker | **Done:** part of #2 (`Attack(attacker, target)`) | active player | every valid attacker × every valid target | Targets now respect `RUSH_CHARACTER` (no Leader target); the old menu ignored it |
 | 4 | Attack target | **Done:** part of #2 | active player | — | |
-| 5 | Blocker | `defend` L608–609 | **defender** | "Use a blocker?" y/n, then blockers + Cancel | Two prompts for one decision. `blocker.rest()` (L611) is rules logic in the UI. Skipped for `UNBLOCKABLE` |
-| 6 | Counter | `defend` L621–622 | **defender** | "Play a counter?" y/n, then counters + Cancel, **repeats** | Loops until the defender says no or runs out |
-| 7 | Activate trigger | `trigger` L673 | life card's owner | y / n, once per revealed trigger | |
+| 5 | Blocker | **Done:** `Battle`, options from `LegalMoves.block` | **defender** | each active [Blocker] Character (`PickCard`), then `Pass` | One question instead of y/n then a list. The engine rests the blocker. Not asked when there's no blocker or the attacker is `UNBLOCKABLE` |
+| 6 | Counter | **Done:** `Battle`, options from `LegalMoves.counter` | **defender** | each counter card in hand, one entry per distinct card (`PickCard`), then `Pass` | Asked again after each counter until the defender passes or has none left. The question shows both powers with counters so far |
+| 7 | Activate trigger | **Done:** `Battle`, options from `LegalMoves.trigger` | life card's owner | `Confirm(true)` activate, `Confirm(false)` keep in hand | Only asked for a life card with a [Trigger]; the old code asked for every life card taken |
 | 8 | Activate ability | **Done:** part of #2 (`ActivateAbility(card, index)`) | active player | usable, affordable `[Activate: Main]` abilities | Fires only the chosen ability (`AbilityManager.activate`); the old path fired every `[Activate: Main]` on the card. Abilities whose [DON!! xX] isn't met, used up this turn, or negated aren't offered |
 | 9 | Play card | **Done:** part of #2 (`PlayCard(card)`) | active player | hand cards the player can afford, one entry per distinct card | Filtered by effective cost against active DON!! |
 | 10 | Replace a Character (field full) | **Done:** `MainPhase`, `REPLACE_CHARACTER` | active player | the 5 field Characters (`PickCard`) | No Cancel: choosing to play into a full field is the choice to trash one, and the play option's label says so |
@@ -168,7 +168,7 @@ Each step is its own PR targeting `main`, and the game stays playable after each
 3. **Move the turn out of the UI,** one window at a time, each with `ScriptedController` tests:
    1. mulligan (#1). *Done, with `Decider` and `ScriptedController` in `engine.control`. `GameEngine` takes a controller per player (two `CliPlayerController`s by default), and `GameSetup` builds the `MULLIGAN` decision and applies the answer.*
    2. main-phase actions (#2–4, #8–12), with `LegalMoves`, the cost filter on play, and DON!! allowed onto a rested Leader. *Done: `LegalMoves.mainPhase` builds the list and `MainPhase` applies the chosen move. The block, counter and trigger windows after an attack still run in `CliController.defend`.*
-   3. block, counter, trigger windows (#5–7)
+   3. block, counter, trigger windows (#5–7). *Done: `Battle` runs an attack after it is declared and asks each window through `Decider`, with options from `LegalMoves`. `CliController` no longer has a `BattleSystem`.*
 4. **Effects:** route `TargetSelector` and `ModalSelector` through `Decider` with a chooser (#13–14), and turn the silent cost choices into decisions.
 5. **`RandomController` + decision log**, then hand over to the full-game test (#21).
 

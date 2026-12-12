@@ -20,9 +20,9 @@ import java.util.List;
  * and repeats until the player ends the phase or the game ends. The moves on offer
  * come from {@link LegalMoves}; this class applies them and holds no display code.
  *
- * <p>Still reaching into the CLI, until later steps of controller-layer.md §4: the
- * block, counter and trigger windows after an attack ({@link CliController#defend},
- * step 3.3), and the announcements, which move behind a listener interface.
+ * An attack hands over to {@link Battle} for the defender's windows. The CLI is only
+ * called for announcements, which later move behind a listener interface
+ * (controller-layer.md §2.4).
  */
 public final class MainPhase {
 
@@ -30,13 +30,16 @@ public final class MainPhase {
     private final TurnManager turns;
     private final Decider decider;
     private final LegalMoves legalMoves;
+    private final Battle battle;
     private final CliController cli;
 
-    public MainPhase(GameState state, TurnManager turns, Decider decider, LegalMoves legalMoves, CliController cli) {
+    public MainPhase(GameState state, TurnManager turns, Decider decider, LegalMoves legalMoves, Battle battle,
+                     CliController cli) {
         this.state = state;
         this.turns = turns;
         this.decider = decider;
         this.legalMoves = legalMoves;
+        this.battle = battle;
         this.cli = cli;
     }
 
@@ -61,7 +64,7 @@ public final class MainPhase {
         switch (move) {
             case Move.PlayCard m -> play(active, card(m.card()));
             case Move.AttachDon m -> attachDon(active, card(m.target()));
-            case Move.Attack m -> attack(active, card(m.attacker()), card(m.target()));
+            case Move.Attack m -> attack(card(m.attacker()), card(m.target()));
             case Move.ActivateAbility m -> activate(active, card(m.card()), m.abilityIndex());
             default -> throw new IllegalStateException("Not a main-phase move: " + move);
         }
@@ -114,9 +117,9 @@ public final class MainPhase {
         throw new IllegalStateException(active.getName() + " has no active DON!! to give");
     }
 
-    private void attack(Player active, Card attacker, Card target) {
+    private void attack(Card attacker, Card target) {
         cli.announceAttack(attacker, target);
-        cli.defend(state.getOpponent(active), attacker, target);
+        battle.run(attacker, target);
     }
 
     private void activate(Player active, Card card, int abilityIndex) {
