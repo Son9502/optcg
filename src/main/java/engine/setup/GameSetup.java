@@ -3,6 +3,11 @@ package engine.setup;
 import java.util.ArrayList;
 import java.util.List;
 import engine.cards.Card;
+import engine.control.Decider;
+import engine.control.Decision;
+import engine.control.DecisionType;
+import engine.control.Move;
+import engine.control.Option;
 import engine.core.GameState;
 import engine.player.Player;
 
@@ -14,6 +19,29 @@ public class GameSetup {
         this.player1 = gameState.getPlayer1();
         this.player2 = gameState.getPlayer2();
         this.gameState = gameState;
+    }
+
+    /**
+     * The mulligan question for {@code player}: keep the starting hand (option 0)
+     * or mulligan (option 1). Each player is asked once.
+     */
+    public static Decision mulliganDecision(Player player) {
+        return new Decision(DecisionType.MULLIGAN, player, "Keep your starting hand?", List.of(
+                new Option(new Move.Confirm(false), "Keep this hand"),
+                new Option(new Move.Confirm(true), "Mulligan: shuffle this hand into the deck and draw 5")));
+    }
+
+    /**
+     * Asks {@code player} whether to mulligan, through {@code decider}, and does it if they say yes.
+     *
+     * @return whether the player took a mulligan
+     */
+    public boolean offerMulligan(Player player, Decider decider) {
+        boolean take = decider.ask(mulliganDecision(player)) instanceof Move.Confirm c && c.yes();
+        if (take) {
+            mulligan(player);
+        }
+        return take;
     }
 
     /**

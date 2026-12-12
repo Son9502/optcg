@@ -11,13 +11,19 @@ import java.io.PrintStream;
  * reads the choice from the shared {@link InputHandler}. Two people playing at one
  * terminal each get a {@code CliPlayerController}, both on the same reader.
  *
- * <p>Not called by the game yet: the turn's decision points move onto
- * {@code PlayerController} one at a time in the next PRs (controller-layer.md §4).
+ * <p>The game asks it the mulligan through {@code Decider}. The other decision
+ * points move onto {@code PlayerController} one window at a time
+ * (controller-layer.md §4).
  */
 public class CliPlayerController implements PlayerController {
 
     private final InputHandler input;
     private final PrintStream out;
+
+    /** Prints where the reader prints its prompts. */
+    public CliPlayerController(InputHandler input) {
+        this(input, input.out());
+    }
 
     public CliPlayerController(InputHandler input, PrintStream out) {
         this.input = input;

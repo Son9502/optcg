@@ -18,13 +18,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class SharedInputTest {
 
     /**
-     * Both mulligan answers come from one reader. With two readers on one stream,
+     * Both mulligan answers (option 1, keep) come from one reader. With two readers on one stream,
      * the first buffered every line and the second hit end of input.
      */
     @Test
     void gameStart_readsBothMulligansFromTheSharedReader() {
         GameState gs = GameFactory.createGame(0, 1, 1L);
-        InputHandler input = new InputHandler(new ByteArrayInputStream("n\nn\n".getBytes()),
+        InputHandler input = new InputHandler(new ByteArrayInputStream("1\n1\n".getBytes()),
                 new PrintStream(new ByteArrayOutputStream()));
 
         new GameEngine(gs, input).start();

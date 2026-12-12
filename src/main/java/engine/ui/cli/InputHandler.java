@@ -32,6 +32,11 @@ public class InputHandler {
         this.out = out;
     }
 
+    /** Where this reader prints its prompts. */
+    public PrintStream out() {
+        return out;
+    }
+
     /** Reads one line, without its line ending. */
     private String nextLine() {
         try {

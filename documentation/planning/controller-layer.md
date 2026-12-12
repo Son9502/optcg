@@ -20,7 +20,7 @@ Line numbers refer to `CliController.java` at the time of writing unless another
 
 | # | Decision | Where now | Chooser | Options today | Notes |
 |---|---|---|---|---|---|
-| 1 | Mulligan | `runStartPhase` L487 | each player | y / n | Sees own hand only |
+| 1 | Mulligan | **Done:** `GameSetup.offerMulligan`, through `Decider` | each player | Keep / Mulligan (`Confirm(false)`, `Confirm(true)`) | Sees own hand only. `CliController` only shows the hand before and after |
 | 2 | Main-phase action | `runMainPhases` L519 | active player | Attack, Reveal Hand, Reveal Your Field, Reveal Opponent's Field, Play Card, Attach Don, Activate, End Phase | The three "Reveal" items only display things. They are not moves and should leave the list (see §2.4). Attack is hidden before turn 3 by menu arithmetic (L507), a rule living in the UI |
 | 3 | Attacker | `battle` L573 | active player | `getValidAttackers` + Cancel | |
 | 4 | Attack target | `battle` L584 | active player | `getValidTargets` + Cancel | |
@@ -166,7 +166,7 @@ Each step is its own PR targeting `main`, and the game stays playable after each
 1. **Types only:** `Decision`, `Option`, `Move`, `PlayerController`, `PlayerView`, card `instanceId`. No behavior change. *Done: package `engine.control`. `GameState` numbers every card at game creation in a fixed zone order, so the same decks get the same ids whatever the seed.*
 2. **One input reader:** `InputHandler`'s static `Scanner` and `Main`'s `Scanner` both go, and deck selection uses the shared reader. *Done: the reader is one `InputHandler` instance that `Main` creates and passes to deck selection, `CliController` and every `CliPlayerController`. It isn't owned by `CliPlayerController`, because two people at one terminal are two controllers on one stdin. Running out of input stops the game with a message instead of a stack trace.*
 3. **Move the turn out of the UI,** one window at a time, each with `ScriptedController` tests:
-   1. mulligan (#1)
+   1. mulligan (#1). *Done, with `Decider` and `ScriptedController` in `engine.control`. `GameEngine` takes a controller per player (two `CliPlayerController`s by default), and `GameSetup` builds the `MULLIGAN` decision and applies the answer.*
    2. main-phase actions (#2–4, #8–12), with `LegalMoves`, the cost filter on play, and DON!! allowed onto a rested Leader
    3. block, counter, trigger windows (#5–7)
 4. **Effects:** route `TargetSelector` and `ModalSelector` through `Decider` with a chooser (#13–14), and turn the silent cost choices into decisions.

@@ -15,7 +15,9 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 - Player controller types in `engine.control`: `PlayerController`, `Decision`, `DecisionType`, `Option`, a sealed `Move`, and `PlayerView` (a per-decision snapshot without hidden information). Nothing calls them yet
 - Every card gets a per-game `instanceId`, assigned by `GameState` at game creation (same decks, same ids, whatever the seed), with `getCardByInstanceId` to look one up. Moves name cards by it
 - One input reader: `Main` creates a single `InputHandler` and passes it to deck selection, `CliController` and `CliPlayerController`, replacing the two `Scanner`s on standard input. Piped input now plays through instead of crashing at the first mulligan, and running out of input stops the game with a message
-- `CliPlayerController`: the `PlayerController` for a person at the terminal (numbered options, shared reader). Not called by the game yet
+- `CliPlayerController`: the `PlayerController` for a person at the terminal (numbered options, shared reader)
+- `Decider`, the only caller of `PlayerController.choose`: it asks the decision's chooser with their own `PlayerView` and rejects an answer that isn't an option. `ScriptedController` plays a list of moves and fails loudly on one that isn't offered
+- The mulligan is the first decision asked through `Decider`: `GameEngine` takes a controller for each player, and scripted players can start a game with no input. At the terminal it is now a numbered choice (1 keep, 2 mulligan) instead of y/n
 - The 1 s pause after automatic phases moved from `GameEngine` into `CliController` (`pauseAfterAutomaticPhase`, delay configurable, 0 for none), so rules code never sleeps
 
 **Fixes**
