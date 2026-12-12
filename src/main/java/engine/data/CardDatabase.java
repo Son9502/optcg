@@ -52,19 +52,13 @@ public class CardDatabase {
             for (String dir : directories) {
                 // Construct the path to the directory containing the JSON files for this category
                 Path dirPath = Path.of(compiledDir, dir);
-                System.out.println("Loading card data from: " + dirPath);
                 
                 // List all JSON files in the directory
                 File[] files = new File(dirPath.toString()).listFiles((d, name) -> name.endsWith(".json"));
-                if (files == null) {
-                    System.out.println("No JSON files found in directory: " + dirPath);
-                    continue;
-                }
-                System.out.println("Found " + files.length + " JSON files. Loading card data...");
+                if (files == null) continue; // no data of this kind (e.g. the compiler hasn't been run)
                 
                 // Load each JSON file and add card data to the cache
                 for (File file : files) {
-                    System.out.println("Loading card data from file: " + file.getName());
                     JsonNode rootNode = mapper.readTree(file);
                     if (rootNode.isArray()) {
                         for (JsonNode node : rootNode) {

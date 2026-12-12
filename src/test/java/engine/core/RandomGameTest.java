@@ -23,10 +23,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class RandomGameTest {
 
     /** One finished game: its engine, and everything it printed. */
-    private record Played(GameEngine engine, GameState state, String printed) {}
+    record Played(GameEngine engine, GameState state, String printed) {}
 
     private static Played play(int deck1, int deck2, long gameSeed, PlayerController p1, PlayerController p2) {
-        GameState state = GameFactory.createGame(deck1, deck2, gameSeed);
+        return play(GameFactory.createGame(deck1, deck2, gameSeed), p1, p2);
+    }
+
+    /** Plays {@code state} to the end with the two controllers, without printing to the console. */
+    static Played play(GameState state, PlayerController p1, PlayerController p2) {
         GameEngine engine = new GameEngine(state, p1, p2);
         PrintStream original = System.out;
         ByteArrayOutputStream printed = new ByteArrayOutputStream();
@@ -46,8 +50,13 @@ class RandomGameTest {
     static final int DECISION_CAP = 20_000;
 
     private static Played random(int deck1, int deck2, long seed) {
+        return random(GameFactory.createGame(deck1, deck2, seed), seed);
+    }
+
+    /** Plays {@code state} to the end with two capped RandomControllers seeded from {@code seed}. */
+    static Played random(GameState state, long seed) {
         int[] asked = {0}; // shared by both players
-        return play(deck1, deck2, seed, capped(new RandomController(seed * 31 + 1), asked),
+        return play(state, capped(new RandomController(seed * 31 + 1), asked),
                 capped(new RandomController(seed * 31 + 2), asked));
     }
 

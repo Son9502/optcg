@@ -240,12 +240,15 @@ src/
 │   │   │   │   └── Player.java
 │   │   │   ├── setup/
 │   │   │   │   ├── DeckBuilder.java
-│   │   │   │   ├── GameFactory.java             ← Test decks (Luffy vs Zoro) + 12 selectable game decks
+│   │   │   │   ├── DeckChoice.java              ← A player's deck: built-in (synthetic) or a DeckList of real cards
+│   │   │   │   ├── DeckList.java                ← A deck as card IDs: name, Leader ID, copies of each card
+│   │   │   │   ├── DeckListReader.java          ← Reads deck-list JSON (decks/preset/); checks the file's shape, not deck legality
+│   │   │   │   ├── GameFactory.java             ← Test decks (Luffy vs Zoro), 12 synthetic game decks, and games from deck lists
 │   │   │   │   └── GameSetup.java               ← initializeGame, mulligan, setUpLife
 │   │   │   ├── ui/
 │   │   │   │   └── cli/
-│   │   │   │       ├── CliController.java       ← All player-facing prompts and menus
-│   │   │   │       ├── CliPlayerController.java ← PlayerController for a person at the terminal (not called yet)
+│   │   │   │       ├── CliController.java       ← The game's display: status, fields, announcements. Reads no input
+│   │   │   │       ├── CliPlayerController.java ← PlayerController for a person at the terminal: grouped menus, local commands
 │   │   │   │       └── InputHandler.java        ← The only stdin reader, created once in Main and shared: readInt, confirm, readString
 │   │   │   └── zones/
 │   │   │       ├── Deck.java
@@ -294,7 +297,8 @@ src/
         │   ├── data/CardDatabaseTest.java, ProjectPathsTest.java
         │   ├── player/PlayerTest.java
         │   ├── setup/GameSetupTest.java
-        │   ├── setup/GameFactoryTest.java
+        │   ├── setup/GameFactoryTest.java, DeckListReaderTest.java
+        │   ├── core/PresetDeckGameTest.java     ← random games with the real preset decks; skipped without card data
         │   ├── ui/cli/InputHandlerTest.java, CliPlayerControllerTest.java, CliControllerDelayTest.java
         │   └── zones/DeckTest.java, ZoneTest.java
         └── tools/

@@ -613,6 +613,52 @@ class EffectFactoryTest {
         assertTrue(opponent.getField().getCards().contains(c2), "c2 should survive");
         assertTrue(opponent.getTrash().getCards().contains(c1), "c1 should be in trash");
     }
+
+    /** The compiler leaves the player out when card text doesn't name one: that means your own cards. */
+    @Test
+    void aTargetWithNoPlayer_meansTheEffectsControllersCards() {
+        Card mine = makeCharCard(source, 1000, 0);
+        Card theirs = makeCharCard(opponent, 1000, 0);
+        gs.moveCard(mine, source.getField());
+        gs.moveCard(theirs, opponent.getField());
+
+        Target t = tgt(null, ZoneType.CHARACTER, CardType.CHARACTER, 1, 0, 0, 0, 0, null, null, null, null);
+        EffectFactory.build(eff(EffectType.REST, 0, t, null, null, null, null), null).apply(gs, source);
+        assertTrue(mine.isRested(), "Your Character");
+        assertFalse(theirs.isRested());
+
+        source.setLeader(new engine.cards.Leader("L", new CardData("L", "T", "Leader", "", "", "T", null,
+                CardType.LEADER, null, null, 0, 5000, 5, null, 0.0, null), source));
+        int before = source.getLeader().getPowerWithEffects();
+        Target leader = tgt(null, null, CardType.LEADER, 0, 0, 0, 0, 0, null, null, null, null);
+        EffectFactory.build(eff(EffectType.POWER_BOOST, 1000, leader, null, null, null, null), null).apply(gs, source);
+        assertEquals(before + 1000, source.getLeader().getPowerWithEffects(), "Your Leader");
+    }
+    /** "Play up to 1 Character card from your hand": the compiler leaves the zone out. */
+    @Test
+    void playCard_withNoZone_playsFromHand_neverACardAlreadyInPlay() {
+        Card inHand = makeCharCard(source, 2000, 2);
+        Card inPlay = makeCharCard(source, 3000, 3);
+        gs.moveCard(inHand, source.getHand());
+        gs.moveCard(inPlay, source.getField());
+
+        Target t = tgt(Target.TargetPlayer.SELF, null, CardType.CHARACTER, 1, 0, 0, 0, 0, null, null, null, null);
+        EffectFactory.build(eff(EffectType.PLAY_CARD, 0, t, null, null, null, null), inPlay).apply(gs, source);
+
+        assertTrue(source.getField().getCards().contains(inHand), "Played from hand");
+        assertEquals(2, source.getField().size());
+    }
+
+    @Test
+    void playCardFree_ignoresACardAlreadyInPlay() {
+        Card inPlay = makeCharCard(source, 3000, 3);
+        gs.moveCard(inPlay, source.getField());
+
+        gs.playCardFree(source, inPlay);
+
+        assertEquals(1, source.getField().size());
+        assertSame(source.getField(), inPlay.getZone());
+    }
     // ── GRANT_KEYWORD ───────────────────────────────────────────────────────────
     // ─────────────────────────────────────────────────────────────
 
