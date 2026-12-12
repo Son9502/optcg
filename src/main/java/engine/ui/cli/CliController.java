@@ -18,14 +18,12 @@ import engine.cards.effects.EffectType;
 import engine.cards.effects.ModalSelector;
 import engine.cards.effects.TargetSelector;
 import engine.cards.keywords.Keyword;
-import engine.cards.types.CardType;
 import engine.cards.types.Color;
-import engine.cards.abilities.Cost;
 import engine.battle.BattleSystem;
 
 import java.util.stream.Collectors;
 
-public class CliController {
+public class CliController implements CliPlayerController.Viewer {
     private final GameState gameState;
     private final InputHandler inputHandler;
     private final BattleSystem battleSystem;
@@ -506,100 +504,27 @@ public class CliController {
     }
 
     /**
-     * Runs the main phases for the active player, looping until the player chooses
-     * to end their turn.
-     *
-     * @param currentPlayer The player whose main phases are being executed.
+     * Shows the active player's status before each main-phase decision. The hand
+     * and both fields are local commands in {@link CliPlayerController} (h, f, o).
      */
-    public void runMainPhases(Player currentPlayer) {
-        Player opponent = getOpponent(currentPlayer);
-        boolean finished = false;
-        while (!finished) {
-            printStatus(currentPlayer, opponent);
-            System.out.println("\nCurrent Phase: " + turnManager.getCurrentPhase().getName());
-            int mod = (turnManager.getTurnCount() < 3) ? 0 : 1; // Restrict certain actions on the first turn
-            if (turnManager.getTurnCount() >= 3) {
-                System.out.printf("%d. Attack\n", mod);
-            }
-            System.out.printf("%d. Reveal Hand\n", mod + 1);
-            System.out.printf("%d. Reveal Your Field\n", mod + 2);
-            System.out.printf("%d. Reveal Opponent's Field\n", mod + 3);
-            System.out.printf("%d. Play Card\n", mod + 4);
-            System.out.printf("%d. Attach Don\n", mod + 5);
-            System.out.printf("%d. Activate an ability\n", mod + 6);
-            System.out.printf("%d. End Phase\n", mod + 7);
-            // Without the Attack option the menu shows 1-7, so shift each choice up by one to reach cases 2-8.
-            int choice = inputHandler.readInt("Choose an action: ", 1, mod + 7);
-            switch (choice + (1 - mod)) {
-                case 1:
-                    battle(currentPlayer);
-                    break;
-                case 2:
-                    printHand(currentPlayer);
-                    break;
-                case 3:
-                    printField(currentPlayer);
-                    break;
-                case 4:
-                    printField(opponent);
-                    break;
-                case 5:
-                    addCardToField(currentPlayer);
-                    break;
-                case 6:
-                    attachDon(currentPlayer);
-                    break;
-                case 7:
-                    activateAbility(currentPlayer);
-                    break;
-                case 8:
-                    finished = true;
-                    turnManager.advancePhase();
-                    break;
-                default:
-                    System.out.println("Invalid choice. Please try again.");
-            }
-        }
+    public void showMainPhaseStatus(Player active) {
+        printStatus(active, getOpponent(active));
+        System.out.println("\nCurrent Phase: " + turnManager.getCurrentPhase().getName());
     }
 
-    /**
-     * Handles the battle phase logic: selects an attacker, selects a valid target
-     * (opponent's leader or rested characters), optionally allows a counter, then
-     * resolves the battle.
-     *
-     * @param currentPlayer The attacking player.
-     */
-    public void battle(Player currentPlayer) {
-        if (turnManager.getTurnCount() < 3) {
-            System.out.println("Attacking is not allowed on the first turn.");
-            return;
-        }
-        Player opponent = getOpponent(currentPlayer);
+    @Override
+    public void showHand(Player chooser) {
+        printHand(chooser);
+    }
 
-        List<Card> attackers = battleSystem.getValidAttackers(currentPlayer);
-        if (attackers.isEmpty()) {
-            System.out.println("No available attackers.");
-            return;
-        }
+    @Override
+    public void showField(Player chooser) {
+        printField(chooser);
+    }
 
-        System.out.println("Select an attacker:");
-        Card attacker = selectCard(attackers, "Attacker: ");
-        if (attacker == null)
-            return;
-
-        List<Card> targets = battleSystem.getValidTargets(opponent);
-        if (targets.isEmpty()) {
-            System.out.println("No valid targets.");
-            return;
-        }
-
-        System.out.println("Select a target:");
-        Card target = selectCard(targets, "Target: ");
-        if (target == null)
-            return;
-
-        announceAttack(attacker, target);
-        defend(opponent, attacker, target);
+    @Override
+    public void showOpponentField(Player chooser) {
+        printField(getOpponent(chooser));
     }
 
     /**
@@ -707,106 +632,6 @@ public class CliController {
                 + "'s [Trigger]" + (desc.isEmpty() ? "!" : ": " + WHITE + desc + RESET));
     }
 
-    // ── Activate:Main ────────────────────────────────────────────────────────
-
-    /** (Card, Ability) pair used to build the flat activate-ability menu. */
-    private record ActivatablePair(Card card, String cardLabel, engine.cards.abilities.Ability ability) {}
-
-    /**
-     * Shows a flat numbered menu of every affordable [Activate:Main] ability
-     * available to {@code player} across their Leader, field, and stage.
-     * Each (card, ability) pair is its own line.  Player picks one or cancels.
-     */
-    public void activateAbility(Player player) {
-        List<ActivatablePair> options = new ArrayList<>();
-
-        // Leader
-        Card leader = player.getLeader();
-        if (leader != null) collectActivatable(player, leader, "[Leader]", options);
-
-        // Field characters (snapshot to avoid CME if effect moves cards)
-        for (Card c : List.copyOf(player.getField().getCards()))
-            collectActivatable(player, c, "[Character]", options);
-
-        // Stage
-        if (!player.getStage().getCards().isEmpty()) {
-            Card stage = player.getStage().getCards().iterator().next();
-            collectActivatable(player, stage, "[Stage]", options);
-        }
-
-        if (options.isEmpty()) {
-            System.out.println("  No abilities available to activate.");
-            return;
-        }
-
-        System.out.println("\nActivate an ability:");
-        for (int i = 0; i < options.size(); i++) {
-            ActivatablePair p = options.get(i);
-            String costStr = formatActivationCost(p.ability().getCosts());
-            String desc    = cardAbilityLine(p.card());
-            String name    = boldColorize(p.card().getData().name(), p.card().getData().colors());
-            System.out.printf("  %d. %s %s%s — [Activate: Main] %s%s%s%n",
-                    i + 1, p.cardLabel(), name, RESET, costStr,
-                    desc.isEmpty() ? "" : " " + WHITE + desc + RESET, "");
-        }
-        System.out.println("  0. Cancel");
-
-        int choice = inputHandler.readInt("Choose an ability: ", 0, options.size());
-        if (choice == 0) return;
-
-        ActivatablePair chosen = options.get(choice - 1);
-        boolean paid = gameState.payActivationCost(player, chosen.ability().getCosts(), chosen.card());
-        if (!paid) {
-            System.out.println("  Cannot pay the activation cost.");
-            return;
-        }
-        gameState.getAbilityManager().dispatch(Trigger.ACTIVATED_MAIN, chosen.card(), player);
-        announceActivation(player, chosen.card(), chosen.ability());
-    }
-
-    /** Adds all affordable ACTIVATED_MAIN abilities on {@code card} to {@code out}. */
-    private void collectActivatable(Player player, Card card,
-                                    String label, List<ActivatablePair> out) {
-        for (engine.cards.abilities.Ability a : card.getAbilities()) {
-            if (a.getTriggerType() != Trigger.ACTIVATED_MAIN) continue;
-            if (!a.canActivate()) continue;
-            if (!gameState.canAffordActivation(player, a.getCosts(), card)) continue;
-            out.add(new ActivatablePair(card, label, a));
-        }
-    }
-
-    /** Formats a Cost for display, e.g. "(DON!! −1)" or "(REST)". */
-    private String formatActivationCost(List<Cost> costs) {
-        if (costs == null || costs.isEmpty()) return "";
-        StringBuilder sb = new StringBuilder();
-        for (Cost cost : costs) {
-            sb.append(formatSingleCost(cost)).append(" + ");
-        }
-        if (sb.length() >= 3) {
-            sb.setLength(sb.length() - 3); // Remove the trailing " + "
-        }
-        return sb.toString();
-    }
-
-    /** Formats a single Cost for display. */
-    private String formatSingleCost(Cost cost) {
-        return switch (cost.type) {
-            case DON              -> "(DON!! ×" + cost.amount + ")";
-            case DON_MINUS        -> "(DON!! −" + cost.amount + ")";
-            case DON_REST         -> "(rest " + cost.amount + " DON!!)";
-            case TRASH            -> "(trash " + cost.amount + " cards from hand)";
-            case TRASH_SELF       -> "(trash this card)";
-            case REST_SELF        -> "(rest this card)";
-            case REST_NAMED       -> "(rest 1 of your [" + (cost.amount > 0 ? cost.amount : "?") + "] cards)";
-            case REST_CHARACTER   -> "(rest " + cost.amount + " of your Characters)";
-            case REST_ANY         -> "(rest " + cost.amount + " of your cards)";
-            case RETURN_SELF      -> "(return this card to hand)";
-            case PLACE_BOTTOM_SELF-> "(place this card at bottom of deck)";
-            case LIFE_TO_HAND     -> "(place " + cost.amount + " life → hand)";
-            case LIFE_TO_TRASH    -> "(trash " + cost.amount + " life)";
-        };
-    }
-
     /** Printed when a player activates an [Activate:Main] ability. */
     public void announceActivation(Player player, Card card,
                                    engine.cards.abilities.Ability ability) {
@@ -816,122 +641,15 @@ public class CliController {
                 + "'s [Activate: Main]" + (desc.isEmpty() ? "!" : ": " + WHITE + desc + RESET));
     }
 
-    /**
-     * Lets the current player select a card from their hand and play it to the
-     * appropriate zone. Cost validation is skipped until payCost() is implemented.
-     *
-     * @param currentPlayer The player who is playing a card.
-     */
-    public void addCardToField(Player currentPlayer) {
-        // Filter out Don cards — only playable card types
-        List<Card> playable = new ArrayList<>();
-        for (Card card : currentPlayer.getHand().getCards()) {
-            if (!(card instanceof DonCard)) {
-                playable.add(card);
-            }
-        }
-
-        if (playable.isEmpty()) {
-            System.out.println("No playable cards in hand.");
-            return;
-        }
-
-        int availableDon = currentPlayer.getCost().getActive();
-
-        System.out.println("Select a card to play:");
-        for (int i = 0; i < playable.size(); i++) {
-            Card card = playable.get(i);
-            String name = colorize(card.getData().name(), card.getData().colors());
-            int cost = card.getData().cost();
-            int power = card.getData().power();
-            int counter = card.getData().counter();
-            String counterStr = counter > 0 ? ", Counter: +" + counter : "";
-            String stats = (availableDon >= cost)
-                    ? GREEN + "(Type: " + card.getData().cardType() + ", Cost: " + cost + ", Power: " + power + counterStr + ")"
-                            + RESET
-                    : RED + "(Type: " + card.getData().cardType() + ", Cost: " + cost + ", Power: " + power + counterStr + ")"
-                            + RESET;
-            System.out.printf("%d. %s %s%n", i + 1, name, stats);
-        }
-        System.out.println("0. Cancel");
-        int choice = inputHandler.readInt("Card: ", 0, playable.size());
-        if (choice == 0)
-            return;
-
-        Card selected = playable.get(choice - 1);
-        CardType selectedType = selected.getData().cardType();
-
-        // Handle zone capacity: prompt for replacement before playing
-        if (selectedType == CardType.CHARACTER && currentPlayer.getField().getCards().size() >= 5) {
-            System.out.println("Your field is full (5/5). Choose a character to send to trash, or 0 to cancel:");
-            List<Card> fieldCards = new ArrayList<>(currentPlayer.getField().getCards());
-            Card toTrash = selectCard(fieldCards, "Replace: ");
-            if (toTrash == null) {
-                System.out.println("Play cancelled.");
-                return;
-            }
-            gameState.trash(currentPlayer, toTrash);
-            System.out.println(colorize(toTrash.getData().name(), toTrash.getData().colors()) + " sent to trash.");
-        } else if (selectedType == CardType.STAGE && !currentPlayer.getStage().isEmpty()) {
-            Card existing = currentPlayer.getStage().getCards().get(0);
-            boolean confirm = inputHandler.confirm(
-                    colorize(existing.getData().name(), existing.getData().colors())
-                            + " will be sent to trash. Replace?");
-            if (!confirm) {
-                System.out.println("Play cancelled.");
-                return;
-            }
-            gameState.trash(currentPlayer, existing);
-            System.out.println(colorize(existing.getData().name(), existing.getData().colors()) + " sent to trash.");
-        }
-
-        gameState.playCard(currentPlayer, selected);
-        announceCardPlayed(currentPlayer, selected);
+    /** Printed when a DON!! is given to a card. */
+    public void announceDonAttached(Card target) {
+        System.out.println("  → DON!! given to " + target.getData().name()
+                + " (power now " + target.getTotalPower() + ")");
     }
 
-    /**
-     * Lets the current player attach a Don card from their cost zone to a character
-     * on their field.
-     *
-     * @param currentPlayer The player attaching the Don.
-     */
-    public void attachDon(Player currentPlayer) {
-        // Get non-rested Dons from cost zone
-        List<Card> availableDons = new ArrayList<>();
-        for (Card card : currentPlayer.getCost().getCards()) {
-            if (card instanceof DonCard don && !don.isRested() && !don.isAttached()) {
-                availableDons.add(card);
-            }
-        }
-
-        if (availableDons.isEmpty()) {
-            System.out.println("No available Don cards to attach.");
-            return;
-        }
-        // For simplicity, auto-select the first available Don
-        DonCard selectedDon = (DonCard) availableDons.get(0);
-
-        if (selectedDon == null)
-            return;
-
-        // Get characters on field (and Leader if not rested) to attach Don to
-        List<Card> fieldCards = new ArrayList<>(currentPlayer.getField().getCards());
-        if (currentPlayer.getLeader() != null && !currentPlayer.getLeader().isRested()) {
-            fieldCards.add(currentPlayer.getLeader());
-        }
-        if (fieldCards.isEmpty()) {
-            System.out.println("No characters to attach to.");
-            return;
-        }
-
-        System.out.println("Select a character to attach the Don to:");
-        Card target = selectCard(fieldCards, "Character: ");
-        if (target == null)
-            return;
-
-        gameState.attachDon(target, selectedDon);
-        System.out.println("Don attached to " + target.getData().name()
-                + " (total power: " + target.getTotalPower() + ")");
+    /** Printed when a Character or Stage is trashed to make room for a new one. */
+    public void announceTrashedToMakeRoom(Card card) {
+        System.out.println("  → " + colorize(card.getData().name(), card.getData().colors()) + " sent to trash to make room.");
     }
 
     /**

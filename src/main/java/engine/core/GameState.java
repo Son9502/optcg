@@ -804,4 +804,11 @@ public class GameState {
     public Player getPlayer2() {
         return player2;
     }
+
+    /** The other player in this game. */
+    public Player getOpponent(Player player) {
+        if (player == player1) return player2;
+        if (player == player2) return player1;
+        throw new IllegalArgumentException(player.getName() + " isn't a player in this game");
+    }
 }

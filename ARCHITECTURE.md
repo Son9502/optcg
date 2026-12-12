@@ -36,7 +36,7 @@ Librarian (tools/) ──compiled JSON──► Referee (engine) ──Decision 
 | **Librarian**: `tools/` | Translates card text into structured ability records (trigger, condition, cost, effect) that use only building blocks the engine knows. Reports which cards it can't translate, so a person can extend the grammar or add a manual override. | Decide what an effect *does* at runtime. A mechanic the engine hasn't implemented is engine work, and `CardCompatibilityReport` flags it. |
 | **Registrar**: planned, `engine.decks` | Reads deck lists (starter decks from the jar, custom decks from `~/.optcg/decks/`), checks each against the deck construction rules, and returns every broken rule and every card the engine doesn't fully support as data. Hands legal decks to `GameFactory`. | Keep a second copy of the rules anywhere else: the deck menu, `deck-check`, the `deck` command and the later `DeckEditor` all ask `DeckValidator`. Print anything, or call into `tools/`. |
 | **Referee**: `engine/` (`GameState`, `TurnManager`, `BattleSystem`, `AbilityManager`, `EffectFactory`) | Owns the rules and the full game state. Builds the list of legal moves at every decision point, applies the chosen move, and declares the winner. | Read input or print output. Show any player more than that player is allowed to see. |
-| **Decider**: `engine.control` (the mulligan so far) | The one go-between for the referee and every player. It sends each `Decision` to the right player, checks the answer is a legal index, and logs it. | Contain rules. It routes and records, nothing more. |
+| **Decider**: `engine.control` (mulligan and main phase so far) | The one go-between for the referee and every player. It sends each `Decision` to the right player, checks the answer is a legal index, and logs it. | Contain rules. It routes and records, nothing more. |
 | **Players**: `PlayerController` implementations | Pick one option by index. Human, CPU, scripted (tests) and random (smoke tests, easiest difficulty) are interchangeable. | Know the rules or see `GameState`. A player decides from the option list and its `PlayerView` only. |
 | **PlayerView**: `engine.control` | A read-only view of the game for one player: own hand, both fields and trashes, face-up cards, and counts for everything hidden. | Leak the opponent's hand, face-down life or deck order. |
 | **Presentation**: `ui/cli/` today, a web client in v2 | Displays the game and turns a person's keystrokes or clicks into an option index for the human player. | Decide what is legal. Today `CliController` breaks this rule. Moving that logic out is [controller-layer.md](documentation/planning/controller-layer.md). |
@@ -219,9 +219,11 @@ src/
 │   │   │   │   ├── effects/                     ← Effect, EffectData, EffectType, Duration, Target, EffectFactory, TargetSelector, ModalSelector
 │   │   │   │   ├── keywords/                    ← Keyword enum (Rush, Blocker, Double Attack, Banish, Unblockable, Trigger, Rush: Character)
 │   │   │   │   └── types/                       ← CardType, Color, Attribute, Rarity enums
-│   │   │   ├── control/                         ← Player controller types (controller-layer.md): PlayerController, Decision, DecisionType, Option, Move, PlayerView, Decider, ScriptedController. The mulligan goes through Decider; later decisions are still in CliController
+│   │   │   ├── control/                         ← Player controller types (controller-layer.md): PlayerController, Decision, DecisionType, Option, Move, PlayerView, Decider, ScriptedController. The mulligan and main phase go through Decider; block, counter, trigger and effect choices are still in CliController
 │   │   │   ├── core/
 │   │   │   │   ├── GameEngine.java              ← Main game loop
+│   │   │   │   ├── LegalMoves.java              ← The main-phase move list (cost filter, no attacks before turn 3, DON!! to any of your cards)
+│   │   │   │   ├── MainPhase.java               ← Asks for a main-phase move through Decider and applies it
 │   │   │   │   ├── GameState.java               ← All state mutations; assigns each card's per-game instanceId
 │   │   │   │   ├── Phase.java                   ← Turn phase enum
 │   │   │   │   └── TurnManager.java             ← Phase transitions, active player
@@ -286,6 +288,7 @@ src/
         │   ├── core/InstanceIdTest.java, SharedInputTest.java
         │   ├── core/GameStateTest.java
         │   ├── core/TurnManagerTest.java
+        │   ├── core/LegalMovesTest.java, MainPhaseTest.java (MainPhaseBoard: a real game set up to the first main phase)
         │   ├── data/CardDatabaseTest.java, ProjectPathsTest.java
         │   ├── player/PlayerTest.java
         │   ├── setup/GameSetupTest.java

@@ -21,17 +21,17 @@ Line numbers refer to `CliController.java` at the time of writing unless another
 | # | Decision | Where now | Chooser | Options today | Notes |
 |---|---|---|---|---|---|
 | 1 | Mulligan | **Done:** `GameSetup.offerMulligan`, through `Decider` | each player | Keep / Mulligan (`Confirm(false)`, `Confirm(true)`) | Sees own hand only. `CliController` only shows the hand before and after |
-| 2 | Main-phase action | `runMainPhases` L519 | active player | Attack, Reveal Hand, Reveal Your Field, Reveal Opponent's Field, Play Card, Attach Don, Activate, End Phase | The three "Reveal" items only display things. They are not moves and should leave the list (see §2.4). Attack is hidden before turn 3 by menu arithmetic (L507), a rule living in the UI |
-| 3 | Attacker | `battle` L573 | active player | `getValidAttackers` + Cancel | |
-| 4 | Attack target | `battle` L584 | active player | `getValidTargets` + Cancel | |
+| 2 | Main-phase action | **Done:** `MainPhase`, options from `LegalMoves.mainPhase` | active player | One flat list: play, give DON!!, attack, activate, end phase | The "Reveal" items are now the local commands h, f and o in `CliPlayerController`, not moves. No attacks before turn 3 is a rule in `LegalMoves` |
+| 3 | Attacker | **Done:** part of #2 (`Attack(attacker, target)`) | active player | every valid attacker × every valid target | Targets now respect `RUSH_CHARACTER` (no Leader target); the old menu ignored it |
+| 4 | Attack target | **Done:** part of #2 | active player | — | |
 | 5 | Blocker | `defend` L608–609 | **defender** | "Use a blocker?" y/n, then blockers + Cancel | Two prompts for one decision. `blocker.rest()` (L611) is rules logic in the UI. Skipped for `UNBLOCKABLE` |
 | 6 | Counter | `defend` L621–622 | **defender** | "Play a counter?" y/n, then counters + Cancel, **repeats** | Loops until the defender says no or runs out |
 | 7 | Activate trigger | `trigger` L673 | life card's owner | y / n, once per revealed trigger | |
-| 8 | Activate ability | `activateAbility` L741 | active player | affordable `[Activate: Main]` (card, ability) pairs + Cancel | Pays the cost and dispatches inside the UI (L745–750) |
-| 9 | Play card | `addCardToField` L844 | active player | every non-DON hand card + Cancel | **Not filtered by cost**: unaffordable cards are shown in red but can be chosen |
-| 10 | Replace a Character (field full) | `addCardToField` L855 | active player | 5 field cards + Cancel | Trashes the card itself (L860) |
-| 11 | Replace the Stage | `addCardToField` L864 | active player | y / n | Same |
-| 12 | Attach DON!! to | `attachDon` L915 | active player | field Characters + Leader if not rested + Cancel | Which DON!! is attached is auto-picked (L899). **Bug:** a rested Leader can be given DON!!, so the `!isRested()` check (L906) goes (§6) |
+| 8 | Activate ability | **Done:** part of #2 (`ActivateAbility(card, index)`) | active player | usable, affordable `[Activate: Main]` abilities | Fires only the chosen ability (`AbilityManager.activate`); the old path fired every `[Activate: Main]` on the card. Abilities whose [DON!! xX] isn't met, used up this turn, or negated aren't offered |
+| 9 | Play card | **Done:** part of #2 (`PlayCard(card)`) | active player | hand cards the player can afford, one entry per distinct card | Filtered by effective cost against active DON!! |
+| 10 | Replace a Character (field full) | **Done:** `MainPhase`, `REPLACE_CHARACTER` | active player | the 5 field Characters (`PickCard`) | No Cancel: choosing to play into a full field is the choice to trash one, and the play option's label says so |
+| 11 | Replace the Stage | **Done:** no longer a decision | — | — | Choosing to play the Stage is the choice to replace the old one (the label says "replaces …"), so the y/n only offered a cancel, which a flat move list doesn't need |
+| 12 | Attach DON!! to | **Done:** part of #2 (`AttachDon(target)`) | active player | field Characters and the Leader, rested or not, if an active DON!! exists | The first active DON!! is given (§6). The old menu refused a rested Leader |
 | 13 | Effect targets, up to N | `selectTargets` L934, via `TargetSelector` | effect's controller | candidates + Cancel, asked up to N times | Called from three places in `EffectFactory`: targeting (L325), deck search (L513), life flip (L586). **The selector is never told which player is choosing** |
 | 14 | Modal branch | `selectModal` L980, via `ModalSelector` (`EffectFactory` L544) | effect's controller | one entry per branch | Same: no chooser |
 
@@ -167,7 +167,7 @@ Each step is its own PR targeting `main`, and the game stays playable after each
 2. **One input reader:** `InputHandler`'s static `Scanner` and `Main`'s `Scanner` both go, and deck selection uses the shared reader. *Done: the reader is one `InputHandler` instance that `Main` creates and passes to deck selection, `CliController` and every `CliPlayerController`. It isn't owned by `CliPlayerController`, because two people at one terminal are two controllers on one stdin. Running out of input stops the game with a message instead of a stack trace.*
 3. **Move the turn out of the UI,** one window at a time, each with `ScriptedController` tests:
    1. mulligan (#1). *Done, with `Decider` and `ScriptedController` in `engine.control`. `GameEngine` takes a controller per player (two `CliPlayerController`s by default), and `GameSetup` builds the `MULLIGAN` decision and applies the answer.*
-   2. main-phase actions (#2–4, #8–12), with `LegalMoves`, the cost filter on play, and DON!! allowed onto a rested Leader
+   2. main-phase actions (#2–4, #8–12), with `LegalMoves`, the cost filter on play, and DON!! allowed onto a rested Leader. *Done: `LegalMoves.mainPhase` builds the list and `MainPhase` applies the chosen move. The block, counter and trigger windows after an attack still run in `CliController.defend`.*
    3. block, counter, trigger windows (#5–7)
 4. **Effects:** route `TargetSelector` and `ModalSelector` through `Decider` with a chooser (#13–14), and turn the silent cost choices into decisions.
 5. **`RandomController` + decision log**, then hand over to the full-game test (#21).
