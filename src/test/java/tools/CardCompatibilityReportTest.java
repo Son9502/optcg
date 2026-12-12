@@ -1,5 +1,6 @@
 package tools;
 
+import engine.data.ProjectPaths;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -197,7 +198,7 @@ public class CardCompatibilityReportTest {
 
     @Test
     void compiledDatabase_issue32SixCards_expectedFlags() {
-        CardDatabase db = new CardDatabase("src/main/resources/compiled/data/");
+        CardDatabase db = new CardDatabase(ProjectPaths.compiledData() + "/");
         assumeTrue(!db.getAllCards().isEmpty(), "Compiled card data not present — skipping DB integration check.");
 
         for (String id : List.of("OP10-028", "OP15-100", "EB02-060", "OP09-060")) {
