@@ -600,7 +600,7 @@ class EffectFactoryTest {
         gs.moveCard(c2, opponent.getField()); // c2 is now at index 0 (addFirst)
 
         // Selector that always picks c1 (would be c2 without this override)
-        gs.setTargetSelector((candidates, count, prompt) -> List.of(c1));
+        gs.setTargetSelector((chooser, candidates, count, prompt) -> List.of(c1));
 
         // KO up to 1 of opponent's Characters
         Target t = tgt(Target.TargetPlayer.OPPONENT, ZoneType.CHARACTER, CardType.CHARACTER,
@@ -989,7 +989,7 @@ class EffectFactoryTest {
                 List.of(secondOption));
         gs.moveCard(TestUtils.makeCard(source, 1000), source.getDeck());
         gs.moveCard(TestUtils.makeCard(source, 2000), source.getDeck());
-        gs.setModalSelector((choices, prompt) -> 1); // always pick second option
+        gs.setModalSelector((chooser, choices, prompt) -> 1); // always pick second option
         EffectData modal = new EffectData(EffectType.MODAL, 0, null, null, null, null, null, options, 0);
         Card sourceCard = makeCharCard(source, 3000, 0);
         EffectFactory.build(modal, sourceCard).apply(gs, source);

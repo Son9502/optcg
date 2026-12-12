@@ -4,7 +4,9 @@ import engine.cards.Card;
 import engine.cards.abilities.Ability;
 import engine.cards.abilities.Cost;
 import engine.cards.abilities.Trigger;
+import engine.cards.abilities.CostSelector;
 import engine.cards.effects.ModalSelector;
+import engine.control.DecisionType;
 import engine.cards.effects.TargetSelector;
 import engine.cards.keywords.Keyword;
 import engine.player.Player;
@@ -37,7 +39,7 @@ public class GameState {
     }
 
     /** Default: auto-select first N candidates (deterministic, no player input). */
-    private TargetSelector targetSelector = (candidates, count, prompt) -> candidates.subList(0,
+    private TargetSelector targetSelector = (chooser, candidates, count, prompt) -> candidates.subList(0,
             Math.min(count, candidates.size()));
 
     public TargetSelector getTargetSelector() {
@@ -49,7 +51,7 @@ public class GameState {
     }
 
     /** Default: always pick branch 0 (deterministic, no player input). */
-    private ModalSelector modalSelector = (choices, prompt) -> 0;
+    private ModalSelector modalSelector = (chooser, choices, prompt) -> 0;
 
     public ModalSelector getModalSelector() {
         return modalSelector;
@@ -57,6 +59,18 @@ public class GameState {
 
     public void setModalSelector(ModalSelector ms) {
         this.modalSelector = ms;
+    }
+
+    /** Default: the first N candidates pay (deterministic, no player input). */
+    private CostSelector costSelector = (type, chooser, candidates, count, prompt) -> candidates.subList(0,
+            Math.min(count, candidates.size()));
+
+    public CostSelector getCostSelector() {
+        return costSelector;
+    }
+
+    public void setCostSelector(CostSelector cs) {
+        this.costSelector = cs;
     }
 
     /** Seed for every shuffle in this game; recorded so the game can be replayed. */
@@ -493,24 +507,18 @@ public class GameState {
                     toReturn.forEach(c -> moveCard(c, player.getDonDeck()));
                 }
                 case TRASH -> {
-                    // TargetSelector handles interactive pick; auto-picks first in non-CLI contexts
                     List<Card> hand = new ArrayList<>(player.getHand().getCards());
-                    for (int i = 0; i < cost.amount && i < hand.size(); i++)
-                        trash(player, hand.get(i));
+                    for (Card c : costCards(DecisionType.COST_TRASH, player, hand, cost.amount,
+                            "Pay the cost: choose a card from your hand to trash"))
+                        trash(player, c);
                 }
                 case TRASH_SELF -> trash(player, sourceCard);
                 case REST_SELF -> sourceCard.rest();
                 case REST_NAMED, REST_CHARACTER, REST_ANY -> {
-                    // Interactive selection deferred — auto-rest first N eligible field cards
-                    int rested = 0;
-                    for (Card c : List.copyOf(player.getField().getCards())) {
-                        if (rested >= cost.amount)
-                            break;
-                        if (!c.isRested()) {
-                            c.rest();
-                            rested++;
-                        }
-                    }
+                    List<Card> active = player.getField().getCards().stream().filter(c -> !c.isRested()).toList();
+                    for (Card c : costCards(DecisionType.COST_REST, player, active, cost.amount,
+                            "Pay the cost: choose a Character to rest"))
+                        c.rest();
                 }
                 case RETURN_SELF -> moveCard(sourceCard, player.getHand());
                 case PLACE_BOTTOM_SELF -> moveCardtoBottom(sourceCard, player.getDeck());
@@ -530,6 +538,15 @@ public class GameState {
     }
 
     // ── Activation cost helpers ──────────────────────────────────────────────
+
+    /** The cards that pay a cost of {@code count}: asked of {@code player} only when there's a choice. */
+    private List<Card> costCards(DecisionType type, Player player, List<Card> candidates, int count, String prompt) {
+        if (candidates.size() <= count) return candidates;
+        List<Card> chosen = costSelector.select(type, player, candidates, count, prompt);
+        if (chosen.size() != count || !candidates.containsAll(chosen))
+            throw new IllegalStateException("A cost needs " + count + " of the offered cards, got " + chosen.size());
+        return chosen;
+    }
 
     private int activeDonInCostZone(Player player) {
         int count = 0;

@@ -504,7 +504,7 @@ public class GameStateTest {
     void event_koFires() {
         gameState.setAbilityManager(new AbilityManager(gameState));
         gameState.setTargetSelector(
-                (candidates, count, prompt) -> candidates.subList(0, Math.min(count, candidates.size())));
+                (chooser, candidates, count, prompt) -> candidates.subList(0, Math.min(count, candidates.size())));
 
         // Opponent character — must have CardType.CHARACTER and cost ≤ 5
         CardData charData = new CardData("OPP-C", "T", "OppChar", "", "", "T",
