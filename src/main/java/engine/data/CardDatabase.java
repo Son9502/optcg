@@ -41,8 +41,9 @@ public class CardDatabase {
         loadAllCards(dataDir);
     }
 
+    /** Loads the compiled card data in the project folder (see {@link ProjectPaths}). */
     public CardDatabase() {
-        this("src/main/resources/compiled/data/");
+        this(ProjectPaths.compiledData() + "/");
     }
 
     public void loadAllCards(String compiledDir) {
@@ -133,8 +134,7 @@ public class CardDatabase {
 
     public static void main(String[] args) {
         System.out.println("Card Database");
-        String path = "src/main/resources/compiled/data/";
-        CardDatabase cardDatabase = new CardDatabase(path);
+        CardDatabase cardDatabase = new CardDatabase();
         System.out.println(cardDatabase.getCardData("OP03-008"));
     }
 

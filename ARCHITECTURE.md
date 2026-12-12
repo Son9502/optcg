@@ -205,6 +205,7 @@ src/
 │   │   │   │   └── TurnManager.java             ← Phase transitions, active player
 │   │   │   ├── data/
 │   │   │   │   ├── CardDatabase.java            ← Primary (id) + secondary (name) indexes; getByName, getBySubtype, getAllCards
+│   │   │   │   ├── ProjectPaths.java            ← Project root (found from pom.xml) and the raw, compiled and csv folders under it
 │   │   │   │   └── NullableIntDeserializer.java ← Handles "NULL" string / string-encoded ints
 │   │   │   ├── history/
 │   │   │   │   ├── GameHistory.java
@@ -263,7 +264,7 @@ src/
         │   ├── core/InstanceIdTest.java, SharedInputTest.java
         │   ├── core/GameStateTest.java
         │   ├── core/TurnManagerTest.java
-        │   ├── data/CardDatabaseTest.java
+        │   ├── data/CardDatabaseTest.java, ProjectPathsTest.java
         │   ├── player/PlayerTest.java
         │   ├── setup/GameSetupTest.java
         │   ├── setup/GameFactoryTest.java

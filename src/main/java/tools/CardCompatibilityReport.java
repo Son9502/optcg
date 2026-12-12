@@ -1,5 +1,6 @@
 package tools;
 
+import engine.data.ProjectPaths;
 import engine.cards.CardData;
 import engine.cards.abilities.AbilityData;
 import engine.cards.abilities.Condition;
@@ -71,7 +72,7 @@ public class CardCompatibilityReport {
     }
 
     public static void main(String[] args) throws IOException {
-        CardDatabase db = new CardDatabase("src/main/resources/compiled/data/");
+        CardDatabase db = new CardDatabase(ProjectPaths.compiledData() + "/");
         generate(db);
     }
 
@@ -258,7 +259,7 @@ public class CardCompatibilityReport {
      */
     private static void writeCsv(List<Row> rows, int totalCards) {
         // Write csv/card_compatibility_report.csv
-        try (PrintWriter writer = new PrintWriter(new File("csv/card_compatibility_report.csv"))) {
+        try (PrintWriter writer = new PrintWriter(ProjectPaths.csv().resolve("card_compatibility_report.csv").toFile())) {
             StringBuilder sb = new StringBuilder();
             sb.append("card_id,card_name,card_type,flag,detail\n");
             for (Row row : rows) {

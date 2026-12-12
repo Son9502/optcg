@@ -16,6 +16,8 @@ mvn exec:java -Dexec.mainClass="tools.CardCompiler"            # 2. compile into
 mvn exec:java -Dexec.mainClass="tools.CardCompatibilityReport" # 3. check coverage; writes csv/card_compatibility_report.csv
 ```
 
+Every path above is relative to the project root, wherever you run from: `ProjectPaths` walks up from the current folder to this project's `pom.xml`. Run from outside the project (the folder above it, for example) and a tool stops with a message, instead of writing a second `csv/` or reading another copy of the card data.
+
 Optional tools:
 
 ```bash

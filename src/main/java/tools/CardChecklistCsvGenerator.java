@@ -1,5 +1,6 @@
 package tools;
 
+import engine.data.ProjectPaths;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -53,9 +54,9 @@ import java.util.stream.Collectors;
  */
 public class CardChecklistCsvGenerator {
 
-    private static final String COMPILED_DIR      = "src/main/resources/compiled/data/";
-    private static final String OUTPUT_PATH       = "csv/card_checklist.csv";
-    private static final String TOKEN_OUTPUT_DIR  = "csv/tokens/";
+    private static final String COMPILED_DIR      = ProjectPaths.compiledData() + "/";
+    private static final String OUTPUT_PATH       = ProjectPaths.csv().resolve("card_checklist.csv").toString();
+    private static final String TOKEN_OUTPUT_DIR  = ProjectPaths.csv() + "/" + "tokens/";
     private static final String[] CATEGORIES = {"sets", "decks", "promos"};
 
     /** Plain-English descriptions for each TokenType, keyed by declaration order. */
@@ -127,7 +128,7 @@ public class CardChecklistCsvGenerator {
      * @throws IOException if either output file or its parent directory cannot be created
      */
     static void generate(Collection<ObjectNode> cards) throws IOException {
-        new File("csv/").mkdirs();
+        ProjectPaths.csv().toFile().mkdirs();
 
         List<ObjectNode> sorted = new ArrayList<>(cards);
         sorted.sort(Comparator.comparing(n -> n.path("card_set_id").asText()));

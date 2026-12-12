@@ -10,8 +10,12 @@ target/
 .DS_Store
 Thumbs.db
 
-# Generated CSV output
-csv/
+# Generated CSV output. Ignored, except the three files committed on purpose
+# (they hold no ability text; see documentation/card-pipeline.md)
+csv/*
+!csv/card_names_subtypes.csv
+!csv/manual_overrides_generic.csv
+!csv/manual_overrides_unique.csv
 
 # Third-party copyrighted reference material — not ours to redistribute
 OPTCG.pdf

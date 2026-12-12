@@ -21,6 +21,8 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 - The 1 s pause after automatic phases moved from `GameEngine` into `CliController` (`pauseAfterAutomaticPhase`, delay configurable, 0 for none), so rules code never sleeps
 
 **Fixes**
+- Tools and `CardDatabase` find their folders from the project root (`ProjectPaths`, which walks up to this project's `pom.xml`) instead of the folder they were started from. Started from the folder above the project, they used to write a second `csv/` there and read a stale copy of the card data without saying so; now they stop with a message
+- `.gitignore`: the three committed CSVs are listed as exceptions to `csv/*`, so the ignore file matches what's committed
 - `DON_REST` costs ("rest N of your DON!!") now rest active, unattached DON!! from the cost area. Before, they looked for DON!! on the field, where none are ever placed, so those abilities could never be activated. A `DON` and a `DON_REST` cost on the same ability can no longer count the same DON!! twice (#39)
 - `CardCompatibilityReport`: `COMPOUND_COST` is now informational and no longer makes a card fail, since compound costs are paid all-or-nothing (#39). Baseline in [card-pipeline.md](documentation/card-pipeline.md#current-baseline) updated: 2246 of 2851 cards pass (78.8%)
 

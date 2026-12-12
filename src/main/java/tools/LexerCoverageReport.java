@@ -1,5 +1,6 @@
 package tools;
 
+import engine.data.ProjectPaths;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
@@ -27,7 +28,7 @@ import java.util.stream.Collectors;
  */
 public class LexerCoverageReport {
 
-    private static final String CSV_DIR = "csv/";
+    private static final String CSV_DIR = ProjectPaths.csv() + "/";
 
     public static void main(String[] args) throws IOException {
         System.out.println("=== EffectLexer Coverage Report ===\n");
