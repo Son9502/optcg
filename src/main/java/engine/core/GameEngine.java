@@ -1,10 +1,12 @@
 package engine.core;
 
-import engine.core.AbilityManager;
-import engine.core.Phase;
+import engine.control.Decider;
+import engine.control.PlayerController;
 import engine.history.GameHistoryManager;
+import engine.player.Player;
 import engine.setup.GameSetup;
 import engine.ui.cli.CliController;
+import engine.ui.cli.CliPlayerController;
 import engine.ui.cli.InputHandler;
 
 public class GameEngine {
@@ -13,12 +15,26 @@ public class GameEngine {
     private final GameSetup gameSetup;
     private final CliController cliController;
     private final GameHistoryManager historyManager;
+    private final Decider decider;
 
     /**
+     * Two people at one terminal: both players are {@link CliPlayerController}s on {@code input}.
+     *
      * @param input the game's shared reader; every prompt in the game reads from it
      */
     public GameEngine(GameState gameState, InputHandler input) {
+        this(gameState, input, new CliPlayerController(input), new CliPlayerController(input));
+    }
+
+    /**
+     * @param input   the game's shared reader, for the decisions not yet asked through
+     *                {@link Decider} (everything after the mulligan, for now)
+     * @param player1 answers player 1's decisions
+     * @param player2 answers player 2's decisions
+     */
+    public GameEngine(GameState gameState, InputHandler input, PlayerController player1, PlayerController player2) {
         this.gameState = gameState;
+        this.decider = new Decider(gameState, player1, player2);
         this.gameSetup = new GameSetup(gameState);
         this.turnManager = new TurnManager(gameState);
         this.cliController = new CliController(gameState, turnManager, input);
@@ -76,14 +92,22 @@ public class GameEngine {
     public void start() {
         gameSetup.initializeGame();
 
-        cliController.runStartPhase(gameState.getPlayer1(), gameSetup);
-        cliController.runStartPhase(gameState.getPlayer2(), gameSetup);
+        // Same order as before: player 1, then player 2
+        offerMulligan(gameState.getPlayer1());
+        offerMulligan(gameState.getPlayer2());
 
         gameSetup.setUpLife(gameState.getPlayer1());
         gameSetup.setUpLife(gameState.getPlayer2());
 
         // Record the initial state after setup is complete
         recordState();
+    }
+
+    private void offerMulligan(Player player) {
+        cliController.showStartingHand(player);
+        if (gameSetup.offerMulligan(player, decider)) {
+            cliController.showHandAfterMulligan(player);
+        }
     }
 
     /**
