@@ -43,7 +43,7 @@ Librarian (tools/) ──compiled JSON──► Referee (engine) ──Decision 
 | **Evaluator**: planned | Scores moves or positions and returns its *reasons* as structured data. The CPU and the advisor share it, so advice always matches how the AI plays. Hand-written rules of thumb in v1; search and learned models in v4. | Use hidden information, or restate rules the referee already enforces. |
 | **CPU**: planned | A player that picks using the evaluator. Difficulty changes how it picks (noise, aggression, lookahead), not what it is allowed to see. | Cheat. Same view as a human. |
 | **Advisor**: planned | Runs the evaluator on the human's current decision and explains the ranking in sentences, answering a fixed set of questions (`suggest`, `why`, `compare`, `explain`, `what if`). It's a local command in the human's controller, never a move. | Choose the move, or state a rule on its own authority. An optional LLM may reword the reasons, never invent them. |
-| **Recorder**: planned (decision log) | Writes one record per decision: the options offered and the index chosen. Seed + decks + that list replays a game exactly. | Store live object references. `GameHistoryManager` does this today, so it can't replay anything (see the note below the diagram in [Orchestration](#orchestration)). |
+| **Recorder**: `Decider.log()` (in memory; saving it to a file comes later) | Writes one record per decision: the options offered and the index chosen. Seed + decks + that list replays a game exactly. | Store live object references. `GameHistoryManager` does this today, so it can't replay anything (see the note below the diagram in [Orchestration](#orchestration)). |
 
 The rule that holds this together: **only the referee knows the rules.** The CPU and the advisor judge the moves the referee offers. If either kept its own copy of the rules, the copies would drift, and the advisor would teach the wrong game. Deck construction rules follow the same idea: only `DeckValidator` knows them.
 
@@ -219,7 +219,7 @@ src/
 │   │   │   │   ├── effects/                     ← Effect, EffectData, EffectType, Duration, Target, EffectFactory, TargetSelector, ModalSelector, EffectText (short effect descriptions for labels)
 │   │   │   │   ├── keywords/                    ← Keyword enum (Rush, Blocker, Double Attack, Banish, Unblockable, Trigger, Rush: Character)
 │   │   │   │   └── types/                       ← CardType, Color, Attribute, Rarity enums
-│   │   │   ├── control/                         ← Player controller types (controller-layer.md): PlayerController, Decision, DecisionType, Option, Move, PlayerView, Decider, ScriptedController. Every in-game choice goes through Decider: mulligan, main phase, block, counter, trigger, effect targets, "choose one" and cost payments
+│   │   │   ├── control/                         ← Player controller types (controller-layer.md): PlayerController, Decision, DecisionType, Option, Move, PlayerView, Decider (with the decision log, DecisionRecord), ScriptedController, RandomController. Every in-game choice goes through Decider: mulligan, main phase, block, counter, trigger, effect targets, "choose one" and cost payments
 │   │   │   ├── core/
 │   │   │   │   ├── GameEngine.java              ← Main game loop
 │   │   │   │   ├── Battle.java                  ← Runs an attack: the defender's block and counter windows, the battle, then a [Trigger] window per life card taken
@@ -290,7 +290,7 @@ src/
         │   ├── core/InstanceIdTest.java, SharedInputTest.java
         │   ├── core/GameStateTest.java
         │   ├── core/TurnManagerTest.java
-        │   ├── core/LegalMovesTest.java, MainPhaseTest.java, BattleTest.java, EffectChoicesTest.java (MainPhaseBoard: a real game set up to the first main phase)
+        │   ├── core/LegalMovesTest.java, MainPhaseTest.java, BattleTest.java, EffectChoicesTest.java, RandomGameTest.java (MainPhaseBoard: a real game set up to the first main phase)
         │   ├── data/CardDatabaseTest.java, ProjectPathsTest.java
         │   ├── player/PlayerTest.java
         │   ├── setup/GameSetupTest.java

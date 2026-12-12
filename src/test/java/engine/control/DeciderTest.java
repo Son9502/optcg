@@ -89,4 +89,50 @@ class DeciderTest {
         Player stranger = new Player("stranger");
         assertThrows(IllegalArgumentException.class, () -> decider.ask(yesNo(stranger)));
     }
+
+    @Test
+    void everyAnswer_isLogged_withTurnPhaseChooserAndOptions() {
+        engine.core.TurnManager turns = new engine.core.TurnManager(gs);
+        Decider decider = new Decider(gs, new Recording(0), new Recording(1), turns);
+
+        decider.ask(yesNo(p1));
+        decider.ask(yesNo(p2));
+
+        List<DecisionRecord> log = decider.log();
+        assertEquals(2, log.size());
+        DecisionRecord second = log.get(1);
+        assertEquals(1, second.index());
+        assertEquals(turns.getTurnCount(), second.turn());
+        assertEquals(turns.getCurrentPhase(), second.phase());
+        assertEquals(DecisionType.TRIGGER, second.type());
+        assertEquals(2, second.chooser());
+        assertEquals(List.of(new Move.Confirm(true), new Move.Confirm(false)), second.options());
+        assertEquals(1, second.chosen());
+        assertEquals(new Move.Confirm(false), second.move());
+        assertThrows(UnsupportedOperationException.class, () -> log.clear(), "The log is read-only");
+    }
+
+    @Test
+    void aRejectedAnswer_isntLogged() {
+        Decider decider = new Decider(gs, new Recording(5), new Recording(0));
+        assertThrows(IllegalStateException.class, () -> decider.ask(yesNo(p1)));
+        assertTrue(decider.log().isEmpty());
+    }
+
+    @Test
+    void randomController_picksAnOffered_index_andRepeatsWithTheSameSeed() {
+        Decision three = new Decision(DecisionType.MODAL, p1, "Choose one", List.of(
+                new Option(new Move.PickBranch(0), "a"), new Option(new Move.PickBranch(1), "b"),
+                new Option(new Move.PickBranch(2), "c")));
+        RandomController first = new RandomController(9L);
+        RandomController second = new RandomController(9L);
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        for (int i = 0; i < 60; i++) {
+            int pick = first.choose(three, null);
+            assertTrue(pick >= 0 && pick < 3);
+            assertEquals(pick, second.choose(three, null));
+            seen.add(pick);
+        }
+        assertEquals(3, seen.size(), "Uniform: every option comes up");
+    }
 }

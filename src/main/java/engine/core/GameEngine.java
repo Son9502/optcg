@@ -2,6 +2,7 @@ package engine.core;
 
 import engine.battle.BattleSystem;
 import engine.control.Decider;
+import engine.control.DecisionRecord;
 import engine.control.PlayerController;
 import engine.history.GameHistoryManager;
 import engine.player.Player;
@@ -10,6 +11,7 @@ import engine.ui.cli.CliController;
 import engine.ui.cli.CliPlayerController;
 import engine.ui.cli.InputHandler;
 
+import java.util.List;
 import java.util.function.Function;
 
 public class GameEngine {
@@ -22,39 +24,57 @@ public class GameEngine {
     private final MainPhase mainPhase;
 
     /**
-     * Two people at one terminal: both players are {@link CliPlayerController}s on {@code input}.
+     * Two people at one terminal: both players are {@link CliPlayerController}s on
+     * {@code input}, with the usual pause after each automatic phase.
      *
      * @param input the game's shared reader; every prompt in the game reads from it
      */
     public GameEngine(GameState gameState, InputHandler input) {
-        this(cli -> new CliPlayerController(input, cli), cli -> new CliPlayerController(input, cli), gameState, input);
+        this(gameState, input, CliController.DEFAULT_AUTO_PHASE_DELAY_MS);
     }
 
     /**
-     * @param input   the game's shared reader, for the decisions not yet asked through
-     *                {@link Decider} (block, counter, trigger and effect choices, for now)
-     * @param player1 answers player 1's decisions
-     * @param player2 answers player 2's decisions
+     * Two people at one terminal.
+     *
+     * @param pauseMillis pause after each automatic phase (Refresh, Draw, DON!!, End), for
+     *                    reading; 0 for none ({@code --fast})
      */
-    public GameEngine(GameState gameState, InputHandler input, PlayerController player1, PlayerController player2) {
-        this(cli -> player1, cli -> player2, gameState, input);
+    public GameEngine(GameState gameState, InputHandler input, long pauseMillis) {
+        this(gameState, cli -> new CliPlayerController(input, cli), cli -> new CliPlayerController(input, cli),
+                pauseMillis);
+    }
+
+    /**
+     * A game played by the given controllers, with no pause after automatic phases.
+     * Nothing in it reads input: every choice goes to the controllers.
+     */
+    public GameEngine(GameState gameState, PlayerController player1, PlayerController player2) {
+        this(gameState, cli -> player1, cli -> player2, 0);
     }
 
     /** The controllers are made from the CLI, so terminal players can use it to show the game. */
-    private GameEngine(Function<CliController, PlayerController> player1, Function<CliController, PlayerController> player2,
-                       GameState gameState, InputHandler input) {
+    private GameEngine(GameState gameState, Function<CliController, PlayerController> player1,
+                       Function<CliController, PlayerController> player2, long pauseMillis) {
         this.gameState = gameState;
         this.gameSetup = new GameSetup(gameState);
         this.turnManager = new TurnManager(gameState);
-        this.cliController = new CliController(gameState, turnManager);
+        this.cliController = new CliController(gameState, turnManager, pauseMillis);
         this.historyManager = new GameHistoryManager();
         gameState.setAbilityManager(new AbilityManager(gameState));
-        this.decider = new Decider(gameState, player1.apply(cliController), player2.apply(cliController));
+        this.decider = new Decider(gameState, player1.apply(cliController), player2.apply(cliController), turnManager);
         BattleSystem battleSystem = new BattleSystem(gameState, turnManager);
         LegalMoves legalMoves = new LegalMoves(gameState, turnManager, battleSystem);
         Battle battle = new Battle(gameState, battleSystem, decider, legalMoves, cliController);
         new EffectChoices(gameState, decider, legalMoves).install(); // effect and cost choices go through Decider too
         this.mainPhase = new MainPhase(gameState, turnManager, decider, legalMoves, battle, cliController);
+    }
+
+    /**
+     * Every decision asked so far, in order. With the seed and the decks, the chosen
+     * indices replay the game (controller-layer.md §2.5).
+     */
+    public List<DecisionRecord> getDecisionLog() {
+        return decider.log();
     }
 
     /**

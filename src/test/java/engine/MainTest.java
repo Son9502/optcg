@@ -26,4 +26,12 @@ class MainTest {
         assertThrows(IllegalArgumentException.class, () -> Main.seedFromArgs(new String[] {"--seed", "abc"}));
         assertThrows(IllegalArgumentException.class, () -> Main.seedFromArgs(new String[] {"--seed="}));
     }
+
+    @Test
+    void fastFromArgs_isOnlyTrueWhenGiven() {
+        assertFalse(Main.fastFromArgs(new String[0]));
+        assertTrue(Main.fastFromArgs(new String[] {"--fast"}));
+        assertTrue(Main.fastFromArgs(new String[] {"--seed", "4", "--fast"}));
+        assertEquals(OptionalLong.of(4L), Main.seedFromArgs(new String[] {"--fast", "--seed", "4"}));
+    }
 }

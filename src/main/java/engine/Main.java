@@ -3,6 +3,7 @@ package engine;
 import engine.core.GameEngine;
 import engine.core.GameState;
 import engine.setup.GameFactory;
+import engine.ui.cli.CliController;
 import engine.ui.cli.InputHandler;
 import java.util.OptionalLong;
 import java.util.Random;
@@ -14,7 +15,7 @@ public class Main {
             seed = seedFromArgs(args).orElseGet(() -> new Random().nextLong());
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
-            System.err.println("Usage: Main [--seed <number>]");
+            System.err.println("Usage: Main [--seed <number>] [--fast]");
             System.exit(2);
             return;
         }
@@ -22,7 +23,7 @@ public class Main {
         // The only reader on System.in: everything that asks the player something gets this one
         InputHandler input = new InputHandler(System.in, System.out);
         try {
-            play(input, seed);
+            play(input, seed, fastFromArgs(args));
         } catch (InputHandler.InputEndedException e) {
             System.out.println();
             System.out.println("Input ended, so the game stopped.");
@@ -30,7 +31,7 @@ public class Main {
         }
     }
 
-    private static void play(InputHandler input, long seed) {
+    private static void play(InputHandler input, long seed, boolean fast) {
         System.out.println("=== One Piece TCG ===");
         System.out.println("Select a deck:");
         for (int i = 0; i < GameFactory.DECK_NAMES.length; i++) {
@@ -44,8 +45,17 @@ public class Main {
         GameState gameState = GameFactory.createGame(p1 - 1, p2 - 1, seed);
         // Printed so a bug report can name the seed: the same seed, decks and choices replay the game
         System.out.println("Game seed: " + seed + " (replay the same shuffles with --seed " + seed + ")");
-        GameEngine engine = new GameEngine(gameState, input);
+        GameEngine engine = new GameEngine(gameState, input,
+                fast ? 0 : CliController.DEFAULT_AUTO_PHASE_DELAY_MS);
         engine.run();
+    }
+
+    /** Whether {@code --fast} was given: no pause after automatic phases, for piped input and replays. */
+    static boolean fastFromArgs(String[] args) {
+        for (String arg : args) {
+            if (arg.equals("--fast")) return true;
+        }
+        return false;
     }
 
     /**
