@@ -48,6 +48,8 @@ mvn exec:java -Dexec.mainClass="engine.Main"   # play a two-player local game in
 mvn test                                        # run the test suite
 ```
 
+In a game, your main phase is a short menu: Play a card, Give DON!!, Attack, Activate an ability, End phase. Choosing a group opens its list, and `0` goes back. At any question you can type `h` (your hand), `f` (your field), `o` (opponent's field), `t` (both trashes), `i N` (details of the card in entry N) or `?` (help); none of them uses up your move.
+
 Each game prints its seed. To replay the same shuffles, pass it back: `mvn exec:java -Dexec.mainClass="engine.Main" -Dexec.args="--seed 42"`. Include the seed when you report a bug.
 
 Or run `engine.Main` from your IDE. Games currently use the synthetic decks in `GameFactory`, so no card data is needed to play.

@@ -29,6 +29,12 @@ public final class LegalMoves {
     private final TurnManager turns;
     private final BattleSystem battle;
 
+    /** The first menu step of each kind of main-phase move ({@link Option#path()}); End phase has no group. */
+    public static final String PLAY = "Play a card";
+    public static final String GIVE_DON = "Give DON!!";
+    public static final String ATTACK = "Attack";
+    public static final String ACTIVATE = "Activate an ability";
+
     public LegalMoves(GameState state, TurnManager turns, BattleSystem battle) {
         this.state = state;
         this.turns = turns;
@@ -120,12 +126,15 @@ public final class LegalMoves {
             if (card instanceof DonCard || card.getData() == null) continue;
             if (card.getEffectiveCost() > don) continue;
             if (!offered.add(card.getData().getId())) continue;
-            options.add(new Option(new Move.PlayCard(card.getInstanceId()), playLabel(active, card)));
+            String detail = playDetail(active, card);
+            options.add(new Option(new Move.PlayCard(card.getInstanceId()), "Play " + detail,
+                    List.of(PLAY, detail)));
         }
     }
 
-    private String playLabel(Player active, Card card) {
-        StringBuilder label = new StringBuilder("Play ").append(card.getData().name())
+    /** "Nami (cost 2, 1000 power)", plus what playing it replaces. */
+    private String playDetail(Player active, Card card) {
+        StringBuilder label = new StringBuilder(card.getData().name())
                 .append(" (cost ").append(card.getEffectiveCost());
         CardType type = card.getData().cardType();
         if (type == CardType.CHARACTER) label.append(", ").append(card.getData().power()).append(" power");
@@ -140,12 +149,12 @@ public final class LegalMoves {
 
     private void addDonAttachments(Player active, List<Option> options) {
         if (activeDon(active) == 0) return;
-        for (Card target : active.getField().getCards()) {
-            options.add(new Option(new Move.AttachDon(target.getInstanceId()), "Give a DON!! to " + describe(target)));
-        }
-        Leader leader = active.getLeader();
-        if (leader != null) {
-            options.add(new Option(new Move.AttachDon(leader.getInstanceId()), "Give a DON!! to " + describe(leader)));
+        List<Card> targets = new ArrayList<>(active.getField().getCards());
+        if (active.getLeader() != null) targets.add(active.getLeader());
+        for (Card target : targets) {
+            String detail = withPower(target);
+            options.add(new Option(new Move.AttachDon(target.getInstanceId()), "Give a DON!! to " + describe(target),
+                    List.of(GIVE_DON, detail)));
         }
     }
 
@@ -154,8 +163,13 @@ public final class LegalMoves {
         Player opponent = state.getOpponent(active);
         for (Card attacker : battle.getValidAttackers(active)) {
             for (Card target : battle.getValidTargets(opponent, attacker)) {
+                String targetDetail = target instanceof Leader
+                        ? describe(target) + " (" + battle.battlePower(target) + " power, "
+                                + opponent.getLife().size() + " life)"
+                        : withPower(target);
                 options.add(new Option(new Move.Attack(attacker.getInstanceId(), target.getInstanceId()),
-                        "Attack: " + describe(attacker) + " → " + describe(target)));
+                        "Attack: " + describe(attacker) + " → " + describe(target),
+                        List.of(ATTACK, withPower(attacker), targetDetail)));
             }
         }
     }
@@ -174,10 +188,16 @@ public final class LegalMoves {
                 if (am != null && !am.isUsable(a, card)) continue;
                 if (!state.canAffordActivation(active, a.getCosts(), card)) continue;
                 String cost = costLabel(a.getCosts());
-                options.add(new Option(new Move.ActivateAbility(card.getInstanceId(), i),
-                        "Activate " + describe(card) + "'s [Activate: Main]" + (cost.isEmpty() ? "" : " " + cost)));
+                String detail = describe(card) + "'s [Activate: Main]" + (cost.isEmpty() ? "" : " " + cost);
+                options.add(new Option(new Move.ActivateAbility(card.getInstanceId(), i), "Activate " + detail,
+                        List.of(ACTIVATE, detail)));
             }
         }
+    }
+
+    /** "Zoro [Leader] (6000 power)": where it is, and its power in a battle right now. */
+    private String withPower(Card card) {
+        return describe(card) + " (" + battle.battlePower(card) + " power)";
     }
 
     /**

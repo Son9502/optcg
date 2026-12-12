@@ -76,4 +76,99 @@ class CliPlayerControllerTest {
         InputHandler in = InputHandlerTest.reader("h\n1\n");
         assertEquals(0, new CliPlayerController(in, new PrintStream(new ByteArrayOutputStream())).choose(BLOCK, null));
     }
+
+    // Grouped menus
+
+    private static final Player ZORO = new Player("p1", "Zoro", null);
+
+    /** Two plays, two attacks by one attacker, End phase: the shape of a main-phase list. */
+    private static final Decision MAIN = new Decision(DecisionType.MAIN_ACTION, ZORO, "Your main phase: choose a move", List.of(
+            new Option(new Move.PlayCard(1), "Play Nami", List.of("Play a card", "Nami")),
+            new Option(new Move.PlayCard(2), "Play Usopp", List.of("Play a card", "Usopp")),
+            new Option(new Move.Attack(3, 4), "Attack: Zoro → Kaido", List.of("Attack", "Zoro (5000 power)", "Kaido (5000 power, 4 life)")),
+            new Option(new Move.Attack(3, 5), "Attack: Zoro → Jack", List.of("Attack", "Zoro (5000 power)", "Jack (3000 power)")),
+            new Option(new Move.EndPhase(), "End phase")));
+
+    private static String run(Decision decision, String input, int[] chosen) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        PrintStream print = new PrintStream(out);
+        InputHandler in = new InputHandler(new ByteArrayInputStream(input.getBytes()), print);
+        chosen[0] = new CliPlayerController(in, print, new RecordingViewer()).choose(decision, null);
+        return out.toString();
+    }
+
+    @Test
+    void theMainPhaseShowsGroupsWithCounts_andEndPhaseOnItsOwn() {
+        int[] chosen = new int[1];
+        String printed = run(MAIN, "3\n", chosen);
+
+        assertEquals(4, chosen[0], "End phase is chosen straight from the top menu");
+        assertTrue(printed.contains("1. Play a card (2)"));
+        assertTrue(printed.contains("2. Attack (2)"));
+        assertTrue(printed.contains("3. End phase"));
+        assertFalse(printed.contains("Nami"), "The plays stay inside their group");
+    }
+
+    @Test
+    void anAttackIsChosenInTwoSteps_attackerThenTarget() {
+        int[] chosen = new int[1];
+        String printed = run(MAIN, "2\n1\n2\n", chosen);
+
+        assertEquals(new Move.Attack(3, 5), MAIN.moveAt(chosen[0]));
+        assertTrue(printed.contains("Zoro: Attack\n  1. Zoro (5000 power)\n  0. Back"));
+        assertTrue(printed.contains("Zoro: Attack › Zoro (5000 power)\n  1. Kaido (5000 power, 4 life)\n  2. Jack (3000 power)"));
+    }
+
+    @Test
+    void zeroGoesBack_withoutTheEngineHearingOfIt() {
+        int[] chosen = new int[1];
+        run(MAIN, "1\n0\n2\n1\n0\n0\n3\n", chosen);
+        assertEquals(new Move.EndPhase(), MAIN.moveAt(chosen[0]));
+    }
+
+    @Test
+    void zeroIsntBack_atTheTopMenu() {
+        int[] chosen = new int[1];
+        String printed = run(MAIN, "0\n3\n", chosen);
+        assertTrue(printed.contains("Input must be between 1 and 3."));
+        assertEquals(4, chosen[0]);
+    }
+
+    @Test
+    void flatOptionsWithTheSameText_stayApart() {
+        Decision twins = new Decision(DecisionType.COUNTER, ZORO, "Counter?", List.of(
+                new Option(new Move.PickCard(1), "Same"), new Option(new Move.PickCard(2), "Same"), new Option(new Move.Pass(), "Pass")));
+        int[] chosen = new int[1];
+        run(twins, "2\n", chosen);
+        assertEquals(1, chosen[0]);
+    }
+
+    @Test
+    void afterACommand_theMenuIsPrintedAgain() {
+        int[] chosen = new int[1];
+        String printed = run(BLOCK, "h\n2\n", chosen);
+        assertEquals(2, printed.split("1\\. Block with Pirate Captain", -1).length - 1);
+    }
+
+    @Test
+    void trashAndDetails_readThePlayerView() {
+        engine.core.GameState game = engine.setup.GameFactory.createGame(0, 1, 3L);
+        new engine.setup.GameSetup(game).initializeGame();
+        Player me = game.getPlayer1();
+        engine.cards.Card card = me.getHand().getCards().get(0);
+        Decision play = new Decision(DecisionType.MAIN_ACTION, me, "Your main phase: choose a move", List.of(
+                new Option(new Move.PlayCard(card.getInstanceId()), "Play it", List.of("Play a card", "it")),
+                new Option(new Move.EndPhase(), "End phase")));
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        PrintStream print = new PrintStream(out);
+        InputHandler in = new InputHandler(new ByteArrayInputStream("1\ni 1\nt\ni 9\n1\n".getBytes()), print);
+
+        int chosen = new CliPlayerController(in, print, new RecordingViewer()).choose(play, engine.control.PlayerView.of(game, me));
+
+        assertEquals(0, chosen);
+        String printed = out.toString();
+        assertTrue(printed.contains(card.getData().name() + " [" + card.getData().cardType() + "]"), printed);
+        assertTrue(printed.contains("Your trash: empty"));
+        assertTrue(printed.contains("There's no entry 9."));
+    }
 }

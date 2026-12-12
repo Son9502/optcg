@@ -76,4 +76,24 @@ class LegalMovesTest {
         b.toTurn3Main();
         assertEquals(b.legal.mainPhase(b.p1), b.legal.mainPhase(b.p1));
     }
+
+    @Test
+    void mainPhaseOptions_carryAMenuPath_groupedByKindOfMove() {
+        MainPhaseBoard b = new MainPhaseBoard(11L);
+        b.toTurn3Main();
+        int life = b.p2.getLife().size();
+        Card cheap = b.add(b.p1, b.p1.getHand(), CardType.CHARACTER, 1, 2000, "CHEAP");
+
+        List<engine.control.Option> options = b.legal.mainPhase(b.p1);
+
+        engine.control.Option attack = options.stream().filter(o -> o.move() instanceof Move.Attack).findFirst().orElseThrow();
+        assertEquals(List.of(LegalMoves.ATTACK,
+                b.legal.describe(b.p1.getLeader()) + " (5000 power)",
+                b.legal.describe(b.p2.getLeader()) + " (5000 power, " + life + " life)"), attack.path());
+        engine.control.Option play = options.stream()
+                .filter(o -> o.move().equals(new Move.PlayCard(cheap.getInstanceId()))).findFirst().orElseThrow();
+        assertEquals(List.of(LegalMoves.PLAY, "Test CHEAP (cost 1, 2000 power)"), play.path());
+        assertEquals("Play Test CHEAP (cost 1, 2000 power)", play.label());
+        assertEquals(List.of("End phase"), options.get(options.size() - 1).path(), "End phase isn't in a group");
+    }
 }
