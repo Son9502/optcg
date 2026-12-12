@@ -23,11 +23,18 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
   - activating an ability fires only that ability, and abilities that wouldn't fire aren't offered
   - the main phase stops as soon as the game is won, instead of waiting for End Phase
   - playing a Stage over another replaces it without a y/n question
+- The block, counter and trigger windows after an attack go through `Decider` too, asked of the defender, so scripted players can play a whole attack with no input. `Battle` runs them; `LegalMoves` builds the options. Each window is one numbered question with a pass option, replacing a y/n question followed by a list with Cancel. The question shows both cards' power, including counters played so far. Changed with the move:
+  - the [Trigger] question is only asked for a life card that has a [Trigger]; other life cards go to hand without a question (before, every life card taken asked "Activate trigger?")
+  - copies of a counter card in hand are offered once
+  - resting a Blocker that blocks is done by the engine, not the screen code
 - `Decider`, the only caller of `PlayerController.choose`: it asks the decision's chooser with their own `PlayerView` and rejects an answer that isn't an option. `ScriptedController` plays a list of moves and fails loudly on one that isn't offered
 - The mulligan is the first decision asked through `Decider`: `GameEngine` takes a controller for each player, and scripted players can start a game with no input. At the terminal it is now a numbered choice (1 keep, 2 mulligan) instead of y/n
 - The 1 s pause after automatic phases moved from `GameEngine` into `CliController` (`pauseAfterAutomaticPhase`, delay configurable, 0 for none), so rules code never sleeps
 
 **Fixes**
+- The built-in decks gave each copy of a card its own card ID, so the main phase offered "Play X" once per copy. Copies now share one ID, as real cards do
+- A Character K.O.'d in battle no longer prints "No Don cards to detach" twice
+- A life card's [Trigger] text no longer prints as "[Trigger] [Trigger] …"
 - The winning attack no longer crashes the game: hitting a Leader with no life left put an empty entry into the trigger list, and the trigger window failed on it
 - Tools and `CardDatabase` find their folders from the project root (`ProjectPaths`, which walks up to this project's `pom.xml`) instead of the folder they were started from. Started from the folder above the project, they used to write a second `csv/` there and read a stale copy of the card data without saying so; now they stop with a message
 - `.gitignore`: the three committed CSVs are listed as exceptions to `csv/*`, so the ignore file matches what's committed

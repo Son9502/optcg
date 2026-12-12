@@ -7,6 +7,7 @@ import engine.cards.Leader;
 import engine.cards.abilities.Ability;
 import engine.cards.abilities.Cost;
 import engine.cards.abilities.Trigger;
+import engine.cards.keywords.Keyword;
 import engine.cards.types.CardType;
 import engine.control.Move;
 import engine.control.Option;
@@ -52,6 +53,55 @@ public final class LegalMoves {
         addActivations(active, options);
         options.add(new Option(new Move.EndPhase(), "End phase"));
         return options;
+    }
+
+    /**
+     * The defender's block window: each active [Blocker] Character, then {@code Pass}.
+     * Empty when there's nothing to ask: no blocker, or the attacker can't be blocked.
+     */
+    public List<Option> block(Player defender, Card attacker) {
+        List<Option> options = new ArrayList<>();
+        if (attacker.hasKeyword(Keyword.UNBLOCKABLE)) return options;
+        for (Card blocker : battle.getValidBlockers(defender)) {
+            options.add(new Option(new Move.PickCard(blocker.getInstanceId()),
+                    "Block with " + describe(blocker) + " (" + battle.battlePower(blocker) + " power)"));
+        }
+        if (!options.isEmpty()) options.add(new Option(new Move.Pass(), "Don't block"));
+        return options;
+    }
+
+    /**
+     * The defender's counter window: each counter card in hand (one entry per distinct
+     * card; copies are interchangeable), then {@code Pass}. Empty when there's none.
+     *
+     * @param countered whether a counter has already been played in this battle, which
+     *                  only changes the Pass label
+     */
+    public List<Option> counter(Player defender, boolean countered) {
+        List<Option> options = new ArrayList<>();
+        Set<String> offered = new HashSet<>();
+        for (Card card : battle.getValidCounters(defender)) {
+            if (!offered.add(card.getData().getId())) continue;
+            String label = card.getData().cardType() == CardType.EVENT
+                    ? "Play " + card.getData().name() + " (a [Counter] event)"
+                    : "Counter with " + card.getData().name() + " (+" + card.getData().counter() + " power)";
+            options.add(new Option(new Move.PickCard(card.getInstanceId()), label));
+        }
+        if (!options.isEmpty()) options.add(new Option(new Move.Pass(), countered ? "No more counters" : "Don't counter"));
+        return options;
+    }
+
+    /**
+     * The trigger window for a life card that was just taken: activate its [Trigger]
+     * or keep it in hand. Empty when the card has no [Trigger], since it just goes to hand.
+     */
+    public List<Option> trigger(Card lifeCard) {
+        boolean hasTrigger = lifeCard.getAbilities().stream().anyMatch(a -> a.getTriggerType() == Trigger.TRIGGER);
+        if (!hasTrigger) return List.of();
+        String name = lifeCard.getData().name();
+        return List.of(
+                new Option(new Move.Confirm(true), "Activate " + name + "'s [Trigger]"),
+                new Option(new Move.Confirm(false), "Keep " + name + " in your hand"));
     }
 
     /** The number of active DON!! in the cost area not attached to anything: what can pay a cost now. */

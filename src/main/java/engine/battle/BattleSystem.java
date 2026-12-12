@@ -35,13 +35,17 @@ public class BattleSystem {
     }
 
     /**
-     * Calculates the effective power of a card for battle purposes.
-     * For the active player's cards, this includes any Don boosts. For the
-     * opponent's cards, this is just the base power.
+     * A card's power in a battle right now: base power plus effect boosts, plus
+     * attached DON!! only on the active player's turn. Counters played in the
+     * current battle aren't included; {@link #resolve} adds them.
      *
      * @param card The card whose effective power is being calculated.
      * @return The effective power of the card.
      */
+    public int battlePower(Card card) {
+        return getEffectivePower(card);
+    }
+
     private int getEffectivePower(Card card) {
         // DON!! boost applies only to the active player's cards.
         // Effect-based boosts (bonusPower, bonusBattlePower) apply to both sides.
