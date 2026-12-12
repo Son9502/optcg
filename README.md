@@ -67,13 +67,13 @@ mvn exec:java -Dexec.mainClass="tools.CardCompiler"
 
 | Version | What a player gets | Status |
 |---|---|---|
-| **v1 — MVP** | Learn and practice in the terminal: real decks, an AI opponent with difficulty levels, a move advisor, a short walkthrough and a guide for each starter-deck leader, shipped as a downloadable release | Not started |
+| **v1 — MVP** | Learn and practice in the terminal: real decks or your own deck list, an AI opponent with difficulty levels, a move advisor, a short walkthrough and a guide for each starter-deck leader, shipped as a downloadable release | Not started |
 | **v1.1 — Smarter opponent** | A stronger AI and better advice, from models trained on AI-vs-AI games and measured on a bot ladder | Planned |
-| **v1.5 — Find your playstyle** | A beginner quiz and a playstyle profile that recommends colors, starter decks and matchups | Planned |
+| **v1.5 — Find your playstyle** | A beginner quiz and a playstyle profile that recommends colors, starter decks and matchups, plus a deck editor | Planned |
 | **More leader guides** | Guides for leaders beyond the starter decks, with practice games against the advisor | Planned, as coverage grows |
 | **v2 — Play in the browser** | The same game against the AI in a web page | Planned |
 | **v2.1 — Game recording** | Every game saved as a replayable log | Planned |
-| **v3 — Deck builder & online play** | Build and rate decks; play friends online | Planned |
+| **v3 — Deck rating & online play** | Rate decks as you build them; play friends online | Planned |
 | **v4 — Stronger AI** | Search- and learning-based opponents | Planned |
 
 The machine-learning work runs along the same timeline: a card-text model can start now, alongside the MVP; models trained on AI-vs-AI games come in v1.1; models trained on human games wait for v2.1's recordings. See [documentation/ml-track.md](documentation/ml-track.md).

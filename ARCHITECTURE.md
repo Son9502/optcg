@@ -34,6 +34,7 @@ Librarian (tools/) ──compiled JSON──► Referee (engine) ──Decision 
 | Role | What it does | What it must not do |
 |---|---|---|
 | **Librarian**: `tools/` | Translates card text into structured ability records (trigger, condition, cost, effect) that use only building blocks the engine knows. Reports which cards it can't translate, so a person can extend the grammar or add a manual override. | Decide what an effect *does* at runtime. A mechanic the engine hasn't implemented is engine work, and `CardCompatibilityReport` flags it. |
+| **Registrar**: planned, `engine.decks` | Reads deck lists (starter decks from the jar, custom decks from `~/.optcg/decks/`), checks each against the deck construction rules, and returns every broken rule and every card the engine doesn't fully support as data. Hands legal decks to `GameFactory`. | Keep a second copy of the rules anywhere else: the deck menu, `deck-check`, the `deck` command and the later `DeckEditor` all ask `DeckValidator`. Print anything, or call into `tools/`. |
 | **Referee**: `engine/` (`GameState`, `TurnManager`, `BattleSystem`, `AbilityManager`, `EffectFactory`) | Owns the rules and the full game state. Builds the list of legal moves at every decision point, applies the chosen move, and declares the winner. | Read input or print output. Show any player more than that player is allowed to see. |
 | **Decider**: planned, `engine.control` | The one go-between for the referee and every player. It sends each `Decision` to the right player, checks the answer is a legal index, and logs it. | Contain rules. It routes and records, nothing more. |
 | **Players**: `PlayerController` implementations | Pick one option by index. Human, CPU, scripted (tests) and random (smoke tests, easiest difficulty) are interchangeable. | Know the rules or see `GameState`. A player decides from the option list and its `PlayerView` only. |
@@ -44,7 +45,38 @@ Librarian (tools/) ──compiled JSON──► Referee (engine) ──Decision 
 | **Advisor**: planned | Runs the evaluator on the human's current decision and explains the ranking in sentences. It's a local command in the human's controller, never a move. | Choose the move, or state a rule on its own authority. An optional LLM may reword the reasons, never invent them. |
 | **Recorder**: planned (decision log) | Writes one record per decision: the options offered and the index chosen. Seed + decks + that list replays a game exactly. | Store live object references. `GameHistoryManager` does this today, so it can't replay anything (see the note below the diagram in [Orchestration](#orchestration)). |
 
-The rule that holds this together: **only the referee knows the rules.** The CPU and the advisor judge the moves the referee offers. If either kept its own copy of the rules, the copies would drift, and the advisor would teach the wrong game.
+The rule that holds this together: **only the referee knows the rules.** The CPU and the advisor judge the moves the referee offers. If either kept its own copy of the rules, the copies would drift, and the advisor would teach the wrong game. Deck construction rules follow the same idea: only `DeckValidator` knows them.
+
+### Deck lists
+
+Planned for v1 ([MVP.md](MVP.md) item 11). A deck list is a small JSON file of card numbers only, never card text:
+
+```json
+{ "name": "Example", "leaderId": "OP12-020", "cards": { "OP12-038": 4, "OP12-039": 2 } }
+```
+
+```
+starter lists (in the jar)    custom lists (~/.optcg/decks/)
+             │                            ▲
+             ▼                            │ saves
+       DeckListReader              `deck` command (stretch), DeckEditor (v1.5)
+             │                            │ asks after every change
+             ▼                            ▼
+         DeckList ──────────────►  DeckValidator ◄── CardDatabase, banned list
+                                          │
+                     DeckCheck: broken rules + unsupported cards, as data
+             ┌────────────────────────────┼────────────────────────────┐
+             ▼                            ▼                            ▼
+      deck menu in Main            `deck-check` command         GameFactory → GameState
+      (legal decks only;           (one file, from the
+       warns on unsupported)        terminal)
+```
+
+- **Rules:** one Leader; exactly 50 cards and no Leaders among them; at most 4 of each card number; every card shares a color with the Leader; nothing on the banned list. `DeckValidator` reports every broken rule at once, not only the first.
+- **Card numbers, not printings.** Alternate arts share their card number (`card_set_id`) and differ only in `card_image_id` (e.g. `OP01-060` and `OP01-060_p2`). `CardDatabase` is indexed by card number, so deck lists use it and the copy limit counts every printing together.
+- **Support status is data.** Whether the engine fully supports a card comes from the librarian: `CardCompiler` writes it into each compiled card, and the registrar reads it. This keeps the compiled JSON the only contract between `tools/` and `engine/`.
+- **The banned list is data**, a file of card numbers updated by hand when the official list changes, not code.
+- **Naming:** `engine.setup.DeckBuilder` already exists and puts a card list into a player's zones. The interactive builder is called `DeckEditor` to keep the two apart.
 
 ---
 

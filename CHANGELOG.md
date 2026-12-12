@@ -27,6 +27,7 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 - [ARCHITECTURE.md](ARCHITECTURE.md): the system described as roles (librarian, referee, decider, players, evaluator, CPU, advisor, recorder), with what each must not do; a table of where each trigger is dispatched
 
 **Planning**
+- Custom decks are part of the MVP (item 11, work-order step 13): deck lists in `~/.optcg/decks/`, checked by one `DeckValidator` that the deck menu and a `deck-check` command share, with a warning for cards the engine doesn't fully support. A `deck` command for building lists is a stretch goal; the interactive `DeckEditor` is planned for v1.5. [ARCHITECTURE.md](ARCHITECTURE.md#deck-lists) describes the new registrar role. v3 renamed "Deck rating & online play"
 - [MVP.md](MVP.md): an assessment of what works today, the known engine gaps, and a step-by-step work order. A guide for each starter-deck leader is now part of the MVP. Mentions of later versions removed, so the MVP stands on its own.
 - [ROADMAP.md](ROADMAP.md): new v1.1 (smarter opponent, trained on AI-vs-AI games); ML steps placed on the version timeline instead of after it; v2 sends each browser its own view of the game, never the full state; v2.1 builds on v1's decision log
 - MVP item 10, a downloadable release: a runnable jar built by a tag-triggered workflow and attached to a GitHub Release, so a learner doesn't need to clone the repo or run Maven
