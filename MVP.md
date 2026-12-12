@@ -14,7 +14,7 @@ A learner can download the game, launch the CLI, pick a difficulty, play a full 
 
 ## In scope
 
-Items 1–4 make the game correct and completable; items 5–9 are the purpose-defining features; item 10 puts it in a learner's hands; item 11 lets them bring their own deck. The order to build them in is under [Work order](#work-order).
+Items 1–4 make the game correct and completable; items 5–9 are the purpose-defining features; item 10 puts it in a learner's hands; item 11 lets them bring their own deck; item 12 is the screen they play on. The order to build them in is under [Work order](#work-order).
 
 | # | Item | Why it's load-bearing for the MVP | Current status |
 |---|---|---|---|
@@ -24,11 +24,12 @@ Items 1–4 make the game correct and completable; items 5–9 are the purpose-d
 | 4 | **Real-card decks**: 4–6 real starter decks in `GameFactory`, shipped as card-ID lists and chosen to cover the basic concepts between them; card data fetched and compiled on first run | The point is to learn *this* game with *its* cards. Shipping IDs only keeps card text out of the repo and spares a new player from running the scraper by hand. | Not started |
 | 5 | **Heuristic AI opponent** | Without this there's no "practice" in "practice tool." Doesn't need to be strong, just legal and not obviously dumb: greedy selection over item 1's legal-move list, scored on board, life, DON and card advantage. No training data needed. | Not started |
 | 6 | **Difficulty levels** | "Based on a certain difficulty" is explicit in the project's purpose statement. Cheapest version: vary lookahead depth, how often the AI deliberately picks a weaker move, and how aggressively it blocks/attacks. | Not started |
-| 7 | **Move advisor** ("what's the best move and why") | This *is* the "helper agent" half of the purpose, and nearly free once #5 exists: the same scoring function exposed as a question instead of an action. The AI returns its reasons as structured data and the advisor prints them as sentences. | Not started |
+| 7 | **Move advisor** ("what's the best move and why"), answering a fixed set of questions: `suggest` (top moves with reasons), `why N`, `compare A B`, `explain <rule or card>`, and `what if N` | This *is* the "helper agent" half of the purpose, and nearly free once #5 exists: the same scoring function exposed as a question instead of an action. The AI returns its reasons as structured data and the advisor prints them as sentences. Rules it mentions come from a glossary in our own words, so it never states a rule the engine doesn't enforce. | Not started |
 | 8 | **Minimal guided walkthrough** (a scripted first-few-turns explainer, not a polished tutorial UI) | "Learning tool for new players" implies *some* onboarding beyond "figure out the CLI menus yourself". | Not started |
 | 9 | **A guide for each starter-deck leader**: what the leader's ability does, its win plan, the key cards in its deck, common mistakes, then a practice game against the AI with the advisor on | Knowing the rules isn't knowing how to play a deck. Each guide covers a deck the MVP already supports and tests in full, so it adds writing and a menu entry, not engine work. | Not started |
 | 10 | **Downloadable release**: a runnable jar attached to a GitHub Release, built and published by a workflow when a version tag is pushed. Needs only Java 21 to run. The jar holds no card data; card data is fetched on first run (item 4) | The learner is someone learning the card game, not a Java developer. Today the only way to play is to clone the repo and run Maven. Building the release in CI means every release is built from tested code the same way, and confirms no card text is packaged. | Not started: `pom.xml` builds a plain jar without its dependencies, and there is no release workflow |
 | 11 | **Custom decks**: a learner writes a deck list (a Leader and card numbers with counts), puts it in `~/.optcg/decks/`, and plays it once it's legal. One `DeckValidator` holds the deck construction rules and reports every rule a list breaks. The deck menu and a `deck-check` command both use it. A legal deck with cards the engine doesn't fully support plays, with a warning naming those cards. **Stretch:** a `deck` command that creates and edits a list one change at a time (`deck new`, `deck add`, `deck remove`, `deck show`), printing the validator's result after each | Players want to practice with the deck they own or plan to buy, not only the starter decks. Checking legality in one place means the game and the command line never disagree about whether a deck is legal. | Not started. The deck-list format is settled (the four lists in #24 use it) |
+| 12 | **Game screen**: at every decision the terminal shows three regions, redrawn each time: a **board** (both Leaders, life, hand and deck counts, DON!!, Stage, Trash, numbered Characters), a **log** of what just happened, and the **advisor's** latest answer above the option list. Stacked to fit 80 columns. With piped input it prints a plain transcript instead of redrawing | Today a player sees two status lines and has to pick "Reveal" menu items to see either field, and the menu reprints after each. A learner needs to see the whole position at once, and the walkthrough and advisor need somewhere to explain. | Not started |
 
 ## Current capabilities
 
@@ -75,16 +76,18 @@ The table under [In scope](#in-scope) lists *what* the MVP needs. This is the or
 | 6 | **`PlayerView` and `GameState` deep copy**: a copy can be played forward without touching the real game, with `RandomController`s for any choices inside effects. | design rules | 1 | Evaluator lookahead |
 | 7 | **Evaluator + heuristic CPU**: score positions on board, life, DON and card advantage, returning reasons as data from day one. Greedy one-move lookahead using step 6. Measured by win rate against `RandomController` over many seeded games. | 5 | 2, 6 (can start on synthetic decks before 5) | 8, 9 |
 | 8 | **Difficulty levels**: noise, aggression and lookahead depth. Done when win rates between levels differ measurably. | 6 | 7 | — |
-| 9 | **Advisor**: a "suggest" command in `CliPlayerController` that prints the evaluator's top moves and reasons as sentences. | 7 | 7 | 10, 11 |
+| 9 | **Advisor**: commands in `CliPlayerController` that re-prompt without making a move: `suggest`, `why N`, `compare A B`, `explain <rule or card>`, and `what if N` (plays the move on a copy from step 6). Answers come from the evaluator's reasons and a rules glossary written in our own words, and are shown in the screen's advisor region (step 14). | 7 | 7, 14 | 10, 11 |
 | 10 | **Walkthrough**: a fixed-seed game with scripted opponent moves, explaining each decision and using the advisor to say why. It ends by pointing the player to the leader guides. | 8 | 5, 9 | 11 |
 | 11 | **Leader guides**: one per starter-deck leader, written as text in the repo (card IDs, no card text), reachable from the main menu, each ending in a practice game with the advisor on. | 9 | 5, 9 | 12 |
 | 12 | **Release**: a self-contained runnable jar, and a workflow that runs the tests, builds it and attaches it to a GitHub Release when a `v*` tag is pushed. Checked on a clean machine: download, run, card data fetched, main menu reached. The v1 tag is pushed once every other done-check holds. | 10 | Packaging and the workflow: —. The v1 release: 1–11 and 13 | MVP done |
 | 13 | **Custom decks**: `DeckValidator` (one Leader, exactly 50 cards and no Leaders among them, at most 4 of each card number, every card shares a color with the Leader, nothing on the banned list); custom lists read from `~/.optcg/decks/`; a `deck-check` command; and a per-card support status written into compiled data by `CardCompiler`, so the deck menu can warn about cards the engine doesn't fully support. Stretch: the `deck` command. | 11 | 5 | 12 |
+| 14 | **Game screen**: a `BoardRenderer` that draws the board from a `PlayerView` (every line exactly 80 columns, measured without color codes, with an ASCII fallback for terminals without box-drawing characters), plus the log and advisor regions. It replaces the "Reveal" menu items, which leave the move list in step 1's main-phase PR. | 12 | 1 (the main-phase window) | 9, 10 |
 
-Three changes from the item numbering above, and why:
+Four changes from the item numbering above, and why:
 
 - **Choosing the decks comes before engine completion.** Item 3 is scoped to "the cards in the MVP decks", so the decks have to be picked first. Picking them only needs the existing report, so it can happen during step 1.
 - **Deep copy is its own step.** The design rules require it, and a CPU that looks even one move ahead needs it. Building it before the evaluator keeps it out of the AI's PR.
+- **The game screen is step 14, and it comes early.** It needs only step 1's main-phase window, and the advisor and walkthrough print into it.
 - **Custom decks are step 13, but they don't come last.** They were added after the other steps were numbered. They need only step 5's deck-list reader, so they can be built alongside steps 6–11, and the release needs them.
 
 Steps 3 and 6–7 don't depend on step 4 or 5, so the AI work can start on synthetic decks while the engine catches up to the real ones. Guide drafting (step 11's writing) can start as soon as step 3 picks the leaders. The release packaging and workflow (step 12) don't depend on anything and can be built early, with test tags, so the v1 release is only a tag push.
@@ -103,11 +106,12 @@ Item 1 and all engine work hold to these. Each one is something the MVP itself d
 | Not in the MVP | Why the MVP doesn't need it |
 |---|---|
 | A browser or graphical UI | Learning and practice work in a terminal. |
+| Side-by-side terminal panels, or running the game across tmux panes | The stacked screen (item 12) fits any terminal at 80 columns. Panels side by side need about 110 columns and a terminal library; tmux isn't installed on most learners' machines, and separate panes would be separate programs. The browser in v2 gets real panels. |
 | A player-facing replay viewer | The decision log covers testing and debugging. Practice doesn't need replays. |
 | An interactive deck builder (`DeckEditor`): card search, filters, paged results, a deck summary | Custom decks are in (item 11): a learner writes a list by hand or exports one from a deck-building site, and `deck-check` says what's wrong with it. Most of an interactive builder is terminal screens that a browser builder would later replace. Planned for v1.5. |
 | Online play, tournaments | The MVP is one player against the CPU. |
 | Search-based or trained AI | A heuristic CPU with difficulty levels is enough to practice against. |
-| LLM features, including rewording the advisor | The advisor's reasons come from the evaluator and work offline. An LLM stating rules risks teaching the wrong game. |
+| LLM features, including rewording the advisor or chatting with it in your own words | The advisor's reasons come from the evaluator and work offline. An LLM stating rules risks teaching the wrong game. |
 | Playstyle quiz and deck recommendations | With 4–6 decks there is little to recommend between, and the profile needs many logged games against the advisor. |
 | Guides for leaders outside the starter decks | Each guide needs its leader's whole deck supported and tested first. |
 | Full support for cards outside the starter decks | Engine completion is scoped to the starter decks. A custom deck can still use any card; the game warns which ones it doesn't fully support. |
@@ -124,7 +128,8 @@ MVP is complete when all of the following hold simultaneously, not individually.
 - [ ] A learner can put a deck list in `~/.optcg/decks/`, see every rule it breaks (from `deck-check` or the deck menu), and play it once it's legal, with a warning naming any card the engine doesn't fully support. The deck menu and `deck-check` use the same `DeckValidator`
 - [ ] `CardCompatibilityReport` shows **every card in those decks** with no failure flags (informational flags such as `COMPOUND_COST` are fine), re-run and confirmed (not just "the code looks done"), and each of those cards is played at least once by a scripted test
 - [ ] A player can select an opponent difficulty and the AI's play measurably changes with it (not just a label)
-- [ ] A player can ask for a move suggestion at any legal decision point and get a reasoned answer, not just a bare card name
+- [ ] A player can ask for a move suggestion at any legal decision point and get a reasoned answer, not just a bare card name, and can ask `why`, `compare` and `explain` about the options
+- [ ] Every decision shows the board from the deciding player's view, the recent log and the options, with every line within 80 columns
 - [ ] A new player with no prior exposure to the CLI can get through their first game with the built-in walkthrough, without needing to read source code or ask someone else how the menus work
 - [ ] Every starter-deck leader has a guide reachable from the main menu, and each guide's practice game starts with that leader's deck
 - [ ] A learner can download the v1 release from GitHub and, with only Java 21 installed, run it, have card data fetched on first run, and reach the main menu. The release was built by the release workflow and contains no card text
