@@ -21,7 +21,7 @@ Line numbers refer to `CliController.java` at the time of writing unless another
 | # | Decision | Where now | Chooser | Options today | Notes |
 |---|---|---|---|---|---|
 | 1 | Mulligan | **Done:** `GameSetup.offerMulligan`, through `Decider` | each player | Keep / Mulligan (`Confirm(false)`, `Confirm(true)`) | Sees own hand only. `CliController` only shows the hand before and after |
-| 2 | Main-phase action | **Done:** `MainPhase`, options from `LegalMoves.mainPhase` | active player | One flat list: play, give DON!!, attack, activate, end phase | The "Reveal" items are now the local commands h, f and o in `CliPlayerController`, not moves. No attacks before turn 3 is a rule in `LegalMoves` |
+| 2 | Main-phase action | **Done:** `MainPhase`, options from `LegalMoves.mainPhase` | active player | One flat list: play, give DON!!, attack, activate, end phase | The "Reveal" items are now local commands in `CliPlayerController` (h, f, o, t, i N, ?), not moves. The terminal shows the list as grouped menus from each option's `path` (§2.2). No attacks before turn 3 is a rule in `LegalMoves` |
 | 3 | Attacker | **Done:** part of #2 (`Attack(attacker, target)`) | active player | every valid attacker × every valid target | Targets now respect `RUSH_CHARACTER` (no Leader target); the old menu ignored it |
 | 4 | Attack target | **Done:** part of #2 | active player | — | |
 | 5 | Blocker | **Done:** `Battle`, options from `LegalMoves.block` | **defender** | each active [Blocker] Character (`PickCard`), then `Pass` | One question instead of y/n then a list. The engine rests the blocker. Not asked when there's no blocker or the attacker is `UNBLOCKABLE` |
@@ -73,7 +73,7 @@ public record Decision(
         String prompt,
         List<Option> options) {}  // never empty; order is deterministic
 
-public record Option(Move move, String label) {}
+public record Option(Move move, String label, List<String> path) {}  // path: display only, see below
 
 public sealed interface Move {
     // main phase: fully specified, so one decision = one move. Every int naming a card is its instanceId
@@ -92,7 +92,7 @@ public sealed interface Move {
 
 Four shape decisions follow from this:
 
-- **The main phase is flat.** The current menu, then attacker, then target, then Cancel becomes one list of complete moves: "Play Nami", "Attach DON!! to Zoro", "Attack: Zoro → Leader", "End phase". There is nothing to back out of, so Cancel disappears, and the AI scores complete moves instead of menu paths. The CLI can still group the list under headings when it prints it.
+- **The main phase is flat.** The current menu, then attacker, then target, then Cancel becomes one list of complete moves: "Play Nami", "Attach DON!! to Zoro", "Attack: Zoro → Leader", "End phase". There is nothing to back out of, so Cancel disappears, and the AI scores complete moves instead of menu paths. *Built:* the terminal groups the list. Each option carries a `path`, the same option as menu steps (`["Attack", "Zoro [Leader] (6000 power)", "Nami [Character 1] (3000 power)"]`), and `CliPlayerController` turns options sharing a first step into a group with a Back entry. Back stays inside the terminal: the engine still gets one complete move, and other controllers ignore the path.
 - **Pass is an option, not a flag.** Blocker (#5), counter (#6) and "up to N" targets (#13) include a `Pass` entry. The two-prompt blocker and counter flows each become one decision.
 - **"Up to N" means N single picks.** Target selection asks one `PickCard` decision at a time, removing what was already picked and offering `Pass` to stop early. Every decision is then "pick one index", which is the form ISMCTS and OpenSpiel expect.
 - **Moves name cards by instance id, not by object reference.** A reference to a `Card` breaks as soon as the state is cloned, and it can't be written to a log. `Card` doesn't have a unique per-game id yet: `card_id` is the set number (`OP01-001`), which all four copies share. Adding an `int instanceId` assigned at game creation is part of this work: `GameState` numbers the cards before any shuffle, and `getCardByInstanceId` turns a move back into a card.
