@@ -239,14 +239,14 @@ public class BattleSystem {
                     gameState.banishLife(targetOwner);
                 } else {
                     Card removedCard = gameState.removeLife(targetOwner);
-                    lives.add(removedCard);
+                    if (removedCard != null) lives.add(removedCard); // null: no life left, so this hit wins the game
                 }
                 if (attacker.hasKeyword(Keyword.DOUBLE_ATTACK)) {
                     if (banish) {
                         gameState.banishLife(targetOwner);
                     } else {
                         Card removedCard = gameState.removeLife(targetOwner);
-                        lives.add(removedCard);
+                        if (removedCard != null) lives.add(removedCard);
                     }
                 }
             } else {

@@ -51,4 +51,29 @@ class CliPlayerControllerTest {
         assertEquals(0, first.choose(BLOCK, null));
         assertEquals(1, second.choose(BLOCK, null));
     }
+
+    /** Records which views were asked for. */
+    private static final class RecordingViewer implements CliPlayerController.Viewer {
+        final java.util.List<String> shown = new java.util.ArrayList<>();
+        public void showHand(Player chooser) { shown.add("hand:" + chooser.getName()); }
+        public void showField(Player chooser) { shown.add("field:" + chooser.getName()); }
+        public void showOpponentField(Player chooser) { shown.add("opponent:" + chooser.getName()); }
+    }
+
+    @Test
+    void localCommands_showTheGame_thenAskAgain() {
+        RecordingViewer viewer = new RecordingViewer();
+        InputHandler in = InputHandlerTest.reader("h\nF\no\n2\n");
+
+        int index = new CliPlayerController(in, new PrintStream(new ByteArrayOutputStream()), viewer).choose(BLOCK, null);
+
+        assertEquals(1, index, "The commands made no move; the number did");
+        assertEquals(java.util.List.of("hand:Zoro", "field:Zoro", "opponent:Zoro"), viewer.shown);
+    }
+
+    @Test
+    void withoutAViewer_lettersAreJustInvalid() {
+        InputHandler in = InputHandlerTest.reader("h\n1\n");
+        assertEquals(0, new CliPlayerController(in, new PrintStream(new ByteArrayOutputStream())).choose(BLOCK, null));
+    }
 }

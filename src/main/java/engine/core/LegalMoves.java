@@ -1,0 +1,172 @@
+package engine.core;
+
+import engine.battle.BattleSystem;
+import engine.cards.Card;
+import engine.cards.DonCard;
+import engine.cards.Leader;
+import engine.cards.abilities.Ability;
+import engine.cards.abilities.Cost;
+import engine.cards.abilities.Trigger;
+import engine.cards.types.CardType;
+import engine.control.Move;
+import engine.control.Option;
+import engine.player.Player;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Builds the list of legal moves at a decision point. The engine owns these rules;
+ * controllers only pick from the list. Order is deterministic (built from zone
+ * order, never from hash iteration), so a log of chosen indices replays a game.
+ */
+public final class LegalMoves {
+
+    private final GameState state;
+    private final TurnManager turns;
+    private final BattleSystem battle;
+
+    public LegalMoves(GameState state, TurnManager turns, BattleSystem battle) {
+        this.state = state;
+        this.turns = turns;
+        this.battle = battle;
+    }
+
+    /**
+     * Every move {@code active} can make in their main phase, in this order:
+     * <ol>
+     *   <li>play a card from hand they can afford (one entry per distinct card; copies are interchangeable)</li>
+     *   <li>give a DON!! to a Character or the Leader, rested or not, if they have an active DON!!</li>
+     *   <li>attack: every legal attacker with every legal target, from turn 3 on</li>
+     *   <li>activate an [Activate: Main] ability that is usable and affordable</li>
+     *   <li>end the phase (always last, so the list is never empty)</li>
+     * </ol>
+     */
+    public List<Option> mainPhase(Player active) {
+        List<Option> options = new ArrayList<>();
+        addPlays(active, options);
+        addDonAttachments(active, options);
+        addAttacks(active, options);
+        addActivations(active, options);
+        options.add(new Option(new Move.EndPhase(), "End phase"));
+        return options;
+    }
+
+    /** The number of active DON!! in the cost area not attached to anything: what can pay a cost now. */
+    static int activeDon(Player player) {
+        int count = 0;
+        for (Card c : player.getCost().getCards()) {
+            if (c instanceof DonCard don && !don.isRested() && !don.isAttached()) count++;
+        }
+        return count;
+    }
+
+    private void addPlays(Player active, List<Option> options) {
+        int don = activeDon(active);
+        Set<String> offered = new HashSet<>(); // only for de-duplication; order comes from the hand
+        for (Card card : active.getHand().getCards()) {
+            if (card instanceof DonCard || card.getData() == null) continue;
+            if (card.getEffectiveCost() > don) continue;
+            if (!offered.add(card.getData().getId())) continue;
+            options.add(new Option(new Move.PlayCard(card.getInstanceId()), playLabel(active, card)));
+        }
+    }
+
+    private String playLabel(Player active, Card card) {
+        StringBuilder label = new StringBuilder("Play ").append(card.getData().name())
+                .append(" (cost ").append(card.getEffectiveCost());
+        CardType type = card.getData().cardType();
+        if (type == CardType.CHARACTER) label.append(", ").append(card.getData().power()).append(" power");
+        label.append(")");
+        if (type == CardType.CHARACTER && active.getField().getCards().size() >= 5) {
+            label.append(": field full, you'll trash a Character");
+        } else if (type == CardType.STAGE && !active.getStage().isEmpty()) {
+            label.append(": replaces ").append(active.getStage().getCards().get(0).getData().name());
+        }
+        return label.toString();
+    }
+
+    private void addDonAttachments(Player active, List<Option> options) {
+        if (activeDon(active) == 0) return;
+        for (Card target : active.getField().getCards()) {
+            options.add(new Option(new Move.AttachDon(target.getInstanceId()), "Give a DON!! to " + describe(target)));
+        }
+        Leader leader = active.getLeader();
+        if (leader != null) {
+            options.add(new Option(new Move.AttachDon(leader.getInstanceId()), "Give a DON!! to " + describe(leader)));
+        }
+    }
+
+    private void addAttacks(Player active, List<Option> options) {
+        if (turns.getTurnCount() < 3) return; // neither player attacks on their first turn
+        Player opponent = state.getOpponent(active);
+        for (Card attacker : battle.getValidAttackers(active)) {
+            for (Card target : battle.getValidTargets(opponent, attacker)) {
+                options.add(new Option(new Move.Attack(attacker.getInstanceId(), target.getInstanceId()),
+                        "Attack: " + describe(attacker) + " → " + describe(target)));
+            }
+        }
+    }
+
+    private void addActivations(Player active, List<Option> options) {
+        AbilityManager am = state.getAbilityManager();
+        List<Card> sources = new ArrayList<>();
+        if (active.getLeader() != null) sources.add(active.getLeader());
+        sources.addAll(active.getField().getCards());
+        sources.addAll(active.getStage().getCards());
+        for (Card card : sources) {
+            List<Ability> abilities = card.getAbilities();
+            for (int i = 0; i < abilities.size(); i++) {
+                Ability a = abilities.get(i);
+                if (a.getTriggerType() != Trigger.ACTIVATED_MAIN) continue;
+                if (am != null && !am.isUsable(a, card)) continue;
+                if (!state.canAffordActivation(active, a.getCosts(), card)) continue;
+                String cost = costLabel(a.getCosts());
+                options.add(new Option(new Move.ActivateAbility(card.getInstanceId(), i),
+                        "Activate " + describe(card) + "'s [Activate: Main]" + (cost.isEmpty() ? "" : " " + cost)));
+            }
+        }
+    }
+
+    /**
+     * A card's name with where it is, so two copies on the field can be told apart:
+     * "Zoro [Leader]", "Nami [Character 2]", "Thousand Sunny [Stage]".
+     */
+    String describe(Card card) {
+        String name = card.getData() != null ? card.getData().name() : "card " + card.getInstanceId();
+        Player owner = card.getOwner();
+        if (owner != null && card == owner.getLeader()) return name + " [Leader]";
+        if (owner != null) {
+            int position = owner.getField().getCards().indexOf(card);
+            if (position >= 0) return name + " [Character " + (position + 1) + "]";
+            if (owner.getStage().getCards().contains(card)) return name + " [Stage]";
+        }
+        return name;
+    }
+
+    /** An activation cost as text, e.g. "(DON!! −1) + (rest this card)". Empty if free. */
+    static String costLabel(List<Cost> costs) {
+        if (costs == null || costs.isEmpty()) return "";
+        List<String> parts = new ArrayList<>();
+        for (Cost cost : costs) {
+            parts.add(switch (cost.type) {
+                case DON               -> "(DON!! ×" + cost.amount + ")";
+                case DON_MINUS         -> "(DON!! −" + cost.amount + ")";
+                case DON_REST          -> "(rest " + cost.amount + " DON!!)";
+                case TRASH             -> "(trash " + cost.amount + " cards from hand)";
+                case TRASH_SELF        -> "(trash this card)";
+                case REST_SELF         -> "(rest this card)";
+                case REST_NAMED        -> "(rest 1 of your named cards)";
+                case REST_CHARACTER    -> "(rest " + cost.amount + " of your Characters)";
+                case REST_ANY          -> "(rest " + cost.amount + " of your cards)";
+                case RETURN_SELF       -> "(return this card to hand)";
+                case PLACE_BOTTOM_SELF -> "(place this card at the bottom of the deck)";
+                case LIFE_TO_HAND      -> "(put " + cost.amount + " Life into hand)";
+                case LIFE_TO_TRASH     -> "(trash " + cost.amount + " Life)";
+            });
+        }
+        return String.join(" + ", parts);
+    }
+}
