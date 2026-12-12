@@ -36,7 +36,8 @@ Every test gives the same result on every run: anything random goes through the 
 | **Presentation** (`CliController`) | Display helpers that format cards and costs | — | — | `CliController` makes no calls into `BattleSystem`, `GameState` mutators or `AbilityManager`; checked by review, or by an ArchUnit-style test once it's worth adding |
 | **Evaluator and CPU** | Scores on hand-built positions move the right way (more life, more board, more cards → higher); every score comes with at least one reason | The CPU takes an obvious winning attack, and doesn't skip a block that loses the game | Level 5: the CPU beats `RandomController` in at least 90% of games over a fixed set of seeds | — |
 | **Difficulty levels** | Each level's settings (noise, aggression, lookahead) are read correctly | — | Level 5: win rates are ordered by level, each gap larger than the confidence interval | — |
-| **Advisor** | Every suggestion is a move from the offered list and has at least one reason in plain sentences | The suggestion matches the CPU's choice from the same view | Level 3: asking for a suggestion at every decision never fails | Its output never states a rule the engine doesn't enforce; checked by review |
+| **Game screen** (`BoardRenderer`) | For hand-built views: every line is exactly 80 columns (measured without color codes), a full field wraps instead of overflowing, and the opponent's hand and face-down life never appear | Piped input gives a plain transcript with no screen-clearing codes | Level 3: rendering at every decision never fails | Level 7 on a real terminal |
+| **Advisor** | Every suggestion is a move from the offered list and has at least one reason in plain sentences; `why`, `compare` and `explain` answer for every option and every glossary term | The suggestion matches the CPU's choice from the same view | Level 3: asking for a suggestion at every decision never fails | Its output never states a rule the engine doesn't enforce; checked by review |
 | **Walkthrough** | — | It runs start to finish with scripted player input, on its fixed seed | — | Level 7 |
 | **Leader guides** | Every card ID a guide mentions exists and is in that leader's deck | Each guide's practice game starts with the right leader and deck | — | No card text beyond names: checked in review (see [CONTRIBUTING.md](../CONTRIBUTING.md#the-one-hard-rule-no-card-text-no-card-art)). Level 7 for at least one guide. |
 
@@ -64,6 +65,7 @@ Checked after every decision in level 3 and level 4 games. A failure stops the g
 | A new player gets through the walkthrough unaided | Walkthrough scenario test; level 7 |
 | Every starter-deck leader has a guide and a practice game | Leader-guide unit and scenario tests |
 | A custom deck list is checked, explained and playable | Registrar unit and scenario tests |
+| Every decision shows the board, log and options within 80 columns | Game-screen unit tests; level 3 |
 | A learner can download and run the v1 release | The release workflow (tests pass, jar built, jar checked for card data); a manual run of the downloaded jar on a clean machine |
 
 ## CI

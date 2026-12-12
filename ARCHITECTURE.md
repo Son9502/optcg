@@ -42,10 +42,32 @@ Librarian (tools/) ──compiled JSON──► Referee (engine) ──Decision 
 | **Presentation**: `ui/cli/` today, a web client in v2 | Displays the game and turns a person's keystrokes or clicks into an option index for the human player. | Decide what is legal. Today `CliController` breaks this rule. Moving that logic out is [controller-layer.md](documentation/planning/controller-layer.md). |
 | **Evaluator**: planned | Scores moves or positions and returns its *reasons* as structured data. The CPU and the advisor share it, so advice always matches how the AI plays. Hand-written rules of thumb in v1; search and learned models in v4. | Use hidden information, or restate rules the referee already enforces. |
 | **CPU**: planned | A player that picks using the evaluator. Difficulty changes how it picks (noise, aggression, lookahead), not what it is allowed to see. | Cheat. Same view as a human. |
-| **Advisor**: planned | Runs the evaluator on the human's current decision and explains the ranking in sentences. It's a local command in the human's controller, never a move. | Choose the move, or state a rule on its own authority. An optional LLM may reword the reasons, never invent them. |
+| **Advisor**: planned | Runs the evaluator on the human's current decision and explains the ranking in sentences, answering a fixed set of questions (`suggest`, `why`, `compare`, `explain`, `what if`). It's a local command in the human's controller, never a move. | Choose the move, or state a rule on its own authority. An optional LLM may reword the reasons, never invent them. |
 | **Recorder**: planned (decision log) | Writes one record per decision: the options offered and the index chosen. Seed + decks + that list replays a game exactly. | Store live object references. `GameHistoryManager` does this today, so it can't replay anything (see the note below the diagram in [Orchestration](#orchestration)). |
 
 The rule that holds this together: **only the referee knows the rules.** The CPU and the advisor judge the moves the referee offers. If either kept its own copy of the rules, the copies would drift, and the advisor would teach the wrong game. Deck construction rules follow the same idea: only `DeckValidator` knows them.
+
+### Game screen
+
+Planned for v1 ([MVP.md](MVP.md) item 12). Display only: it draws what it's given and decides nothing.
+
+```
+┌ board ─────────────────────────────┐   BoardRenderer(PlayerView, turn, phase) → lines
+│ opponent: Leader, life, counts,    │   drawn from the deciding player's view, so the
+│   Stage, Trash, field              │   opponent's hand and face-down life can only
+├── turn · phase ────────────────────┤   appear as counts
+│ you: field, Stage, Trash, counts,  │
+│   Leader, life                     │
+└────────────────────────────────────┘
+  log      what just happened (moves, effects, damage), last few lines
+  advisor  the latest answer to suggest / why / compare / explain / what if
+  hand     your hand, in full
+  options  the Decision's options, numbered; advisor commands re-prompt
+```
+
+- **80 columns, stacked.** Widths are measured without ANSI color codes, long names are shortened, a full field wraps onto a second line, and there's an ASCII fallback for terminals without box-drawing characters. No two-column-wide symbols (such as ❤), which break alignment in many terminals.
+- **Redraw only at a real terminal.** With piped input (no console), each decision prints as plain text, so scripted runs and tests read a normal transcript.
+- **Cards on the board are numbered** ([1], [2], …), so options and advisor answers can refer to them ("Attack: [3] → Leader").
 
 ### Deck lists
 

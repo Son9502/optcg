@@ -25,11 +25,14 @@ The full definition, build order, design rules and a checkable definition of don
 4. **Real-card decks**: 4–6 real starter decks shipped as card-ID lists only, covering the basic concepts between them
 5. **Heuristic AI opponent**: greedy selection over the legal-move list
 6. **Difficulty levels**
-7. **Move advisor**: the AI's scoring exposed as "what's the best move here and why"
+7. **Move advisor**: the AI's scoring exposed as "what's the best move here and why", with `why`, `compare`, `explain` and `what if` questions
 8. **Short walkthrough**
 9. **A guide for each starter-deck leader**, ending in a practice game with the advisor
 10. **Downloadable release**: a runnable jar built by a workflow on each version tag
 11. **Custom decks**: your own deck list, checked against the deck construction rules by one `DeckValidator` (also a `deck-check` command), and playable once legal, with a warning for cards the engine doesn't fully support. Stretch: a `deck` command to build a list one change at a time
+12. **Game screen**: the board, a log of what happened and the advisor's answers, redrawn at every decision in 80 columns
+
+**After v1, not yet scheduled:** asking the advisor in your own words, with an LLM. It would only map a question onto the advisor's fixed questions (or say it can't answer) and reword the evaluator's reasons, never invent them. Opt-in, since it needs network access and an API key; the game stays fully playable offline.
 
 **Alongside v1:** ML step 0, a model that turns card text into structured effects. It only needs the existing card pipeline, so it can start at any time without touching the MVP's critical path.
 
