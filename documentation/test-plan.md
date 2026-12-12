@@ -28,6 +28,7 @@ Every test gives the same result on every run: anything random goes through the 
 |---|---|---|---|---|
 | **Librarian** (`tools/`) | `ParserTest`, `EffectLexerTest`, `EffectParserTest`, `TokenTest`: each grammar rule and token type | — | — | Level 6. Every card in the starter decks must show no flags. |
 | **Card database** | `CardDatabaseTest` (data-dependent cases skip without compiled data) | Real decks load from card-ID lists | Level 3 runs on the real decks once they're in | A first-run test: with no `compiled/` folder, card data is fetched and compiled, then the game starts |
+| **Registrar** (deck lists) | `DeckValidatorTest`: one case per rule, and a list breaking several rules reports all of them; `DeckListReaderTest`: a malformed file gives a clear error, not a crash | The deck menu lists only legal decks and warns about unsupported cards; the same file gives the same result from `deck-check` and from the menu | Level 3 runs a custom deck once custom decks are in | The `deck` command (if built): each subcommand with scripted input |
 | **Referee** (`engine/`) | `GameStateTest`, `TurnManagerTest`, `BattleHandlerTest`, `AbilityManagerTest`, `EffectFactoryTest`, `CardTest`, zone tests | **Every card in the starter decks is played at least once**, and each of its abilities fires. Each rules bug gets a failing scenario first, then the fix. | Level 3 invariants; level 4 | — |
 | **Decider and controllers** | `Decider` rejects an out-of-range index; `ScriptedController` fails loudly on a move that isn't offered | Each decision window (mulligan, main phase, block, counter, trigger, effect targets, modal) asked through `Decider` with the right chooser | Level 4 is the decision log's test | `SharedInputTest` checks that `System.in` appears in exactly one source file |
 | **Legal moves** (`LegalMoves`) | For a set of hand-built boards, the offered list matches the expected list exactly, in order | Unaffordable cards, Attack before turn 3, rested Leader for DON!!, full field | Level 3: every move chosen was in the offered list | — |
@@ -62,6 +63,7 @@ Checked after every decision in level 3 and level 4 games. A failure stops the g
 | A move suggestion at any decision point, with reasons | Advisor unit tests; level 3 with suggestions requested at every decision |
 | A new player gets through the walkthrough unaided | Walkthrough scenario test; level 7 |
 | Every starter-deck leader has a guide and a practice game | Leader-guide unit and scenario tests |
+| A custom deck list is checked, explained and playable | Registrar unit and scenario tests |
 | A learner can download and run the v1 release | The release workflow (tests pass, jar built, jar checked for card data); a manual run of the downloaded jar on a clean machine |
 
 ## CI

@@ -4,13 +4,13 @@ Phases 0–2 built the engine (see [CHANGELOG.md](CHANGELOG.md)). From here the 
 
 | Version | What a player gets | ML steps | Status |
 |---|---|---|---|
-| **v1 — MVP** | Learn and practice in the terminal: real starter decks, an AI opponent with difficulty levels, a move advisor, a short walkthrough and a guide for each starter-deck leader | Step 0 (card text → effects) can run alongside; it isn't part of the MVP | Not started; see [MVP.md](MVP.md) |
+| **v1 — MVP** | Learn and practice in the terminal: real starter decks or your own legal deck list, an AI opponent with difficulty levels, a move advisor, a short walkthrough and a guide for each starter-deck leader | Step 0 (card text → effects) can run alongside; it isn't part of the MVP | Not started; see [MVP.md](MVP.md) |
 | **v1.1 — Smarter opponent** | A stronger top difficulty and better-ranked advice, from models trained on AI-vs-AI games and measured on a bot ladder | 1 (deck strength), 3 (win probability) | Planned; needs v1's AI |
-| **v1.5 — Find your playstyle** | A short beginner quiz, concept-focused teaching decks, and a playstyle profile that recommends colors, starter decks and matchups, with reasons | — (rule-based) | Planned; needs v1's advisor and decision log |
+| **v1.5 — Find your playstyle** | A short beginner quiz, concept-focused teaching decks, a playstyle profile that recommends colors, starter decks and matchups, with reasons, and a deck editor in the terminal | — (rule-based) | Planned; needs v1's advisor and decision log |
 | **More leader guides** | Guides for leaders beyond the starter decks, added one by one | — | Planned; each leader added once its deck is fully supported |
 | **v2 — Play in the browser** | The same game against the AI in a web page | — | Planned |
 | **v2.1 — Game recording** | Every game saved as a replayable log, and opt-in collection of anonymous games | 2 (player style) and 4 (behavior cloning), once enough games are collected | Planned |
-| **v3 — Deck builder & online play** | Build and rate decks; play friends online; tournaments | Step 1's model rates decks | Planned |
+| **v3 — Deck rating & online play** | Decks rated as you build them; play friends online; tournaments | Step 1's model rates decks | Planned |
 | **v4 — Stronger AI** | Search- and learning-based opponents, and "play like this deck" simulation | 5 (self-play) | Planned; needs v2.1 data |
 
 ---
@@ -28,6 +28,8 @@ The full definition, build order, design rules and a checkable definition of don
 7. **Move advisor**: the AI's scoring exposed as "what's the best move here and why"
 8. **Short walkthrough**
 9. **A guide for each starter-deck leader**, ending in a practice game with the advisor
+10. **Downloadable release**: a runnable jar built by a workflow on each version tag
+11. **Custom decks**: your own deck list, checked against the deck construction rules by one `DeckValidator` (also a `deck-check` command), and playable once legal, with a warning for cards the engine doesn't fully support. Stretch: a `deck` command to build a list one change at a time
 
 **Alongside v1:** ML step 0, a model that turns card text into structured effects. It only needs the existing card pipeline, so it can start at any time without touching the MVP's critical path.
 
@@ -55,6 +57,8 @@ After learning the rules, a beginner's first real question is "which deck should
    - how many cards they keep in hand, and what they remove first
 4. **Two separate signals.** *Style* is how the player consistently differs from the advisor. *Skill per deck* is how close their moves are to the advisor's best, plus their results against a fixed AI difficulty. What someone enjoys and what they're good at can differ, and the recommendation says so when they do. Profiles are built from individual decisions rather than only wins, show how confident they are, and weight recent games more, because beginners improve fast.
 5. **Recommendations that explain themselves**, in the advisor's voice. Example: "You attack whenever you can and rarely save counters, which is closest to Red. Your best results so far are with Green, so try a Red/Green deck. Your Red struggles against Blue control because you commit too much into bounce effects." Matchup notes combine the player's own results with AI-vs-AI deck win rates and v1.1's deck-strength model.
+
+6. **A deck editor (`DeckEditor`).** v1 plays custom deck lists and checks them; this adds the interactive builder in the terminal: pick a Leader, search and filter cards (name, color, cost, type, subtype, set), page through results, and see a deck summary (cost curve, colors, counters) with the validator's result after every change. It only offers cards that keep the deck legal, and it fits here because a player choosing a deck from their profile's recommendation will want to adjust it. It contains no rules of its own: it asks v1's `DeckValidator`, and its search and draft model carry over to v2's browser.
 
 v1.5 is rule-based and needs no trained model. ML step 2 later replaces the hand-written measures with a learned player-style model, once v2.1 has collected human games. The starting point for each color's style is [documentation/color-identity.md](documentation/color-identity.md).
 
@@ -94,9 +98,9 @@ v1's decision log already is the recording format: seed + decks + each chosen op
 - Opt-in, anonymous collection from the web client, stored in S3; this is the dataset ML steps 2, 4 and 5 depend on. No public OPTCG game-log dataset exists, so starting early matters
 - Once enough games are collected: **player style** (ML step 2) replaces v1.5's hand-written measures, and **behavior cloning** (ML step 4) predicts the move a human would make
 
-## v3 — Deck builder & online play
+## v3 — Deck rating & online play
 
-- Deck builder with legality checks and a deck rating from v1.1's deck-strength model, explained by its features (curve, removal density, keyword density, DON ramp)
+- Deck building in the browser, with legality from v1's `DeckValidator`, the search from v1.5's `DeckEditor`, and a deck rating from v1.1's deck-strength model, explained by its features (curve, removal density, keyword density, DON ramp)
 - Online play: vs friend (gamer tag), vs local (region matchmaking), vs global. Each remote player is a `WebSocketController`, as in v2
 - Tournament mode: bracket-style matchups
 - Needs accounts and a hosted game server, so it's the largest jump in hosting cost. On AWS this adds Cognito (accounts), DynamoDB (players, matches, ratings) and autoscaling for the game servers
