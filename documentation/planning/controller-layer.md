@@ -170,15 +170,15 @@ Each step is its own PR targeting `main`, and the game stays playable after each
    2. main-phase actions (#2–4, #8–12), with `LegalMoves`, the cost filter on play, and DON!! allowed onto a rested Leader. *Done: `LegalMoves.mainPhase` builds the list and `MainPhase` applies the chosen move. The block, counter and trigger windows after an attack still run in `CliController.defend`.*
    3. block, counter, trigger windows (#5–7). *Done: `Battle` runs an attack after it is declared and asks each window through `Decider`, with options from `LegalMoves`. `CliController` no longer has a `BattleSystem`.*
 4. **Effects:** route `TargetSelector` and `ModalSelector` through `Decider` with a chooser (#13–14), and turn the silent cost choices into decisions. *Done: `EffectChoices` answers all three selectors through `Decider`; `GameEngine` installs it. When no engine is running (unit tests), `GameState` keeps its no-input defaults. `CliController` no longer reads input at all.*
-5. **`RandomController` + decision log**, then hand over to the full-game test (#21).
+5. **`RandomController` + decision log**, then hand over to the full-game test (#21). *Done: `RandomController` picks uniformly with its own seed; `Decider.log()` records every answer as a `DecisionRecord` (index, turn, phase, type, chooser, options offered, index chosen). `GameEngine` has a controllers-only constructor that reads no input and doesn't pause. `RandomGameTest` plays whole games: to a winner, under a decision cap, the same log twice from the same seeds, and the same log again when the chosen indices are replayed.*
 
 ## 5. Done when
 
 - [x] Every row in the §1 tables goes through `Decider.ask`, or is written down as making no difference to the game
 - [x] `grep -rF "System.in" src/main/java` finds exactly one place, `Main` (checked by `SharedInputTest`)
 - [x] `CliController` has no calls into `BattleSystem`, `GameState` mutators or `AbilityManager`
-- [ ] A test plays a full turn with two `ScriptedController`s and no stdin
-- [ ] Two `RandomController`s with the same seed produce the same decision log twice
+- [x] A test plays a full turn with two `ScriptedController`s and no stdin (main phase and battle: `MainPhaseTest`, `BattleTest`; whole games with `RandomController`s: `RandomGameTest`)
+- [x] Two `RandomController`s with the same seed produce the same decision log twice (`RandomGameTest`)
 
 ## 6. Resolved questions
 
