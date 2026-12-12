@@ -1,5 +1,6 @@
 package tools;
 
+import engine.data.ProjectPaths;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -30,8 +31,8 @@ import java.util.regex.*;
  */
 public class EffectTemplateCsvGenerator {
 
-    private static final String COMPILED_DIR = "src/main/resources/compiled/data/";
-    private static final String CSV_DIR      = "csv/";
+    private static final String COMPILED_DIR = ProjectPaths.compiledData() + "/";
+    private static final String CSV_DIR      = ProjectPaths.csv() + "/";
     private static final String[] CATEGORIES = {"sets", "decks", "promos"};
 
     // ── Generalisation patterns (applied in order) ────────────────────────────

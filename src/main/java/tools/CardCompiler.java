@@ -1,5 +1,6 @@
 package tools;
 
+import engine.data.ProjectPaths;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -28,8 +29,8 @@ import java.util.regex.Pattern;
  */
 public class CardCompiler {
 
-    private static final String RAW_DIR = "src/main/resources/raw/data/";
-    private static final String COMPILED_DIR = "src/main/resources/compiled/data/";
+    private static final String RAW_DIR = ProjectPaths.rawData() + "/";
+    private static final String COMPILED_DIR = ProjectPaths.compiledData() + "/";
     private static final String[] CATEGORIES = { "sets", "decks", "promos" };
 
     private static final Set<String> KEEP_FIELDS = Set.of(

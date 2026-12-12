@@ -22,7 +22,7 @@ public class CardDatabaseTest {
 
     @BeforeAll
     static void setUp() {
-        db = new CardDatabase("src/main/resources/raw/data/");
+        db = new CardDatabase(ProjectPaths.rawData() + "/");
         hasData = !db.getAllCards().isEmpty();
     }
 

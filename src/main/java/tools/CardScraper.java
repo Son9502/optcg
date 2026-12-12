@@ -1,5 +1,6 @@
 package tools;
 
+import engine.data.ProjectPaths;
 import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -60,7 +61,7 @@ public class CardScraper {
                 }
                 System.out.println("Fetched " + key + " list successfully.");
 
-                File outputFile = new File("src/main/resources/raw/data/promos/all_promos.json");
+                File outputFile = ProjectPaths.rawData().resolve("promos/all_promos.json").toFile();
                 if (!outputFile.getParentFile().exists()) {
                     outputFile.getParentFile().mkdirs();
                 }
@@ -128,7 +129,7 @@ public class CardScraper {
                 // Save detailed info to file
                 try {
                     File outputFile = new File(
-                            "src/main/resources/raw/data/" + key + "/" + id.replace("-", "").toLowerCase() + ".json");
+                            ProjectPaths.rawData() + "/" + key + "/" + id.replace("-", "").toLowerCase() + ".json");
 
                     if (!outputFile.getParentFile().exists()) {
                         outputFile.getParentFile().mkdirs();
