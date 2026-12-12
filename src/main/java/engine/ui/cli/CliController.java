@@ -3,7 +3,6 @@ package engine.ui.cli;
 import engine.core.GameState;
 import engine.core.TurnManager;
 import engine.player.Player;
-import engine.setup.GameSetup;
 import engine.zones.Deck;
 import engine.zones.Zone;
 
@@ -494,23 +493,16 @@ public class CliController {
     // Phase logic
     // -------------------------------------------------------------------------
 
-    /**
-     * Runs the start phase for a player, allowing them to view their starting hand
-     * and choose whether to take a mulligan.
-     *
-     * @param currentPlayer The player whose start phase is being executed.
-     * @param gameSetup     The GameSetup instance to handle mulligan logic.
-     */
-    public void runStartPhase(Player currentPlayer, GameSetup gameSetup) {
-        System.out.println("Here is your starting hand, " + currentPlayer.getName() + ":");
-        printHand(currentPlayer);
+    /** Shows a player their starting hand, before they're asked whether to mulligan. */
+    public void showStartingHand(Player player) {
+        System.out.println("Here is your starting hand, " + player.getName() + ":");
+        printHand(player);
+    }
 
-        boolean mulligan = inputHandler.confirm("Do you want to take a mulligan?");
-        if (mulligan) {
-            gameSetup.mulligan(currentPlayer);
-            System.out.println("Here is your new hand after mulligan, " + currentPlayer.getName() + ":");
-            printHand(currentPlayer);
-        }
+    /** Shows a player the hand they drew after a mulligan. */
+    public void showHandAfterMulligan(Player player) {
+        System.out.println("Here is your new hand after mulligan, " + player.getName() + ":");
+        printHand(player);
     }
 
     /**
