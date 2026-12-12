@@ -6,25 +6,18 @@ import engine.player.Player;
 import engine.zones.Deck;
 import engine.zones.Zone;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import engine.cards.Card;
-import engine.cards.DonCard;
 import engine.cards.Leader;
 import engine.cards.abilities.Trigger;
-import engine.cards.effects.EffectData;
-import engine.cards.effects.EffectType;
-import engine.cards.effects.ModalSelector;
-import engine.cards.effects.TargetSelector;
-import engine.cards.keywords.Keyword;
+import engine.cards.effects.EffectText;
 import engine.cards.types.Color;
 
 import java.util.stream.Collectors;
 
 public class CliController implements CliPlayerController.Viewer {
     private final GameState gameState;
-    private final InputHandler inputHandler;
     private final TurnManager turnManager;
 
     // ANSI escape codes for colored text output
@@ -45,28 +38,21 @@ public class CliController implements CliPlayerController.Viewer {
 
     private final long autoPhaseDelayMillis;
 
-    /**
-     * @param input the game's shared reader (see {@link InputHandler})
-     */
-    public CliController(GameState gameState, TurnManager turnManager, InputHandler input) {
-        this(gameState, turnManager, input, DEFAULT_AUTO_PHASE_DELAY_MS);
+    /** Display only: every choice is asked through {@code Decider}, so this class reads no input. */
+    public CliController(GameState gameState, TurnManager turnManager) {
+        this(gameState, turnManager, DEFAULT_AUTO_PHASE_DELAY_MS);
     }
 
     /**
-     * @param input                the game's shared reader (see {@link InputHandler})
      * @param autoPhaseDelayMillis pause after each automatic phase (Refresh, Draw,
      *                             DON!!, End); 0 for none
      */
-    public CliController(GameState gameState, TurnManager turnManager, InputHandler input,
-                         long autoPhaseDelayMillis) {
+    public CliController(GameState gameState, TurnManager turnManager, long autoPhaseDelayMillis) {
         if (autoPhaseDelayMillis < 0)
             throw new IllegalArgumentException("autoPhaseDelayMillis must be >= 0, was " + autoPhaseDelayMillis);
         this.autoPhaseDelayMillis = autoPhaseDelayMillis;
         this.gameState = gameState;
-        this.inputHandler = java.util.Objects.requireNonNull(input, "input");
         this.turnManager = turnManager;
-        gameState.setTargetSelector(this::selectTargets);
-        gameState.setModalSelector(this::selectModal);
     }
 
     // -------------------------------------------------------------------------
@@ -216,7 +202,7 @@ public class CliController implements CliPlayerController.Viewer {
         // Fall back: format keyword abilities (e.g. "[Rush]", "[Blocker]")
         return card.getAbilities().stream()
                 .filter(a -> a.getTriggerType() == Trigger.KEYWORD && a.getKeyword() != null)
-                .map(a -> formatKeyword(a.getKeyword()))
+                .map(a -> EffectText.keyword(a.getKeyword()))
                 .collect(Collectors.joining(" "));
     }
 
@@ -237,14 +223,6 @@ public class CliController implements CliPlayerController.Viewer {
         return hasTrigger ? card.getData().description() : "";
     }
 
-    /**
-     * Formats a Keyword enum value as a bracket tag, e.g. DOUBLE_ATTACK → "[Double
-     * Attack]".
-     */
-    private String formatKeyword(Keyword k) {
-        String raw = k.name().replace('_', ' ').toLowerCase();
-        return "[" + Character.toUpperCase(raw.charAt(0)) + raw.substring(1) + "]";
-    }
 
 
     // -------------------------------------------------------------------------
@@ -535,116 +513,6 @@ public class CliController implements CliPlayerController.Viewer {
     /** Printed when a Character or Stage is trashed to make room for a new one. */
     public void announceTrashedToMakeRoom(Card card) {
         System.out.println("  → " + colorize(card.getData().name(), card.getData().colors()) + " sent to trash to make room.");
-    }
-
-    /**
-     * Interactive {@link TargetSelector} implementation. Called by
-     * {@code EffectFactory} when an ability effect needs the player to pick
-     * targets from a filtered pool (e.g. "K.O. 1 of your opponent's Characters").
-     *
-     * <p>
-     * Loops up to {@code count} times, each time calling {@code selectCardWithVisibility}
-     * to present the remaining candidates. The player may cancel (enter 0) at any
-     * point, which stops selection early (useful for optional "up to N" effects).
-     */
-    private List<Card> selectTargets(List<Card> candidates, int count, String prompt) {
-        List<Card> chosen = new ArrayList<>();
-        List<Card> remaining = new ArrayList<>(candidates);
-        for (int i = 0; i < count && !remaining.isEmpty(); i++) {
-            String p = count > 1 ? prompt + " (" + (i + 1) + "/" + count + ")" : prompt;
-            Card card = selectCardWithVisibility(remaining, p);
-            if (card == null)
-                break; // player cancelled (entered 0)
-            chosen.add(card);
-            remaining.remove(card);
-        }
-        return chosen;
-    }
-
-    /**
-     * Lists the cards with a Cancel entry, but respects face-down state: face-down cards are
-     * displayed as {@code [???]} so hidden-information rules are preserved when a
-     * player chooses among their life cards to flip.
-     */
-    private Card selectCardWithVisibility(List<Card> cards, String prompt) {
-        if (cards.isEmpty()) return null;
-        for (int i = 0; i < cards.size(); i++) {
-            Card card = cards.get(i);
-            String label;
-            if (!card.isFaceUp() && card.getZone() != null
-                    && card.getZone().getType() == engine.zones.ZoneType.LIFE) {
-                label = "[???]";
-            } else if (card instanceof DonCard) {
-                String raw = (card.getData() != null) ? card.getData().name() : "DON!!";
-                label = WHITE + raw + RESET;
-            } else if (card.getData() != null) {
-                label = colorize(card.getData().name(), card.getData().colors());
-            } else {
-                label = "Unknown Card";
-            }
-            System.out.printf("%d. %s%n", i + 1, label);
-        }
-        System.out.println("0. Cancel");
-        int choice = inputHandler.readInt(prompt, 0, cards.size());
-        return (choice == 0) ? null : cards.get(choice - 1);
-    }
-
-    /**
-     * Interactive {@link ModalSelector} implementation. Presents each branch as
-     * a numbered option and returns the 0-based index of the player's choice.
-     */
-    private int selectModal(List<List<EffectData>> choices, String prompt) {
-        System.out.println(prompt);
-        for (int i = 0; i < choices.size(); i++) {
-            System.out.printf("%d. %s%n", i + 1, describeBranch(choices.get(i)));
-        }
-        int choice = inputHandler.readInt("Choose: ", 1, choices.size());
-        return choice - 1;
-    }
-
-    /** Joins each effect in a branch with ", then ". */
-    private String describeBranch(List<EffectData> branch) {
-        if (branch == null || branch.isEmpty()) return "(no effect)";
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < branch.size(); i++) {
-            if (i > 0) sb.append(", then ");
-            sb.append(describeEffect(branch.get(i)));
-        }
-        return sb.toString();
-    }
-
-    /** Produces a short human-readable description of a single EffectData. */
-    private String describeEffect(EffectData e) {
-        if (e == null) return "?";
-        EffectType type = e.type();
-        int val = e.value();
-        engine.cards.effects.Target tgt = e.target();
-        String player = (tgt != null && tgt.player() != null) ? tgt.player().name() : null;
-        String cardType = (tgt != null && tgt.cardType() != null) ? tgt.cardType().name().toLowerCase() : "card";
-        int max = (tgt != null) ? tgt.max() : 0;
-        int maxCost = (tgt != null) ? tgt.maxCost() : 0;
-
-        return switch (type) {
-            case DRAW            -> "Draw " + val + " card" + (val == 1 ? "" : "s");
-            case TRASH           -> "Trash " + val + " card" + (val == 1 ? "" : "s");
-            case REST            -> "Rest " + (max > 0 ? "up to " + max : "1") + " "
-                                    + (player != null ? player.toLowerCase() + "'s " : "") + cardType;
-            case KO              -> "K.O. " + (max > 0 ? max : 1)
-                                    + (maxCost > 0 ? " " + cardType + " with cost " + maxCost + " or less" : " " + cardType);
-            case RETURN_TO_HAND  -> "Return " + (max > 0 ? max : 1)
-                                    + (maxCost > 0 ? " " + cardType + " (cost ≤" + maxCost + ")" : " " + cardType)
-                                    + " to hand";
-            case POWER_BOOST     -> (val >= 0 ? "+" : "") + val + " power this turn";
-            case COST_MODIFY     -> (val >= 0 ? "+" : "") + val + " cost";
-            case GRANT_KEYWORD   -> "Gain " + (e.keyword() != null ? formatKeyword(e.keyword()) : "keyword");
-            case ADD_DON         -> "Add " + val + " DON!!";
-            case SET_DON_ACTIVE  -> "Set " + val + " DON!! active";
-            case SHUFFLE_DECK    -> "Shuffle your deck";
-            case SEARCH_DECK     -> "Look at top " + val + ", add " + (max > 0 ? max : 1) + " to hand";
-            case PLAY_CARD       -> "Play 1 card for free";
-            case MODAL           -> "Choose one";
-            default              -> type.name().toLowerCase().replace('_', ' ');
-        };
     }
 
     // -------------------------------------------------------------------------

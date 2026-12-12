@@ -46,13 +46,14 @@ public class GameEngine {
         this.gameState = gameState;
         this.gameSetup = new GameSetup(gameState);
         this.turnManager = new TurnManager(gameState);
-        this.cliController = new CliController(gameState, turnManager, input);
+        this.cliController = new CliController(gameState, turnManager);
         this.historyManager = new GameHistoryManager();
         gameState.setAbilityManager(new AbilityManager(gameState));
         this.decider = new Decider(gameState, player1.apply(cliController), player2.apply(cliController));
         BattleSystem battleSystem = new BattleSystem(gameState, turnManager);
         LegalMoves legalMoves = new LegalMoves(gameState, turnManager, battleSystem);
         Battle battle = new Battle(gameState, battleSystem, decider, legalMoves, cliController);
+        new EffectChoices(gameState, decider, legalMoves).install(); // effect and cost choices go through Decider too
         this.mainPhase = new MainPhase(gameState, turnManager, decider, legalMoves, battle, cliController);
     }
 

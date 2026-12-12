@@ -344,7 +344,7 @@ public class GameFactory {
      * Characters with a cost of 3 or less to the owner's hand.
      * Branch 0 (default): Draw 2 cards.
      * Branch 1: Return 1 opponent Character (cost ≤3) to hand.
-     * CliController interactive menu is pending; engine defaults to branch 0.
+     * Asked through Decider in a game (EffectChoices); branch 0 when no engine is running.
      */
     private static AbilityData onPlayModal() {
         // Branch 0: Draw 2 cards

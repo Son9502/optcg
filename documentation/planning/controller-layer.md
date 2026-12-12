@@ -32,16 +32,16 @@ Line numbers refer to `CliController.java` at the time of writing unless another
 | 10 | Replace a Character (field full) | **Done:** `MainPhase`, `REPLACE_CHARACTER` | active player | the 5 field Characters (`PickCard`) | No Cancel: choosing to play into a full field is the choice to trash one, and the play option's label says so |
 | 11 | Replace the Stage | **Done:** no longer a decision | — | — | Choosing to play the Stage is the choice to replace the old one (the label says "replaces …"), so the y/n only offered a cancel, which a flat move list doesn't need |
 | 12 | Attach DON!! to | **Done:** part of #2 (`AttachDon(target)`) | active player | field Characters and the Leader, rested or not, if an active DON!! exists | The first active DON!! is given (§6). The old menu refused a rested Leader |
-| 13 | Effect targets, up to N | `selectTargets` L934, via `TargetSelector` | effect's controller | candidates + Cancel, asked up to N times | Called from three places in `EffectFactory`: targeting (L325), deck search (L513), life flip (L586). **The selector is never told which player is choosing** |
-| 14 | Modal branch | `selectModal` L980, via `ModalSelector` (`EffectFactory` L544) | effect's controller | one entry per branch | Same: no chooser |
+| 13 | Effect targets, up to N | **Done:** `EffectChoices.targets`, installed as the `TargetSelector` | effect's controller | the candidates (`PickCard`), then `Pass` ("Choose none" / "Stop here"), asked once per card up to N | The selector now gets the chooser: `EffectFactory` passes the player whose effect it is. All three call sites (targeting, deck search, life flip) use it. Every target choice is treated as "up to N", since the compiled data doesn't mark which aren't. Face-down life cards and the other player's hand are labelled by position, never by name |
+| 14 | Modal branch | **Done:** `EffectChoices.branch`, installed as the `ModalSelector` | effect's controller | one entry per branch (`PickBranch`), labelled by `EffectText.branch` | |
 
 **Choices made silently today.** Each one has to become a decision, or be documented as making no difference to the game:
 
 | Choice | Where | Today |
 |---|---|---|
 | Which DON!! card to attach | `CliController` L899 | first active one: **stays automatic**, active DON!! cards are interchangeable (§6) |
-| Which hand cards pay a `TRASH` cost | `GameState.payActivationCost` (~L466) | first N in hand |
-| Which cards pay a `REST_CHARACTER` / `REST_ANY` / `REST_NAMED` cost | `GameState` (~L474) | first N unrested on field |
+| Which hand cards pay a `TRASH` cost | `GameState.payActivationCost` | **Done:** a `COST_TRASH` decision through the `CostSelector`, one card at a time, no pass |
+| Which cards pay a `REST_CHARACTER` / `REST_ANY` / `REST_NAMED` cost | `GameState.payActivationCost` | **Done:** a `COST_REST` decision among active field Characters, no pass. `REST_NAMED` doesn't check the name yet, as before |
 
 Deck selection in [`Main`](../../src/main/java/engine/Main.java) happens before the game starts. It stays outside `PlayerController` but moves onto the shared input reader.
 
@@ -169,14 +169,14 @@ Each step is its own PR targeting `main`, and the game stays playable after each
    1. mulligan (#1). *Done, with `Decider` and `ScriptedController` in `engine.control`. `GameEngine` takes a controller per player (two `CliPlayerController`s by default), and `GameSetup` builds the `MULLIGAN` decision and applies the answer.*
    2. main-phase actions (#2–4, #8–12), with `LegalMoves`, the cost filter on play, and DON!! allowed onto a rested Leader. *Done: `LegalMoves.mainPhase` builds the list and `MainPhase` applies the chosen move. The block, counter and trigger windows after an attack still run in `CliController.defend`.*
    3. block, counter, trigger windows (#5–7). *Done: `Battle` runs an attack after it is declared and asks each window through `Decider`, with options from `LegalMoves`. `CliController` no longer has a `BattleSystem`.*
-4. **Effects:** route `TargetSelector` and `ModalSelector` through `Decider` with a chooser (#13–14), and turn the silent cost choices into decisions.
+4. **Effects:** route `TargetSelector` and `ModalSelector` through `Decider` with a chooser (#13–14), and turn the silent cost choices into decisions. *Done: `EffectChoices` answers all three selectors through `Decider`; `GameEngine` installs it. When no engine is running (unit tests), `GameState` keeps its no-input defaults. `CliController` no longer reads input at all.*
 5. **`RandomController` + decision log**, then hand over to the full-game test (#21).
 
 ## 5. Done when
 
-- [ ] Every row in the §1 tables goes through `Decider.ask`, or is written down as making no difference to the game
+- [x] Every row in the §1 tables goes through `Decider.ask`, or is written down as making no difference to the game
 - [x] `grep -rF "System.in" src/main/java` finds exactly one place, `Main` (checked by `SharedInputTest`)
-- [ ] `CliController` has no calls into `BattleSystem`, `GameState` mutators or `AbilityManager`
+- [x] `CliController` has no calls into `BattleSystem`, `GameState` mutators or `AbilityManager`
 - [ ] A test plays a full turn with two `ScriptedController`s and no stdin
 - [ ] Two `RandomController`s with the same seed produce the same decision log twice
 

@@ -13,12 +13,8 @@ import engine.player.Player;
 import engine.setup.GameFactory;
 import engine.setup.GameSetup;
 import engine.ui.cli.CliController;
-import engine.ui.cli.InputHandler;
 import engine.zones.Zone;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
 import java.util.List;
 
 /** A real game set up to player 1's first main phase, for main-phase tests. */
@@ -76,18 +72,25 @@ final class MainPhaseBoard {
         return legal.mainPhase(active).stream().map(Option::move).toList();
     }
 
-    /** A main phase whose every choice comes from the two controllers: no keyboard input is read. */
+    /**
+     * A main phase whose every choice, effect and cost choices included, comes from
+     * the two controllers: no keyboard input is read.
+     */
     MainPhase mainPhase(PlayerController c1, PlayerController c2) {
-        InputHandler in = new InputHandler(new ByteArrayInputStream(new byte[0]), new PrintStream(new ByteArrayOutputStream()));
-        CliController cli = new CliController(gs, tm, in, 0);
-        Decider decider = new Decider(gs, c1, c2);
+        CliController cli = new CliController(gs, tm, 0);
+        Decider decider = decider(c1, c2);
         return new MainPhase(gs, tm, decider, legal, new Battle(gs, battleSystem, decider, legal, cli), cli);
     }
 
     /** The battle windows on their own, with every choice from the two controllers. */
     Battle battle(PlayerController c1, PlayerController c2) {
-        InputHandler in = new InputHandler(new ByteArrayInputStream(new byte[0]), new PrintStream(new ByteArrayOutputStream()));
-        CliController cli = new CliController(gs, tm, in, 0);
-        return new Battle(gs, battleSystem, new Decider(gs, c1, c2), legal, cli);
+        return new Battle(gs, battleSystem, decider(c1, c2), legal, new CliController(gs, tm, 0));
+    }
+
+    /** A Decider for the two controllers, also installed for effect and cost choices. */
+    Decider decider(PlayerController c1, PlayerController c2) {
+        Decider decider = new Decider(gs, c1, c2);
+        new EffectChoices(gs, decider, legal).install();
+        return decider;
     }
 }

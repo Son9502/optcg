@@ -195,6 +195,11 @@ public final class LegalMoves {
         }
     }
 
+    /** A card's power in a battle right now (see {@link BattleSystem#battlePower}). */
+    int battlePower(Card card) {
+        return battle.battlePower(card);
+    }
+
     /** "Zoro [Leader] (6000 power)": where it is, and its power in a battle right now. */
     private String withPower(Card card) {
         return describe(card) + " (" + battle.battlePower(card) + " power)";

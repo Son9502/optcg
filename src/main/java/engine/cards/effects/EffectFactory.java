@@ -324,8 +324,8 @@ public class EffectFactory {
         if (limit > 0 && filtered.size() > limit) {
             TargetSelector selector = gs.getTargetSelector();
             if (selector != null) {
-                String prompt = "Select target (" + e.type().name().toLowerCase().replace('_', ' ') + "):";
-                return new ArrayList<>(selector.select(filtered, limit, prompt));
+                String prompt = effectOf(sourceCard) + ": choose a card (" + EffectText.effect(e) + ")";
+                return new ArrayList<>(selector.select(source, filtered, limit, prompt));
             }
         }
         return filtered.subList(0, Math.min(limit, filtered.size()));
@@ -511,9 +511,9 @@ public class EffectFactory {
             selected = Collections.emptyList();
         } else if (selectable.size() > selectLimit) {
             TargetSelector selector = gs.getTargetSelector();
-            String prompt = "Select card to add to hand (search):";
+            String prompt = effectOf(sourceCard) + ": choose a card to add to your hand";
             selected = selector != null
-                    ? new ArrayList<>(selector.select(selectable, selectLimit, prompt))
+                    ? new ArrayList<>(selector.select(source, selectable, selectLimit, prompt))
                     : new ArrayList<>(selectable.subList(0, selectLimit));
         } else {
             selected = new ArrayList<>(selectable);
@@ -542,7 +542,7 @@ public class EffectFactory {
         List<List<EffectData>> choices = e.choices();
         if (choices == null || choices.isEmpty()) return;
         ModalSelector selector = gs.getModalSelector();
-        int idx = (selector != null) ? selector.select(choices, "Choose one:") : 0;
+        int idx = (selector != null) ? selector.select(source, choices, effectOf(sourceCard) + ": choose one") : 0;
         idx = Math.max(0, Math.min(idx, choices.size() - 1));
         for (EffectData sub : choices.get(idx)) {
             build(sub, sourceCard).apply(gs, source);
@@ -584,15 +584,21 @@ public class EffectFactory {
         List<Card> toFlip;
         if (lifeCards.size() > count) {
             TargetSelector selector = gs.getTargetSelector();
-            String prompt = "Choose " + count + " life card(s) to flip:";
+            String prompt = "Choose a life card to flip";
             toFlip = selector != null
-                    ? new ArrayList<>(selector.select(lifeCards, count, prompt))
+                    ? new ArrayList<>(selector.select(source, lifeCards, count, prompt))
                     : new ArrayList<>(lifeCards.subList(0, count));
         } else {
             toFlip = lifeCards;
         }
 
         toFlip.forEach(Card::flip);
+    }
+
+    /** "Nami's effect", or "The effect" when the source card isn't known. */
+    private static String effectOf(Card sourceCard) {
+        return sourceCard != null && sourceCard.getData() != null
+                ? sourceCard.getData().name() + "'s effect" : "The effect";
     }
 
     /**
