@@ -83,6 +83,30 @@ public class AbilityManager {
         }
     }
 
+    /**
+     * Whether {@code ability} on {@code card} would fire if activated now: not used up this
+     * turn, its [DON!! xX] requirement met, and not negated. The same checks as
+     * {@link #dispatch}, so the engine never offers an ability that would do nothing.
+     * Costs are checked separately ({@link GameState#canAffordActivation}).
+     */
+    public boolean isUsable(Ability ability, Card card) {
+        return ability.canActivate()
+                && meetsDonRequirement(ability, card)
+                && !ability.isNegated()
+                && !card.getOwner().isOnPlayNegated();
+    }
+
+    /**
+     * Fires one chosen ability, such as the [Activate: Main] a player picked. Unlike
+     * {@link #dispatch}, which fires every ability on the card with the trigger, this
+     * fires only {@code ability}. Does nothing if it isn't {@linkplain #isUsable usable}.
+     */
+    public void activate(Ability ability, Card card, Player actingPlayer) {
+        if (isUsable(ability, card)) {
+            fireAbility(ability, card, actingPlayer);
+        }
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     private void fireAbility(Ability ability, Card card, Player actingPlayer) {
