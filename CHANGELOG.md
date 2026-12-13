@@ -40,6 +40,7 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 - `Decider`, the only caller of `PlayerController.choose`: it asks the decision's chooser with their own `PlayerView` and rejects an answer that isn't an option. `ScriptedController` plays a list of moves and fails loudly on one that isn't offered
 - The mulligan is the first decision asked through `Decider`: `GameEngine` takes a controller for each player, and scripted players can start a game with no input. At the terminal it is now a numbered choice (1 keep, 2 mulligan) instead of y/n
 - The 1 s pause after automatic phases moved from `GameEngine` into `CliController` (`pauseAfterAutomaticPhase`, delay configurable, 0 for none), so rules code never sleeps
+- New command `l` at every question: both Leaders with their text, power, life and attached DON!!, without opening either field
 
 **Fixes**
 - Effect targets with no player in the compiled data (405 cards, #69) crashed the game; they now mean the effect controller's own cards, since card text names the opponent whenever it means them. Found by the first random games with real cards: 75 of 180 crashed

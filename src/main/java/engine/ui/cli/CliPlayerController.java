@@ -33,11 +33,12 @@ import java.util.stream.Stream;
  * the decision or its log:
  * <ul>
  *   <li>{@code h}, {@code f}, {@code o}: your hand, your field, the opponent's field</li>
+ *   <li>{@code l}: both Leaders, with their text, power, life and attached DON!!</li>
  *   <li>{@code t}: both trashes</li>
  *   <li>{@code i N}: details of the card that entry N names</li>
  *   <li>{@code ?}: the list of commands</li>
  * </ul>
- * {@code t} and {@code i} read only the {@link PlayerView}, so they can't show
+ * {@code l}, {@code t} and {@code i} read only the {@link PlayerView}, so they can't show
  * hidden cards.
  */
 public class CliPlayerController implements PlayerController {
@@ -49,7 +50,7 @@ public class CliPlayerController implements PlayerController {
         void showOpponentField(Player chooser);
     }
 
-    static final String HINT = "  (h hand, f field, o opponent, t trash, i N details, ? help)";
+    static final String HINT = "  (h hand, f field, o opponent, l leaders, t trash, i N details, ? help)";
 
     /** {@link #readEntry} results that aren't an entry. */
     private static final int BACK = -1;
@@ -215,6 +216,7 @@ public class CliPlayerController implements PlayerController {
             case "h" -> viewer.showHand(chooser);
             case "f" -> viewer.showField(chooser);
             case "o" -> viewer.showOpponentField(chooser);
+            case "l" -> showLeaders(view);
             case "t" -> showTrash(view);
             case "?" -> showHelp();
             default -> {
@@ -232,6 +234,7 @@ public class CliPlayerController implements PlayerController {
         out.println("  h     your hand");
         out.println("  f     your field: Leader, Characters, Stage, DON!!, life and deck counts");
         out.println("  o     your opponent's field (face-down life shows as [???])");
+        out.println("  l     both Leaders: text, power, life and attached DON!!");
         out.println("  t     both trashes");
         out.println("  i N   details of the card that entry N names");
         out.println("  0     back, inside a group");
@@ -244,6 +247,24 @@ public class CliPlayerController implements PlayerController {
         }
         out.println(trashLine("Your trash", view.self().trash()));
         out.println(trashLine(view.opponent().name() + "'s trash", view.opponent().trash()));
+    }
+
+    private void showLeaders(PlayerView view) {
+        if (view == null) {
+            out.println("Nothing to show.");
+            return;
+        }
+        showLeader("Your Leader", view.self());
+        showLeader(view.opponent().name() + "'s Leader", view.opponent());
+    }
+
+    private void showLeader(String title, PlayerView.Side side) {
+        if (side.leader() == null || side.leader().getData() == null) {
+            out.println(title + ": none");
+            return;
+        }
+        out.print(title + ": ");
+        printCard(side.leader(), side.lifeCount() + " life");
     }
 
     private static String trashLine(String title, List<Card> trash) {
@@ -263,6 +284,11 @@ public class CliPlayerController implements PlayerController {
             out.println("Entry " + number + " doesn't name a card.");
             return;
         }
+        printCard(card, null);
+    }
+
+    /** A card's name, type, numbers, state and text; {@code extra} joins its state line. */
+    private void printCard(Card card, String extra) {
         CardData d = card.getData();
         StringBuilder line = new StringBuilder(d.name());
         if (d.cardType() != null) line.append(" [").append(d.cardType()).append("]");
@@ -271,6 +297,7 @@ public class CliPlayerController implements PlayerController {
         if (d.counter() != null && d.counter() > 0) line.append(", counter +").append(d.counter());
         out.println(line);
         List<String> state = new ArrayList<>();
+        if (extra != null) state.add(extra);
         if (card.isRested()) state.add("rested");
         int don = card.getAttachedDons().size();
         if (don > 0) state.add(don + " DON!! attached");
