@@ -52,7 +52,7 @@ In a game, your main phase is a short menu: Play a card, Give DON!!, Attack, Act
 
 Each game prints its seed. To replay the same shuffles, pass it back: `mvn exec:java -Dexec.mainClass="engine.Main" -Dexec.args="--seed 42"`. Include the seed when you report a bug. Add `--fast` to skip the one-second pause after each automatic phase, which helps with piped input and replays: `-Dexec.args="--seed 42 --fast"`.
 
-Or run `engine.Main` from your IDE. Games currently use the synthetic decks in `GameFactory`, so no card data is needed to play.
+Or run `engine.Main` from your IDE. Decks 1–12 are synthetic decks built in code, so no card data is needed to play them. Decks 13–15 are the preset decks of real cards in [`decks/preset/`](decks/preset) (Red Luffy, Green Zoro, Blue Yellow Nami), stored as card IDs only; they appear in the menu once you've built the card data below.
 
 To work with real card data, run the scraper and compiler. The output is gitignored and stays on your machine; see [documentation/card-pipeline.md](documentation/card-pipeline.md).
 

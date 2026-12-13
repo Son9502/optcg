@@ -45,6 +45,11 @@ public final class ProjectPaths {
         return root().resolve("src/main/resources/compiled/data");
     }
 
+    /** The deck lists that ship with the game (card IDs only): {@code decks/preset}. */
+    public static Path presetDecks() {
+        return root().resolve("decks/preset");
+    }
+
     /** Reports and checklists written by the tools: {@code csv}. */
     public static Path csv() {
         return root().resolve("csv");

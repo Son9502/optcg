@@ -11,11 +11,13 @@ import engine.cards.effects.Target;
 import engine.cards.keywords.Keyword;
 import engine.cards.types.*;
 import engine.core.GameState;
+import engine.data.CardDatabase;
 import engine.player.Player;
 import engine.zones.ZoneType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -387,13 +389,56 @@ public class GameFactory {
      * every shuffle derived from {@code seed}.
      */
     public static GameState createGame(int p1Deck, int p2Deck, long seed) {
-        p1Deck = Math.max(0, Math.min(11, p1Deck));
-        p2Deck = Math.max(0, Math.min(11, p2Deck));
-        Player p1 = new Player("p1", leaderNameFor(p1Deck), null);
-        Player p2 = new Player("p2", leaderNameFor(p2Deck), null);
-        equip(p1, p1Deck);
-        equip(p2, p2Deck);
-        return new GameState(p1, p2, seed);
+        return createGame(new DeckChoice.BuiltIn(p1Deck), new DeckChoice.BuiltIn(p2Deck), seed);
+    }
+
+    /**
+     * Builds a game between any two decks, built-in or listed, with every shuffle
+     * derived from {@code seed}.
+     *
+     * @throws IllegalArgumentException if a deck list names a card the card data doesn't
+     *                                  have, or a Leader ID that isn't a Leader
+     */
+    public static GameState createGame(DeckChoice p1Deck, DeckChoice p2Deck, long seed) {
+        return new GameState(player("p1", p1Deck), player("p2", p2Deck), seed);
+    }
+
+    private static Player player(String id, DeckChoice choice) {
+        return switch (choice) {
+            case DeckChoice.BuiltIn b -> {
+                int index = Math.max(0, Math.min(11, b.index()));
+                Player p = new Player(id, leaderNameFor(index), null);
+                equip(p, index);
+                yield p;
+            }
+            case DeckChoice.Listed l -> fromList(id, l.list(), l.cards());
+        };
+    }
+
+    /** A player with the deck list's Leader and cards, built from the compiled card data. */
+    private static Player fromList(String id, DeckList list, CardDatabase db) {
+        CardData leaderData = lookUp(db, list.leaderId(), list);
+        if (leaderData.cardType() != CardType.LEADER)
+            throw new IllegalArgumentException(list.name() + ": " + list.leaderId() + " isn't a Leader");
+        Player player = new Player(id, leaderData.name(), null);
+        player.setLeader((Leader) CardFactory.createCard(leaderData, player));
+        List<Card> deck = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : list.cards().entrySet()) {
+            CardData data = lookUp(db, entry.getKey(), list);
+            for (int i = 0; i < entry.getValue(); i++) deck.add(CardFactory.createCard(data, player));
+        }
+        DeckBuilder.buildDeck(player, deck);
+        DeckBuilder.buildDonDeck(player, buildDonCards(player));
+        return player;
+    }
+
+    private static CardData lookUp(CardDatabase db, String cardId, DeckList list) {
+        try {
+            return db.getCardData(cardId);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException(list.name() + ": no card " + cardId
+                    + " in the card data (run the card scraper and compiler; see documentation/card-pipeline.md)", e);
+        }
     }
 
     private static String leaderNameFor(int idx) {

@@ -362,6 +362,10 @@ public class GameState {
     public void playCardFree(Player player, Card card) {
         if (card.getData() == null || card.getData().cardType() == null)
             return;
+        // A card already in play can't be played again (an effect playing its own source would loop)
+        ZoneType from = card.getZone() == null ? null : card.getZone().getType();
+        if (from == ZoneType.CHARACTER || from == ZoneType.STAGE)
+            return;
         Zone targetZone;
         switch (card.getData().cardType()) {
             case CHARACTER:

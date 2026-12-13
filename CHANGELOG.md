@@ -24,6 +24,8 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
   - the main phase stops as soon as the game is won, instead of waiting for End Phase
   - playing a Stage over another replaces it without a y/n question
 - At the terminal, the main phase is a short menu of groups (Play a card, Give DON!!, Attack, Activate an ability, each with how many choices it holds, then End phase) instead of one long list. Choosing a group opens its list, with `0` to go back; an attack is chosen in two steps, attacker then target, each showing power. The engine still asks for and gets one complete move: `Option` gained a `path`, the option as menu steps, which `LegalMoves` fills and `CliPlayerController` turns into menus. New commands at every question: `t` (both trashes), `i N` (details of the card in entry N) and `?` (help). After any command the question is printed again
+- Preset decks of real cards: Red Luffy, Green Zoro and Blue Yellow Nami, as card-ID lists in `decks/preset/`. `DeckListReader` reads them, `GameFactory` builds a game from any mix of built-in and listed decks (`DeckChoice`), and the deck menu offers them (13–15) when the compiled card data is present. `PresetDeckGameTest` plays random games between every pair of presets; it needs the card data, so it is skipped in CI
+- `CardDatabase` no longer prints a line for every file it loads
 - `RandomController` (picks uniformly with its own seed) and a decision log: `Decider.log()` records every answer with its turn, phase, chooser, the options offered and the index chosen. The seed, the decks and the chosen indices replay a game exactly
 - Whole-game test (`RandomGameTest`): two `RandomController`s play each of the 12 built-in decks to a winner with no input, under a decision cap so a loop fails instead of hanging; the same seeds give the same log twice, and replaying the log's indices gives the same game. 600 games across all decks ran clean locally
 - `GameEngine(state, player1, player2)`: a game run only by controllers, with no input reader and no pauses
@@ -40,6 +42,8 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 - The 1 s pause after automatic phases moved from `GameEngine` into `CliController` (`pauseAfterAutomaticPhase`, delay configurable, 0 for none), so rules code never sleeps
 
 **Fixes**
+- Effect targets with no player in the compiled data (405 cards, #69) crashed the game; they now mean the effect controller's own cards, since card text names the opponent whenever it means them. Found by the first random games with real cards: 75 of 180 crashed
+- A "play a card" effect with no zone in the compiled data played from the field, so a card could play itself and loop until the stack ran out. It now plays from the hand, and `playCardFree` refuses a card that is already in play
 - The built-in decks gave each copy of a card its own card ID, so the main phase offered "Play X" once per copy. Copies now share one ID, as real cards do
 - A Character K.O.'d in battle no longer prints "No Don cards to detach" twice
 - A life card's [Trigger] text no longer prints as "[Trigger] [Trigger] …"

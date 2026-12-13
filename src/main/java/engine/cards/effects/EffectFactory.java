@@ -119,7 +119,7 @@ public class EffectFactory {
                         else           c.grantKeyword(Keyword.CANNOT_KO);
                     });
                 }
-                case PLAY_CARD -> resolveTargets(effectData, gameState, source, sourceCard)
+                case PLAY_CARD -> resolveTargets(fromHandIfNoZone(effectData), gameState, source, sourceCard)
                                          .forEach(c -> gameState.playCardFree(source, c));
                 case MODAL -> applyModal(effectData, gameState, source, sourceCard);
                 case FLIP_LIFE -> applyFlipLife(effectData, gameState, source);
@@ -282,7 +282,11 @@ public class EffectFactory {
         Player opponent = getOpponent(gs, source);
         List<Card> pool = new ArrayList<>();
 
-        switch (t.player()) {
+        // The compiler leaves the player out when the card text doesn't name one (405 cards).
+        // Card text names the opponent whenever it means them, so no player means your own
+        // cards; the compiler should write it (and THIS_CARD for "this Character") instead (#69).
+        Target.TargetPlayer whose = t.player() != null ? t.player() : Target.TargetPlayer.SELF;
+        switch (whose) {
             case SELF     -> addZoneCards(pool, source,   t.zone());
             case OPPONENT -> addZoneCards(pool, opponent, t.zone());
             case ALL      -> {
@@ -301,11 +305,11 @@ public class EffectFactory {
                 || t.cardType() == CardType.LEADER
                 || (t.cardType() == null && t.zone() == null);
         if (includeLeader) {
-            if (t.player() == Target.TargetPlayer.SELF || t.player() == Target.TargetPlayer.ALL) {
+            if (whose == Target.TargetPlayer.SELF || whose == Target.TargetPlayer.ALL) {
                 Card leader = source.getLeader();
                 if (leader != null) pool.add(leader);
             }
-            if (t.player() == Target.TargetPlayer.OPPONENT || t.player() == Target.TargetPlayer.ALL) {
+            if (whose == Target.TargetPlayer.OPPONENT || whose == Target.TargetPlayer.ALL) {
                 Card leader = opponent.getLeader();
                 if (leader != null) pool.add(leader);
             }
@@ -593,6 +597,20 @@ public class EffectFactory {
         }
 
         toFlip.forEach(Card::flip);
+    }
+
+    /**
+     * A "play a card" effect plays from your hand unless its text names another zone
+     * (deck, trash, life). The compiler leaves the zone out in that case, and the
+     * default for other effects, the field, would "play" a card that is already in play.
+     */
+    private static EffectData fromHandIfNoZone(EffectData e) {
+        Target t = e.target();
+        if (t == null || t.zone() != null) return e;
+        Target fromHand = new Target(t.player(), ZoneType.HAND, t.cardType(), t.max(), t.maxCost(), t.minCost(),
+                t.maxPower(), t.minPower(), t.subtype(), t.nameFilter(), t.attribute(), t.colors());
+        return new EffectData(e.type(), e.value(), fromHand, e.subtype(), e.condition(), e.duration(), e.keyword(),
+                e.choices(), e.conditionValue());
     }
 
     /** "Nami's effect", or "The effect" when the source card isn't known. */
