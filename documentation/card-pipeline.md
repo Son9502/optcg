@@ -43,6 +43,8 @@ Deck searches get one more step. The word-level parser splits "look at N cards f
 
 Count conditions get one too. The parser finds the kind of condition ("If you have N or less Life cards") but not N, and a condition with no number is always true; it also read "your opponent has … in their hand" as your own hand. `ConditionClause` reads each "If …," clause it knows (Life, hand, DON!!, Characters, rested Characters, a Character with a cost of N, trash, deck; yours or the opponent's) and writes the condition and `conditionValue` onto the effects of that kind: −N for "N or less", N for "N or more". It skips a clause joined to another condition, an exact count, and "0 or less", which `conditionValue` can't express.
 
+Keyword grants get one more. The parser reads "gains [Rush]" as a card named "Rush": a `GRANT_KEYWORD` with no keyword, which grants nothing. `KeywordClause` writes the keyword from each "gains [X]" onto the grants in order, removes a name filter that is only a keyword from `GRANT_KEYWORD` and `PREVENT_BLOCK`, and makes "This Character gains [X]" target the card itself (`THIS_CARD`). Other effects with a keyword in the name filter ("K.O. a Character with [Blocker]") mean a card that has the keyword, which a target can't express yet; the report flags them as `KEYWORD_AS_NAME`.
+
 ## CardDatabase
 
 `CardDatabase` loads compiled JSON at startup. Cards are indexed by `card_set_id` (primary) and by `name` (secondary, case-insensitive, multi-result).
@@ -117,7 +119,9 @@ mvn exec:java -Dexec.mainClass="tools.CardReadinessReport" -Dexec.args="--card O
 | DATA | `SEARCH_COUNT` | "Look at N cards" stored without N, so the engine looks at the whole deck |
 | DATA | `SEARCH_FILTER` | The search lost its type or cost filter |
 | DATA | `OTHER_THAN_INVERTED` | "other than [Name]" stored as a filter for only that name |
-| DATA | `UNKNOWN_NAME_FILTER` | A name filter that matches no card's name: a keyword, trigger or type ended up there |
+| DATA | `UNKNOWN_NAME_FILTER` | A name filter that matches no card's name: a trigger or type ended up there |
+| DATA | `KEYWORD_AS_NAME` | A keyword ("rush", "blocker") stored as a name filter, so it looks for a card's name |
+| DATA | `KEYWORD_MISSING` | A `GRANT_KEYWORD` with no keyword, so it grants nothing |
 | DATA | `CONDITION_NUMBER` | A count condition with no number, so it's always true |
 | DATA | `POWER_SIGN` | A power reduction stored as a boost |
 | DATA | `COST_MISSING` | "You may trash N cards from your hand:" or "You may rest N of your DON!!" with no cost in the data |
@@ -130,15 +134,15 @@ A card with no findings is READY. **READY means no check failed, not that the ca
 
 ### Readiness baseline
 
-Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76) and condition numbers:
+Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77) and keyword grants:
 
 | | Baseline | Now |
 |---|---|---|
 | Checked | 2851 | 2851 |
-| READY | 1197 (42.0%) | 1647 (57.8%) |
+| READY | 1197 (42.0%) | 1665 (58.4%) |
 | `NOT_DISPATCHED` | 804 | 528 |
 | `CONDITION_NUMBER` | 382 | 225 |
-| `UNKNOWN_NAME_FILTER` | 245 | 220 |
+| `UNKNOWN_NAME_FILTER` | 245 | 104 |
 | `STRAY_ADD_DON` | 241 | 82 |
 | `SEARCH_COUNT` | 233 | 72 |
 | `LOAD_FAILED` | 203 (all have another entry with the same ID that loads) | 198 |
@@ -149,6 +153,8 @@ Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the 
 | `TRIGGER_MISSING` | 74 | 74 |
 | `OTHER_THAN_INVERTED` | 61 | 41 |
 | `CARDS_LOST` | 8 (a `TRASH` with no zone can trash your Leader) | 0 |
+| `KEYWORD_MISSING` | (new) | 2 (165 before `KeywordClause`) |
+| `KEYWORD_AS_NAME` | (new) | 20 (184 before) |
 
 A card can have several findings. Update this table after each compiler or engine fix.
 

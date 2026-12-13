@@ -55,6 +55,16 @@ class CardReadinessReportTest {
     }
 
     @Test
+    void aGrantWithNoKeyword_andAKeywordStoredAsAName_areFlagged() throws Exception {
+        CardData c = card("[Main] Up to 1 of your Characters gains [Rush] during this turn. K.O. up to 1 Character with [Blocker].",
+                "[" + ability("MAIN", "["
+                        + effect("GRANT_KEYWORD", 0, "{\"player\":\"SELF\",\"max\":1}") + ","
+                        + effect("KO", 0, "{\"player\":\"OPPONENT\",\"max\":1,\"nameFilter\":\"blocker\"}") + "]") + "]");
+
+        assertEquals(Set.of(KEYWORD_MISSING, KEYWORD_AS_NAME), checks(c));
+    }
+
+    @Test
     void theTopNCardsWording_isASearchToo() throws Exception {
         CardData c = card("[On Play] Look at the top 5 cards of your deck; reveal up to 1 card and add it to your hand.",
                 "[" + ability("ON_PLAY", "[" + effect("SEARCH_DECK", 0, "{\"player\":\"SELF\",\"zone\":\"DECK\",\"max\":1}") + "]") + "]");
@@ -76,7 +86,7 @@ class CardReadinessReportTest {
         CardData c = card("[On Play] Play up to 1 Character card other than [Test Cook] from your hand.",
                 "[" + ability("ON_PLAY", "["
                         + effect("PLAY_CARD", 0, "{\"player\":\"SELF\",\"zone\":\"HAND\",\"nameFilter\":\"test cook\"}") + ","
-                        + effect("KO", 0, "{\"player\":\"OPPONENT\",\"nameFilter\":\"blocker\"}") + "]") + "]");
+                        + effect("KO", 0, "{\"player\":\"OPPONENT\",\"nameFilter\":\"no such crew\"}") + "]") + "]");
 
         assertEquals(Set.of(OTHER_THAN_INVERTED, UNKNOWN_NAME_FILTER), checks(c));
     }
