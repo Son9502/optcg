@@ -64,8 +64,15 @@ public class Parser {
     // Regex: DON!! xN inside a bracket token
     private static final Pattern DON_REQ        = Pattern.compile("^DON!! x(\\d+)$");
     // Regex: activation cost "(N)" optionally followed by a description paren
+    // (or a bare "N" where the scraped text lost the parentheses, if the rest reminder follows)
     private static final Pattern ACTIVATION_COST = Pattern.compile(
-            "^\\((\\d+)\\)\\s*(?:\\([^)]*\\))?\\s*:?\\s*");
+            "^(?:\\((\\d+)\\)\\s*(?:\\([^)]*\\))?|(\\d+)\\s*\\(You may rest[^)]*\\))\\s*:?\\s*");
+    // Regex: "DON!! −N" cost with its reminder paren, e.g. "DON!! -1 (You may return ...):".
+    // Some scraped text lost the minus; the "return" reminder still marks it as DON!! −N.
+    private static final Pattern DON_MINUS_COST = Pattern.compile(
+            "^DON!!\\s*(?:[-\u2212]\\s*(\\d+)\\s*(?:\\([^)]*\\))?|(\\d+)\\s*\\(You may return[^)]*\\))\\s*:?\\s*");
+    // Regex: a DON!! cost written in brackets, "[1]"; its reminder paren follows
+    private static final Pattern BRACKET_DON_COST = Pattern.compile("^\\d+$");
     // Regex: optional cost "You may X:" — captures X
     private static final Pattern OPTIONAL_COST  = Pattern.compile(
             "You may ([^:]+):\\s*");
@@ -236,11 +243,14 @@ public class Parser {
             if (!m.find()) break;
             tokens.add(m.group(1).trim());
             rest = rest.substring(m.end()).trim();
+            // "[On Play] / [When Attacking]": one ability with two triggers. The first is kept
+            // (a second trigger is audit C6); the slash mustn't end the brackets.
+            rest = rest.replaceFirst("^/\\s*(?=\\[)", "");
             // Skip parenthetical explanation ONLY for keyword abilities.
             // e.g. [Blocker] (After your opponent declares an attack...)
             // Do NOT strip for [Activate:Main] etc., where (N) is the activation cost.
             String lastToken = tokens.get(tokens.size() - 1);
-            if (KEYWORD_SET.contains(lastToken)) {
+            if (KEYWORD_SET.contains(lastToken) || BRACKET_DON_COST.matcher(lastToken).matches()) {
                 Matcher pm = PAREN_BLOCK.matcher(rest);
                 if (pm.find()) {
                     rest = rest.substring(pm.end()).trim();
@@ -256,7 +266,7 @@ public class Parser {
 
         for (String token : tokens) {
             if (TRIGGER_MAP.containsKey(token)) {
-                trigger = TRIGGER_MAP.get(token);
+                if (trigger == null) trigger = TRIGGER_MAP.get(token);
             } else if (TIMING_MAP.containsKey(token)) {
                 conditions.add(TIMING_MAP.get(token));
             } else {
@@ -286,12 +296,28 @@ public class Parser {
         // --- Step 3: Extract activation cost "(N)" from body ---
         // Note: [DON!! xN] is already in conditions (added in Step 2 as per §8-3-2-3).
         // Activation cost is the explicit "(N)" parenthetical after [Activate:Main].
+        // "[1]" is the same cost as "(1)"; "DON!! −N" returns N DON!! to the DON!! deck.
         List<String> costParts = new ArrayList<>();
+        for (String token : tokens) {
+            if (BRACKET_DON_COST.matcher(token).matches()) costParts.add("(" + token + ") DON");
+        }
+        if (!costParts.isEmpty()) rest = rest.replaceFirst("^:\\s*", "");
 
-        Matcher activMatcher = ACTIVATION_COST.matcher(rest);
-        if (activMatcher.find()) {
-            costParts.add("(" + activMatcher.group(1) + ") DON");
-            rest = rest.substring(activMatcher.end()).trim();
+        for (boolean found = true; found; ) {
+            found = false;
+            Matcher activMatcher = ACTIVATION_COST.matcher(rest);
+            Matcher minusMatcher = DON_MINUS_COST.matcher(rest);
+            if (activMatcher.find()) {
+                String n = activMatcher.group(1) != null ? activMatcher.group(1) : activMatcher.group(2);
+                costParts.add("(" + n + ") DON");
+                rest = rest.substring(activMatcher.end()).trim();
+                found = true;
+            } else if (minusMatcher.find()) {
+                String n = minusMatcher.group(1) != null ? minusMatcher.group(1) : minusMatcher.group(2);
+                costParts.add("DON!! -" + n);
+                rest = rest.substring(minusMatcher.end()).trim();
+                found = true;
+            }
         }
 
         // --- Step 4: Extract optional cost "You may X:" ---

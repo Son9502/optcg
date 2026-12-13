@@ -201,7 +201,7 @@ public class CardCompatibilityReportTest {
         CardDatabase db = new CardDatabase(ProjectPaths.compiledData() + "/");
         assumeTrue(!db.getAllCards().isEmpty(), "Compiled card data not present — skipping DB integration check.");
 
-        for (String id : List.of("OP10-028", "OP15-100", "EB02-060", "OP09-060")) {
+        for (String id : List.of("OP10-028", "OP15-100", "EB02-060", "OP09-099")) {
             List<Row> rows = CardCompatibilityReport.collectRows(db.getCardData(id));
             assertTrue(hasFlag(rows, Flag.COMPOUND_COST), id + " should emit COMPOUND_COST: " + rows);
             assertFalse(hasFlag(rows, Flag.UNIMPLEMENTED_COST), id + " should not emit UNIMPLEMENTED_COST: " + rows);
