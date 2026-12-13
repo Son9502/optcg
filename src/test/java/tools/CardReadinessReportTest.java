@@ -65,6 +65,14 @@ class CardReadinessReportTest {
     }
 
     @Test
+    void aPowerStoredAsTheCount_isFlagged() throws Exception {
+        CardData c = card("[On Play] K.O. up to 1 of your opponent's Characters with 2000 power or less.",
+                "[" + ability("ON_PLAY", "[" + effect("KO", 0, "{\"player\":\"OPPONENT\",\"max\":2000}") + "]") + "]");
+
+        assertEquals(Set.of(TARGET_COUNT), checks(c));
+    }
+
+    @Test
     void theTopNCardsWording_isASearchToo() throws Exception {
         CardData c = card("[On Play] Look at the top 5 cards of your deck; reveal up to 1 card and add it to your hand.",
                 "[" + ability("ON_PLAY", "[" + effect("SEARCH_DECK", 0, "{\"player\":\"SELF\",\"zone\":\"DECK\",\"max\":1}") + "]") + "]");

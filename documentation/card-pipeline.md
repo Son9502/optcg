@@ -45,6 +45,8 @@ Count conditions get one too. The parser finds the kind of condition ("If you ha
 
 Keyword grants get one more. The parser reads "gains [Rush]" as a card named "Rush": a `GRANT_KEYWORD` with no keyword, which grants nothing. `KeywordClause` writes the keyword from each "gains [X]" onto the grants in order, removes a name filter that is only a keyword from `GRANT_KEYWORD` and `PREVENT_BLOCK`, and makes "This Character gains [X]" target the card itself (`THIS_CARD`). Other effects with a keyword in the name filter ("K.O. a Character with [Blocker]") mean a card that has the keyword, which a target can't express yet; the report flags them as `KEYWORD_AS_NAME`.
 
+Power limits get one too. The parser stored "with 2000 base power or less" as a count of 2000 targets with no power limit, so the effect took every Character. `PowerClause` looks at each target whose count is 100 or more, finds that number in a power phrase ("P power or less", "a power of P or more", "Q to P power", "with P power"), writes `maxPower` / `minPower`, and sets the count from the same sentence ("up to N", "N of", or 0 for all). A count it can't place, usually a "+P power" from another clause that landed in the wrong effect, is left for the report's `TARGET_COUNT`. The engine compares with current power, so "base power" is read as power for now.
+
 ## CardDatabase
 
 `CardDatabase` loads compiled JSON at startup. Cards are indexed by `card_set_id` (primary) and by `name` (secondary, case-insensitive, multi-result).
@@ -121,6 +123,7 @@ mvn exec:java -Dexec.mainClass="tools.CardReadinessReport" -Dexec.args="--card O
 | DATA | `OTHER_THAN_INVERTED` | "other than [Name]" stored as a filter for only that name |
 | DATA | `UNKNOWN_NAME_FILTER` | A name filter that matches no card's name: a trigger or type ended up there |
 | DATA | `KEYWORD_AS_NAME` | A keyword ("rush", "blocker") stored as a name filter, so it looks for a card's name |
+| DATA | `TARGET_COUNT` | A target count of 100 or more, which no field can hold: a power or cost stored as the count |
 | DATA | `KEYWORD_MISSING` | A `GRANT_KEYWORD` with no keyword, so it grants nothing |
 | DATA | `CONDITION_NUMBER` | A count condition with no number, so it's always true |
 | DATA | `POWER_SIGN` | A power reduction stored as a boost |
@@ -134,12 +137,12 @@ A card with no findings is READY. **READY means no check failed, not that the ca
 
 ### Readiness baseline
 
-Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77) and keyword grants:
+Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79) and power limits:
 
 | | Baseline | Now |
 |---|---|---|
 | Checked | 2851 | 2851 |
-| READY | 1197 (42.0%) | 1665 (58.4%) |
+| READY | 1197 (42.0%) | 1657 (58.1%) |
 | `NOT_DISPATCHED` | 804 | 528 |
 | `CONDITION_NUMBER` | 382 | 225 |
 | `UNKNOWN_NAME_FILTER` | 245 | 104 |
@@ -155,6 +158,7 @@ Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the 
 | `CARDS_LOST` | 8 (a `TRASH` with no zone can trash your Leader) | 0 |
 | `KEYWORD_MISSING` | (new) | 2 (165 before `KeywordClause`) |
 | `KEYWORD_AS_NAME` | (new) | 20 (184 before) |
+| `TARGET_COUNT` | (new) | 19 (60 before `PowerClause`) |
 
 A card can have several findings. Update this table after each compiler or engine fix.
 

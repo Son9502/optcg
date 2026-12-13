@@ -101,6 +101,7 @@ public final class CardReadinessReport {
         UNKNOWN_NAME_FILTER(Kind.DATA, "a name filter that matches no card's name"),
         KEYWORD_AS_NAME(Kind.DATA, "a keyword stored as a name filter, so it looks for a card's name"),
         KEYWORD_MISSING(Kind.DATA, "a keyword grant with no keyword, so it grants nothing"),
+        TARGET_COUNT(Kind.DATA, "a target count no field can hold: a power or cost stored as the count"),
         CONDITION_NUMBER(Kind.DATA, "a count condition with no number, so it's always true"),
         POWER_SIGN(Kind.DATA, "a power reduction stored as a boost"),
         COST_MISSING(Kind.DATA, "a cost in the text is missing from the data"),
@@ -217,6 +218,12 @@ public final class CardReadinessReport {
                 add(found, card, Check.KEYWORD_AS_NAME, e.type() + " name filter \"" + filter + "\"");
             } else if (cardNames.stream().noneMatch(name -> name.contains(f))) {
                 add(found, card, Check.UNKNOWN_NAME_FILTER, e.type() + " name filter \"" + filter + "\"");
+            }
+        }
+
+        for (EffectData e : effects) {
+            if (e.target() != null && e.target().max() >= PowerClause.IMPOSSIBLE_COUNT) {
+                add(found, card, Check.TARGET_COUNT, e.type() + " up to " + e.target().max());
             }
         }
 
