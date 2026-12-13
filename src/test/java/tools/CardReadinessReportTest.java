@@ -1,0 +1,135 @@
+package tools;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import engine.cards.CardData;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static tools.CardReadinessReport.Check.*;
+
+/** The report's checks, on made-up cards (invented text, no real card's wording). */
+class CardReadinessReportTest {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Set<String> NAMES = Set.of("test captain", "test cook", "test navigator");
+
+    /** A Character with this text and these abilities (a JSON array, compiled-data shape). */
+    private static CardData card(String text, String abilitiesJson) throws Exception {
+        String json = """
+                {"card_set_id":"TST-001","card_name":"Test Captain","card_type":"Character",
+                 "card_cost":2,"card_power":3000,"sub_types":"Test Crew",
+                 "card_text":%s,"abilities":%s}
+                """.formatted(MAPPER.writeValueAsString(text), abilitiesJson);
+        return MAPPER.readValue(json, CardData.class);
+    }
+
+    private static String ability(String trigger, String effectsJson) {
+        return "{\"triggerType\":\"" + trigger + "\",\"donRequired\":0,\"isOncePerTurn\":false,"
+                + "\"costs\":[],\"condition\":null,\"keyword\":null,\"effects\":" + effectsJson + "}";
+    }
+
+    private static String effect(String type, int value, String targetJson) {
+        return "{\"type\":\"" + type + "\",\"value\":" + value + ",\"target\":" + targetJson + "}";
+    }
+
+    private static Set<CardReadinessReport.Check> checks(CardData card) {
+        return CardReadinessReport.checkData(card, NAMES).stream()
+                .map(CardReadinessReport.Finding::check)
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    private static final String SEARCH_TEXT = "[On Play] Look at 3 cards from the top of your deck; reveal up to 1 "
+            + "\"Test Crew\" type card with a cost of 2 or more and add it to your hand. "
+            + "Then, place the rest at the bottom of your deck in any order.";
+
+    @Test
+    void aSearchWithoutItsCount_filtersOrWithAStrayAddDon_isFlagged() throws Exception {
+        CardData c = card(SEARCH_TEXT, "[" + ability("ON_PLAY", "["
+                + effect("SEARCH_DECK", 0, "{\"player\":\"SELF\",\"zone\":\"DECK\",\"max\":1}") + ","
+                + effect("ADD_DON", 0, "{\"player\":\"SELF\",\"zone\":\"HAND\"}") + "]") + "]");
+
+        assertEquals(Set.of(SEARCH_COUNT, SEARCH_FILTER, STRAY_ADD_DON), checks(c));
+    }
+
+    @Test
+    void theTopNCardsWording_isASearchToo() throws Exception {
+        CardData c = card("[On Play] Look at the top 5 cards of your deck; reveal up to 1 card and add it to your hand.",
+                "[" + ability("ON_PLAY", "[" + effect("SEARCH_DECK", 0, "{\"player\":\"SELF\",\"zone\":\"DECK\",\"max\":1}") + "]") + "]");
+
+        assertEquals(Set.of(SEARCH_COUNT), checks(c));
+    }
+
+    @Test
+    void aSearchThatMatchesItsText_isReady() throws Exception {
+        CardData c = card(SEARCH_TEXT, "[" + ability("ON_PLAY", "["
+                + effect("SEARCH_DECK", 3, "{\"player\":\"SELF\",\"zone\":\"DECK\",\"max\":1,"
+                        + "\"subtype\":\"Test Crew\",\"minCost\":2}") + "]") + "]");
+
+        assertEquals(List.of(), CardReadinessReport.checkData(c, NAMES));
+    }
+
+    @Test
+    void otherThanStoredAsTheName_isInverted_andANonNameFilterIsUnknown() throws Exception {
+        CardData c = card("[On Play] Play up to 1 Character card other than [Test Cook] from your hand.",
+                "[" + ability("ON_PLAY", "["
+                        + effect("PLAY_CARD", 0, "{\"player\":\"SELF\",\"zone\":\"HAND\",\"nameFilter\":\"test cook\"}") + ","
+                        + effect("KO", 0, "{\"player\":\"OPPONENT\",\"nameFilter\":\"blocker\"}") + "]") + "]");
+
+        assertEquals(Set.of(OTHER_THAN_INVERTED, UNKNOWN_NAME_FILTER), checks(c));
+    }
+
+    @Test
+    void countConditionsWithoutANumber_andTriggersTheEngineSkips_areFlagged() throws Exception {
+        String conditional = "{\"type\":\"DRAW\",\"value\":1,\"target\":{\"player\":\"SELF\"},"
+                + "\"condition\":\"IF_HAND_COUNT\",\"conditionValue\":0}";
+        CardData c = card("[Main] If you have 3 or less cards in your hand, draw 1 card.",
+                "[" + ability("MAIN", "[" + conditional + "]") + "]");
+
+        assertEquals(Set.of(CONDITION_NUMBER, NOT_DISPATCHED), checks(c));
+    }
+
+    @Test
+    void aTriggerWithNoAbility_anEmptyAbility_andAMissingCost_areFlagged() throws Exception {
+        CardData c = card("[On Play] You may trash 1 card from your hand: Draw 2 cards. [Trigger] Draw 1 card.",
+                "[" + ability("ON_PLAY", "[]") + "]");
+
+        assertEquals(Set.of(TRIGGER_MISSING, EMPTY_ABILITY, COST_MISSING), checks(c));
+    }
+
+    @Test
+    void reminderTextInParentheses_isntReadAsATrigger() throws Exception {
+        CardData c = card("[Blocker] (After your opponent declares an attack, you may rest this card. [Trigger] isn't here.)",
+                "[{\"triggerType\":\"KEYWORD\",\"donRequired\":0,\"isOncePerTurn\":false,\"costs\":[],"
+                        + "\"condition\":null,\"keyword\":\"BLOCKER\",\"effects\":[]}]");
+
+        assertEquals(List.of(), CardReadinessReport.checkData(c, NAMES));
+    }
+
+    @Test
+    void playingACardThatDraws_keepsEveryCard() throws Exception {
+        CardData c = card("[On Play] Draw 1 card.",
+                "[" + ability("ON_PLAY", "[" + effect("DRAW", 1, "{\"player\":\"SELF\"}") + "]") + "]");
+
+        assertEquals(List.of(), CardReadinessReport.checkPlay(c, 1L));
+    }
+
+    @Test
+    void aCardWithNothingTheEngineFires_isntPlayed() throws Exception {
+        CardData c = card("[Main] Draw 1 card.",
+                "[" + ability("MAIN", "[" + effect("DRAW", 1, "{\"player\":\"SELF\"}") + "]") + "]");
+
+        assertEquals(List.of(), CardReadinessReport.checkPlay(c, 1L));
+    }
+
+    @Test
+    void status_isTheFirstKindAmongTheFindings() {
+        var engine = new CardReadinessReport.Finding("X", "x", NOT_DISPATCHED, "");
+        var data = new CardReadinessReport.Finding("X", "x", SEARCH_COUNT, "");
+        assertEquals("READY", CardReadinessReport.status(List.of()));
+        assertEquals("ENGINE", CardReadinessReport.status(List.of(engine)));
+        assertEquals("DATA", CardReadinessReport.status(List.of(engine, data)));
+    }
+}
