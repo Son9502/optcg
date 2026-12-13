@@ -66,6 +66,8 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 **Tools**
 - `CardReadinessReport`: checks each card's compiled abilities against its text (search counts and filters, "other than" names, name filters, condition numbers, costs, triggers, stray ADD_DON), flags triggers the engine never fires (`[Main]` now counts as fired), and resolves each card in a test game to catch crashes and lost cards. `--deck` and `--card` print findings card by card. Baseline in [card-pipeline.md](documentation/card-pipeline.md#readiness-baseline): 1197 of 2851 cards READY
 
+- Card categories in `CardReadinessReport`: each card's categories (Removal, Disruption, Boost, Draw, Search, Deploy, Ramp, Give DON!!, Reactivate, Life, Protection, Grant, Recursion, Cost cut, Hand attack, Deck setup, Vanilla, Unique), its own keywords and its timing, read from the card text by `CardCategories`. The report shows how many cards in each category are READY, overall and per set (`csv/card_categories_by_set.csv`). Figures in [card-pipeline.md](documentation/card-pipeline.md#categories)
+
 **Design**
 - Player controller layer designed ([controller-layer.md](documentation/planning/controller-layer.md)): one `PlayerController` interface for every player, engine-built legal-move lists, `PlayerView` for hidden information, and a decision log that replays games exactly
 - [ARCHITECTURE.md](ARCHITECTURE.md): the system described as roles (librarian, referee, decider, players, evaluator, CPU, advisor, recorder), with what each must not do; a table of where each trigger is dispatched

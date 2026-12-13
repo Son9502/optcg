@@ -14,7 +14,7 @@ CardScraper ──► raw/data/ ──► CardCompiler ──► compiled/data/ 
 mvn exec:java -Dexec.mainClass="tools.CardScraper"             # 1. fetch raw JSON into src/main/resources/raw/data/
 mvn exec:java -Dexec.mainClass="tools.CardCompiler"            # 2. compile into src/main/resources/compiled/data/
 mvn exec:java -Dexec.mainClass="tools.CardCompatibilityReport" # 3. check coverage; writes csv/card_compatibility_report.csv
-mvn exec:java -Dexec.mainClass="tools.CardReadinessReport"     # 4. check the data against the text and play each card; writes csv/card_readiness_report.csv
+mvn exec:java -Dexec.mainClass="tools.CardReadinessReport"     # 4. check the data against the text and play each card; writes csv/card_readiness_report.csv and csv/card_categories_by_set.csv
 ```
 
 Every path above is relative to the project root, wherever you run from: `ProjectPaths` walks up from the current folder to this project's `pom.xml`. Run from outside the project (the folder above it, for example) and a tool stops with a message, instead of writing a second `csv/` or reading another copy of the card data.
@@ -151,6 +151,62 @@ Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the 
 | `CARDS_LOST` | 8 (a `TRASH` with no zone can trash your Leader) | 0 |
 
 A card can have several findings. Update this table after each compiler or engine fix.
+
+### Categories
+
+The report also sorts each card by what it does, so readiness can be read per kind of effect: "most Removal cards work, almost no Protection cards do" says which fix to make next. `CardCategories` reads the card text, not the compiled data, so a card the compiler got wrong still counts in the category it's meant to be in. A card can be in several categories.
+
+| Category | What the card does |
+|---|---|
+| Vanilla | No effect, or keywords only |
+| Removal | Takes the opponent's cards off the field: K.O., back to hand or deck, trash |
+| Disruption | Weakens what stays: rest it, lower its power or cost, stop it acting, negate it |
+| Boost | Adds power |
+| Draw | Draws cards |
+| Search | Looks through the deck for a card |
+| Deploy | Plays a card without paying for it the usual way |
+| Ramp | More DON!!: from the DON!! deck, or set active |
+| Give DON!! | Gives DON!! to a Leader or Character |
+| Reactivate | Sets your rested Characters or Leader active again |
+| Life | Changes Life cards: adds, moves to hand, turns face-up, trashes |
+| Protection | Keeps your cards on the field: "can't be K.O.'d", "… instead" |
+| Grant | Gives keywords or other abilities |
+| Recursion | Gets cards back from the trash |
+| Cost cut | Lowers what your cards cost to play |
+| Hand attack | Makes the opponent trash or place cards from their hand |
+| Deck setup | Puts cards on top of or under your own deck, shuffles it, or trashes from its top |
+| Unique | Has effects none of the above cover: the likeliest to need a hand-written fix |
+
+Two more columns describe each card: **keywords** it has itself (Blocker, Rush, Rush: Character, Double Attack, Banish, Unblockable; not ones it gives to others) and **timing**, when its effects happen (On Play, When Attacking, Activate: Main, Counter, Trigger, …, With DON!! for `[DON!! xN]`, and Always for an effect written before any timing tag).
+
+`csv/card_readiness_report.csv` has the set, categories, keywords and timing of every card. `csv/card_categories_by_set.csv` has the cards and READY cards in each category, for each set and for all sets (`ALL`). The summary prints the overall table.
+
+The patterns cover common wordings. Text that lost its minus sign (C10 in the [starter deck audit](planning/starter-deck-audit.md)) is still read as Disruption when it targets the opponent's cards.
+
+Measured 2026-12-12, with `[Main]` counted as fired (#77):
+
+| Category | All cards | READY | Starter decks | READY |
+|---|---|---|---|---|
+| Vanilla | 327 | 99.7% | 16 | 100% |
+| Removal | 456 | 62.1% | 18 | 72.2% |
+| Disruption | 439 | 56.7% | 9 | 55.6% |
+| Boost | 500 | 50.0% | 10 | 40.0% |
+| Draw | 396 | 61.6% | 6 | 66.7% |
+| Search | 243 | 52.7% | 8 | 62.5% |
+| Deploy | 401 | 59.1% | 7 | 57.1% |
+| Ramp | 208 | 66.3% | 2 | 50.0% |
+| Give DON!! | 126 | 61.1% | 8 | 87.5% |
+| Reactivate | 79 | 57.0% | 2 | 50.0% |
+| Life | 206 | 53.4% | 5 | 60.0% |
+| Protection | 110 | 8.2% | 2 | 0% |
+| Grant | 184 | 7.1% | 3 | 33.3% |
+| Recursion | 102 | 42.2% | 1 | 0% |
+| Cost cut | 16 | 12.5% | 2 | 0% |
+| Hand attack | 42 | 54.8% | 0 | |
+| Deck setup | 151 | 59.6% | 0 | |
+| Unique | 123 | 24.4% | 1 | 0% |
+
+Protection, Grant and Cost cut are low because they are mostly always-on effects and replacement effects, which the engine doesn't run yet (E3, E4, E6).
 
 ## CsvGenerator
 
