@@ -53,6 +53,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import tools.CardCategories.Category;
+
 /**
  * Reports whether each card is ready to play: whether its compiled abilities say what
  * its text says, whether the engine runs every part of them, and whether they resolve
@@ -444,6 +446,11 @@ public final class CardReadinessReport {
 
         writeCsv(findings, cards, ProjectPaths.csv().resolve("card_readiness_report.csv").toFile());
         printSummary(findings, cards, !only.isEmpty());
+        Set<String> withFindings = new HashSet<>();
+        findings.forEach(f -> withFindings.add(f.cardId()));
+        Map<String, Map<Category, Tally>> bySet = categoryReadiness(cards, withFindings);
+        writeCategoryCsv(bySet, ProjectPaths.csv().resolve("card_categories_by_set.csv").toFile());
+        printCategories(bySet.getOrDefault("", Map.of()));
     }
 
     /** The card IDs in a deck list file: its {@code leaderId} and the keys of {@code cards}. */
@@ -459,23 +466,78 @@ public final class CardReadinessReport {
         out.getParentFile().mkdirs();
         Map<String, List<Finding>> byCard = byCard(findings);
         try (PrintWriter w = new PrintWriter(out)) {
-            w.println("card_id,card_name,status,check,kind,detail");
+            w.println("card_id,card_name,set,categories,keywords,timing,status,check,kind,detail");
             for (CardData c : cards) {
                 List<Finding> fs = byCard.getOrDefault(c.getId(), List.of());
-                if (fs.isEmpty()) w.println(csv(c.getId()) + "," + csv(c.name()) + ",READY,,,");
+                String card = csv(c.getId()) + "," + csv(c.name()) + "," + describe(c);
+                if (fs.isEmpty()) w.println(card + ",READY,,,");
                 for (Finding f : fs) {
-                    w.println(csv(c.getId()) + "," + csv(c.name()) + "," + status(fs) + "," + f.check()
-                            + "," + f.check().kind + "," + csv(f.detail()));
+                    w.println(card + "," + status(fs) + "," + f.check() + "," + f.check().kind + "," + csv(f.detail()));
                 }
             }
             Set<String> listed = new HashSet<>();
             cards.forEach(c -> listed.add(c.getId()));
             for (Finding f : findings) {
                 if (listed.contains(f.cardId())) continue; // a card that failed to load and has no other entry
-                w.println(csv(f.cardId()) + "," + csv(f.cardName()) + "," + f.check().kind + "," + f.check()
+                w.println(csv(f.cardId()) + "," + csv(f.cardName()) + "," + CardCategories.set(f.cardId()) + ",,,,"
+                        + f.check().kind + "," + f.check()
                         + "," + f.check().kind + "," + csv(f.detail()));
             }
         }
+    }
+
+    /** The set, categories, keywords and timing columns for one card. */
+    private static String describe(CardData c) {
+        String text = c.description();
+        return CardCategories.set(c.getId()) + "," + csv(CardCategories.joined(CardCategories.categories(text)))
+                + "," + csv(String.join("|", CardCategories.keywords(text)))
+                + "," + csv(String.join("|", CardCategories.timing(text)));
+    }
+
+    /** Cards and READY cards in one category. */
+    record Tally(int cards, int ready) {
+        Tally add(boolean isReady) {
+            return new Tally(cards + 1, ready + (isReady ? 1 : 0));
+        }
+    }
+
+    /** How many cards in each category are READY, per set ({@code ""} for all sets together). */
+    static Map<String, Map<Category, Tally>> categoryReadiness(List<CardData> cards, Set<String> withFindings) {
+        Map<String, Map<Category, Tally>> bySet = new TreeMap<>();
+        for (CardData c : cards) {
+            boolean ready = !withFindings.contains(c.getId());
+            for (Category cat : CardCategories.categories(c.description())) {
+                for (String set : List.of("", CardCategories.set(c.getId()))) {
+                    bySet.computeIfAbsent(set, k -> new EnumMap<>(Category.class))
+                            .merge(cat, new Tally(1, ready ? 1 : 0), (a, b) -> a.add(ready));
+                }
+            }
+        }
+        return bySet;
+    }
+
+    private static void writeCategoryCsv(Map<String, Map<Category, Tally>> bySet, File out) throws IOException {
+        try (PrintWriter w = new PrintWriter(out)) {
+            w.println("set,category,cards,ready,ready_percent");
+            for (Map.Entry<String, Map<Category, Tally>> set : bySet.entrySet()) {
+                for (Map.Entry<Category, Tally> e : set.getValue().entrySet()) {
+                    Tally t = e.getValue();
+                    w.printf(Locale.ROOT, "%s,%s,%d,%d,%.1f%n", set.getKey().isEmpty() ? "ALL" : set.getKey(),
+                            csv(e.getKey().label), t.cards(), t.ready(), 100.0 * t.ready() / t.cards());
+                }
+            }
+        }
+    }
+
+    private static void printCategories(Map<Category, Tally> all) {
+        System.out.println();
+        System.out.println("By category (a card can be in several):");
+        for (Map.Entry<Category, Tally> e : all.entrySet()) {
+            Tally t = e.getValue();
+            System.out.printf(Locale.ROOT, "  %-12s %5d cards  %5d READY  %5.1f%%%n",
+                    e.getKey().label, t.cards(), t.ready(), 100.0 * t.ready() / t.cards());
+        }
+        System.out.println("Written: csv/card_categories_by_set.csv");
     }
 
     private static void printSummary(List<Finding> findings, List<CardData> cards, boolean perCard) {
@@ -483,7 +545,8 @@ public final class CardReadinessReport {
         if (perCard) {
             for (CardData c : cards) {
                 List<Finding> fs = byCard.getOrDefault(c.getId(), List.of());
-                System.out.println(c.getId() + "  " + c.name() + "  " + status(fs));
+                System.out.println(c.getId() + "  " + c.name() + "  " + status(fs)
+                        + "  [" + CardCategories.joined(CardCategories.categories(c.description())) + "]");
                 for (Finding f : fs) System.out.println("    " + f.check() + ": " + f.detail());
             }
             System.out.println();
