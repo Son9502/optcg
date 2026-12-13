@@ -85,8 +85,8 @@ class CardReadinessReportTest {
     void countConditionsWithoutANumber_andTriggersTheEngineSkips_areFlagged() throws Exception {
         String conditional = "{\"type\":\"DRAW\",\"value\":1,\"target\":{\"player\":\"SELF\"},"
                 + "\"condition\":\"IF_HAND_COUNT\",\"conditionValue\":0}";
-        CardData c = card("[Main] If you have 3 or less cards in your hand, draw 1 card.",
-                "[" + ability("MAIN", "[" + conditional + "]") + "]");
+        CardData c = card("[On Block] If you have 3 or less cards in your hand, draw 1 card.",
+                "[" + ability("ON_BLOCK", "[" + conditional + "]") + "]");
 
         assertEquals(Set.of(CONDITION_NUMBER, NOT_DISPATCHED), checks(c));
     }
