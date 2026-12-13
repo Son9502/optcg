@@ -286,6 +286,61 @@ class EffectFactoryTest {
         assertFalse(opponent.getField().getCards().isEmpty(), "Card should NOT be KO'd (cost too high)");
     }
 
+    /** A K.O. of the opponent's Characters with these filters; returns what's left on their field. */
+    private List<Card> koWith(int maxCost, int maxPower, boolean rested, boolean baseCost, boolean basePower) {
+        Target t = new Target(Target.TargetPlayer.OPPONENT, ZoneType.CHARACTER, CardType.CHARACTER, 0, maxCost, 0,
+                maxPower, 0, null, null, null, null, null, rested, baseCost, basePower, false);
+        EffectFactory.build(eff(EffectType.KO, 0, t, null, null, null, null), null).apply(gs, source);
+        return opponent.getField().getCards();
+    }
+
+    @Test
+    void ko_restedFilter_takesOnlyRestedCharacters() {
+        Card active = makeCharCard(opponent, 3000, 1);
+        Card rested = makeCharCard(opponent, 4000, 1);
+        gs.moveCard(active, opponent.getField());
+        gs.moveCard(rested, opponent.getField());
+        rested.rest();
+
+        assertEquals(List.of(active), koWith(0, 0, true, false, false));
+    }
+
+    @Test
+    void ko_cost_isTheCostAfterChanges_unlessItSaysBaseCost() {
+        Card c = makeCharCard(opponent, 3000, 3);
+        gs.moveCard(c, opponent.getField());
+        c.addCostModifier(-2); // cost 1 now, printed 3
+
+        assertEquals(List.of(c), koWith(1, 0, false, true, false), "base cost 3 is over 1");
+        assertTrue(koWith(1, 0, false, false, false).isEmpty(), "cost 1 after the change");
+    }
+
+    @Test
+    void ko_power_isThePowerAfterChanges_unlessItSaysBasePower() {
+        Card c = makeCharCard(opponent, 3000, 1);
+        gs.moveCard(c, opponent.getField());
+        c.addPowerBoost(2000); // 5000 now, printed 3000
+
+        assertEquals(List.of(c), koWith(0, 4000, false, false, false), "power 5000 is over 4000");
+        assertTrue(koWith(0, 4000, false, false, true).isEmpty(), "base power 3000");
+    }
+
+    @Test
+    void playCard_characterOrStage_andNoBaseEffect() {
+        Card stage = makeStageCard(source, 1);
+        CardData withText = new CardData("TEST-E", "TEST-SET", "Effect", "[On Play] Draw 1 card.", "", "TestSet",
+                null, CardType.CHARACTER, null, null, 1, 1000, 0, 1000, 0.0, null);
+        Card effectCard = new Card("c-effect", withText, source);
+        gs.moveCard(stage, source.getHand());
+        gs.moveCard(effectCard, source.getHand());
+
+        Target noEffect = new Target(Target.TargetPlayer.SELF, ZoneType.HAND, CardType.CHARACTER_OR_STAGE, 0, 0, 0,
+                0, 0, null, null, null, null, null, false, false, false, true);
+        EffectFactory.build(eff(EffectType.PLAY_CARD, 0, noEffect, null, null, null, null), null).apply(gs, source);
+
+        assertEquals(List.of(effectCard), source.getHand().getCards(), "the Stage has no effect text; the Character has");
+    }
+
     // ── TRASH ───────────────────────────────────────────────────────────────────
 
     @Test

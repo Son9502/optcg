@@ -387,6 +387,9 @@ public class EffectFactory {
                 if (card instanceof DonCard) return false;
                 CardType ct = (card.getData() == null) ? null : card.getData().cardType();
                 if (ct != CardType.CHARACTER && ct != CardType.LEADER) return false;
+            } else if (t.cardType() == CardType.CHARACTER_OR_STAGE) {
+                CardType ct = (card instanceof DonCard || card.getData() == null) ? null : card.getData().cardType();
+                if (ct != CardType.CHARACTER && ct != CardType.STAGE) return false;
             } else if (card instanceof DonCard) {
                 if (t.cardType() != CardType.DON) return false;
             } else {
@@ -394,16 +397,18 @@ public class EffectFactory {
                 if (t.cardType() != ct) return false;
             }
         }
-        // Cost bounds (0 = unset)
+        if (t.rested() && !card.isRested()) return false;
+        if (t.noEffect() && (card.getData() == null || hasEffectText(card.getData().description()))) return false;
+        // Cost bounds (0 = unset): the printed cost for "base cost", else the cost after changes
         if (t.maxCost() > 0 || t.minCost() > 0) {
-            Integer cost = (card.getData() == null) ? null : card.getData().cost();
-            if (cost == null) return false;
+            if (card.getData() == null || card.getData().cost() == null) return false;
+            int cost = t.baseCost() ? card.getData().cost() : card.getEffectiveCost();
             if (t.maxCost() > 0 && cost > t.maxCost()) return false;
             if (t.minCost() > 0 && cost < t.minCost()) return false;
         }
         // Power bounds (0 = unset)
         if (t.maxPower() > 0 || t.minPower() > 0) {
-            int power = card.getTotalPower();
+            int power = t.basePower() ? card.getBasePower() : card.getTotalPower();
             if (t.maxPower() > 0 && power > t.maxPower()) return false;
             if (t.minPower() > 0 && power < t.minPower()) return false;
         }
@@ -435,6 +440,11 @@ public class EffectFactory {
             }
         }
         return true;
+    }
+
+    /** Whether a card's text has an effect: "no base effect" means it has none. */
+    private static boolean hasEffectText(String text) {
+        return text != null && !text.isBlank() && !text.equalsIgnoreCase("null");
     }
 
     private static Player getOpponent(GameState gs, Player source) {
@@ -633,7 +643,8 @@ public class EffectFactory {
         Target t = e.target();
         if (t == null || t.zone() != null) return e;
         Target fromHand = new Target(t.player(), ZoneType.HAND, t.cardType(), t.max(), t.maxCost(), t.minCost(),
-                t.maxPower(), t.minPower(), t.subtype(), t.nameFilter(), t.attribute(), t.colors());
+                t.maxPower(), t.minPower(), t.subtype(), t.nameFilter(), t.attribute(), t.colors(), t.excludeName(),
+                t.rested(), t.baseCost(), t.basePower(), t.noEffect());
         return new EffectData(e.type(), e.value(), fromHand, e.subtype(), e.condition(), e.duration(), e.keyword(),
                 e.choices(), e.conditionValue());
     }

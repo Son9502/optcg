@@ -45,11 +45,13 @@ Count conditions get one too. The parser finds the kind of condition ("If you ha
 
 Keyword grants get one more. The parser reads "gains [Rush]" as a card named "Rush": a `GRANT_KEYWORD` with no keyword, which grants nothing. `KeywordClause` writes the keyword from each "gains [X]" onto the grants in order, removes a name filter that is only a keyword from `GRANT_KEYWORD` and `PREVENT_BLOCK`, and makes "This Character gains [X]" target the card itself (`THIS_CARD`). Other effects with a keyword in the name filter ("K.O. a Character with [Blocker]") mean a card that has the keyword, which a target can't express yet; the report flags them as `KEYWORD_AS_NAME`.
 
-Power limits get one too. The parser stored "with 2000 base power or less" as a count of 2000 targets with no power limit, so the effect took every Character. `PowerClause` looks at each target whose count is 100 or more, finds that number in a power phrase ("P power or less", "a power of P or more", "Q to P power", "with P power"), writes `maxPower` / `minPower`, and sets the count from the same sentence ("up to N", "N of", or 0 for all). A count it can't place, usually a "+P power" from another clause that landed in the wrong effect, is left for the report's `TARGET_COUNT`. The engine compares with current power, so "base power" is read as power for now.
+Power limits get one too. The parser stored "with 2000 base power or less" as a count of 2000 targets with no power limit, so the effect took every Character. `PowerClause` looks at each target whose count is 100 or more, finds that number in a power phrase ("P power or less", "a power of P or more", "Q to P power", "with P power"), writes `maxPower` / `minPower`, and sets the count from the same sentence ("up to N", "N of", or 0 for all). A count it can't place, usually a "+P power" from another clause that landed in the wrong effect, is left for the report's `TARGET_COUNT`. "Base power" is marked by `TargetClause`, below, so the engine compares the printed power.
 
 Costs have their own reader, `CostClause`. `Parser` takes the cost off the front of the body: "(N)" or "[N]" (DON!! to rest), "DON!! −N" (DON!! to return), each with its reminder text, then "You may X:". `CostClause` splits that at commas and "and", gives a part with no verb the verb before it ("rest 1 of your DON!! cards and this Character" is two rests), and matches each part whole against one wording per cost type. A part that matches nothing, such as a filtered cost ("trash 1 Event from your hand") or one with no cost type ("reveal …", "rest 1 of your cards"), is left out, and the report's `COST_UNREAD` names it. "Turn a Life card face-up" stands in as trashing it until it has its own cost type.
 
 Whose cards an effect takes gets a step too. The parser picks a target's player, zone and limits from anywhere near the effect: a return with no owner ("up to 1 Character") became the opponent's, a return's or place's destination ("to the owner's hand") became its zone, which the engine reads as where to take the card from, and an "if" clause's power or cost ended up on the target. `TargetClause` finds each K.O., return, place and power effect's own phrase, in order, and when an ability has as many phrases as effects of that kind it reads from each: the owner from the words before any "with …" ("your opponent's", "your", "this Character", or no owner, which is any player's: `ALL`), the zone from "from your trash" and the like (or the field), "Leader or Character", and the phrase's own power and cost limits in place of any that aren't in it. A phrase that points back ("it", "the rest") is left alone.
+
+The same step reads each target's filters, for rests, plays and "set … as active" as well: "rested", a color (not one inside a type or name, as in {Red-Haired Pirates}), "Character or Stage" (`CHARACTER_OR_STAGE`), "base cost" and "base power" (compare the printed number; without "base" the engine compares the number after changes), "no base effect" (a card with no effect text), an exact cost ("a cost of 3"), and a power or cost limit the parser lost. Filters stop at "and up to …", where a second target starts. A play keeps its player and zone. A Stage target is looked for in the Stage area.
 
 ## CardDatabase
 
@@ -127,6 +129,7 @@ mvn exec:java -Dexec.mainClass="tools.CardReadinessReport" -Dexec.args="--card O
 | DATA | `OTHER_THAN_INVERTED` | "other than [Name]" stored as a filter for only that name |
 | DATA | `UNKNOWN_NAME_FILTER` | A name filter that matches no card's name: a trigger or type ended up there |
 | DATA | `KEYWORD_AS_NAME` | A keyword ("rush", "blocker") stored as a name filter, so it looks for a card's name |
+| DATA | `FILTER_LOST` | A target filter in the text ("rested", "base cost", "base power", a color, "no base effect", "Character or Stage") that no target in the data has |
 | DATA | `TARGET_ZONE` | A return or place whose zone is where the card goes ("hand", "deck"), so the engine takes cards from there |
 | DATA | `TARGET_COUNT` | A target count of 100 or more, which no field can hold: a power or cost stored as the count |
 | DATA | `KEYWORD_MISSING` | A `GRANT_KEYWORD` with no keyword, so it grants nothing |
@@ -143,12 +146,12 @@ A card with no findings is READY. **READY means no check failed, not that the ca
 
 ### Readiness baseline
 
-Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80), costs (#81) and whose cards:
+Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80), costs (#81), whose cards (#82) and target filters:
 
 | | Baseline | Now |
 |---|---|---|
 | Checked | 2851 | 2851 |
-| READY | 1197 (42.0%) | 1566 (54.9%), with `COST_UNREAD` and `TARGET_ZONE` new (1415 before `CostClause`, 1483 before `TargetClause`) |
+| READY | 1197 (42.0%) | 1549 (54.3%), with `COST_UNREAD`, `TARGET_ZONE` and `FILTER_LOST` new (1415 before `CostClause`, 1483 before `TargetClause`, 1477 before filters) |
 | `NOT_DISPATCHED` | 804 | 528 |
 | `CONDITION_NUMBER` | 382 | 227 (two misreads the cost fix uncovered) |
 | `UNKNOWN_NAME_FILTER` | 245 | 88 |
@@ -167,6 +170,7 @@ Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the 
 | `TARGET_COUNT` | (new) | 19 (60 before `PowerClause`) |
 | `COST_UNREAD` | (new) | 233 |
 | `TARGET_ZONE` | (new) | 10 (138 before `TargetClause`) |
+| `FILTER_LOST` | (new) | 86 (215 before filters) |
 
 A card can have several findings. Update this table after each compiler or engine fix.
 
