@@ -268,6 +268,7 @@ src/
 │   │       ├── EffectLexer.java                 ← Word-level scanner; produces List<Token> from raw effect text
 │   │       ├── ParsedEffect.java                ← Intermediate structured effect record (tools pipeline only)
 │   │       ├── EffectParser.java                ← Token→ParsedEffect parser; resolveVerb, splitClauses, extractPlayer/Zone/CardType/Filters/Duration/Condition
+│   │       ├── SearchClause.java                ← After the parser: compiles "look at N cards; reveal up to M … add it to your hand; rest at the bottom" into one SEARCH_DECK with its count and filters
 │   │       ├── EffectTemplateCsvGenerator.java  ← Reads compiled JSON → Parser → generalise → split compound effects → write generic/unique CSV pair
 │   │       ├── CardChecklistCsvGenerator.java   ← Reads compiled cards → EffectLexer → collects UNKNOWN tokens → writes csv/card_checklist.csv
 │   │       ├── LexerCoverageReport.java         ← Runs EffectLexer on all CSV templates; reports fully-tokenised % and top unknown tokens
