@@ -10,6 +10,10 @@ What each finished phase delivered, and from v1 on, what each version delivers. 
 
 Mostly design and planning so far, plus one rules fix and the first step 1 groundwork.
 
+**Starter decks**
+- Two more starter decks of real cards: Red Ace and Yellow Luffy, for five in all
+- A game now uses the starter decks. `--test-decks` starts a game with the 12 made-up decks instead, which check the engine's rules. Without card data, a plain start says how to get it and points to `--test-decks`
+
 **Engine**
 - Seeded games: `GameFactory.createGame` and `createTestGame` take a seed, and `Main` accepts `--seed <number>` and prints each game's seed, so the same seed and decks deal the same cards
 - Player controller types in `engine.control`: `PlayerController`, `Decision`, `DecisionType`, `Option`, a sealed `Move`, and `PlayerView` (a per-decision snapshot without hidden information). Nothing calls them yet
