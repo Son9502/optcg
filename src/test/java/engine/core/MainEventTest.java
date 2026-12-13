@@ -142,6 +142,24 @@ class MainEventTest {
     }
 
     @Test
+    void anEffectWithNoZoneOrCardType_neverTakesTheLeader() {
+        // Compiled data often writes "trash" or "K.O." with no zone and no card type, which also means the Leader
+        b.empty(b.p1.getField(), b.p1);
+        engine.cards.effects.Target any = new engine.cards.effects.Target(engine.cards.effects.Target.TargetPlayer.SELF,
+                null, null, 1, 0, 0, 0, 0, null, null, null, null);
+        b.decider(NOBODY, NOBODY);
+
+        for (EffectType type : List.of(EffectType.TRASH, EffectType.KO, EffectType.RETURN_TO_HAND)) {
+            engine.cards.effects.EffectFactory.build(new EffectData(type, 0, any, null, null, null, null, null, 0), null)
+                    .apply(b.gs, b.p1);
+        }
+
+        assertNotNull(b.p1.getLeader());
+        assertFalse(b.p1.getTrash().contains(b.p1.getLeader()));
+        assertFalse(b.p1.getHand().contains(b.p1.getLeader()));
+    }
+
+    @Test
     void activateThisCardsMain_runsTheCardsOwnMain() {
         EffectData activateMain = new EffectData(EffectType.ACTIVATE_MAIN, 0, null, null, null, null, null, null, 0);
         Card ev = event(ability(Trigger.MAIN, List.of(), draw(2)), ability(Trigger.TRIGGER, List.of(), activateMain));
