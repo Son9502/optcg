@@ -99,6 +99,8 @@ public final class CardReadinessReport {
         SEARCH_FILTER(Kind.DATA, "a search lost its type or cost filter"),
         OTHER_THAN_INVERTED(Kind.DATA, "\"other than [Name]\" stored as a filter for that name"),
         UNKNOWN_NAME_FILTER(Kind.DATA, "a name filter that matches no card's name"),
+        KEYWORD_AS_NAME(Kind.DATA, "a keyword stored as a name filter, so it looks for a card's name"),
+        KEYWORD_MISSING(Kind.DATA, "a keyword grant with no keyword, so it grants nothing"),
         CONDITION_NUMBER(Kind.DATA, "a count condition with no number, so it's always true"),
         POWER_SIGN(Kind.DATA, "a power reduction stored as a boost"),
         COST_MISSING(Kind.DATA, "a cost in the text is missing from the data"),
@@ -211,8 +213,16 @@ public final class CardReadinessReport {
             String f = filter.toLowerCase(Locale.ROOT).trim();
             if (excluded.contains(f)) {
                 add(found, card, Check.OTHER_THAN_INVERTED, e.type() + " keeps only [" + filter + "]");
+            } else if (KeywordClause.keywordOf(f) != null) {
+                add(found, card, Check.KEYWORD_AS_NAME, e.type() + " name filter \"" + filter + "\"");
             } else if (cardNames.stream().noneMatch(name -> name.contains(f))) {
                 add(found, card, Check.UNKNOWN_NAME_FILTER, e.type() + " name filter \"" + filter + "\"");
+            }
+        }
+
+        for (EffectData e : effects) {
+            if (e.type() == EffectType.GRANT_KEYWORD && e.keyword() == null) {
+                add(found, card, Check.KEYWORD_MISSING, "GRANT_KEYWORD");
             }
         }
 
