@@ -11,6 +11,8 @@ What each finished phase delivered, and from v1 on, what each version delivers. 
 Mostly design and planning so far, plus one rules fix and the first step 1 groundwork.
 
 **Engine**
+- Five starter decks of real cards: Blue Yellow Nami, Green Zoro, Red Ace, Red Luffy and Yellow Luffy (Red Ace and Yellow Luffy are new)
+- A game now uses the starter decks. `--test-decks` starts a game with the 12 made-up decks instead, which check the engine's rules. Without card data, a plain start says how to get it and points to `--test-decks`
 - Seeded games: `GameFactory.createGame` and `createTestGame` take a seed, and `Main` accepts `--seed <number>` and prints each game's seed, so the same seed and decks deal the same cards
 - Player controller types in `engine.control`: `PlayerController`, `Decision`, `DecisionType`, `Option`, a sealed `Move`, and `PlayerView` (a per-decision snapshot without hidden information). Nothing calls them yet
 - Every card gets a per-game `instanceId`, assigned by `GameState` at game creation (same decks, same ids, whatever the seed), with `getCardByInstanceId` to look one up. Moves name cards by it
@@ -65,6 +67,7 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 - [ARCHITECTURE.md](ARCHITECTURE.md): the system described as roles (librarian, referee, decider, players, evaluator, CPU, advisor, recorder), with what each must not do; a table of where each trigger is dispatched
 
 **Planning**
+- [Starter deck audit](documentation/planning/starter-deck-audit.md): every card in the five starter decks checked against its text. 26 of 74 play as written; the other 48 are grouped into engine and compiler fixes, in order. `MVP.md` brought up to date: steps 1–3 done, steps 4–5 in progress
 - Custom decks are part of the MVP (item 11, work-order step 13): deck lists in `~/.optcg/decks/`, checked by one `DeckValidator` that the deck menu and a `deck-check` command share, with a warning for cards the engine doesn't fully support. A `deck` command for building lists is a stretch goal; the interactive `DeckEditor` is planned for v1.5. [ARCHITECTURE.md](ARCHITECTURE.md#deck-lists) describes the new registrar role. v3 renamed "Deck rating & online play"
 - The game screen and advisor questions are part of the MVP: a board drawn from the player's view, a log and an advisor region, stacked in 80 columns (item 12, step 14), and an advisor that answers `suggest`, `why`, `compare`, `explain` and `what if` (item 7). Side-by-side panels and tmux are out of scope; free-form LLM chat with the advisor is after v1 and not yet scheduled
 - [MVP.md](MVP.md): an assessment of what works today, the known engine gaps, and a step-by-step work order. A guide for each starter-deck leader is now part of the MVP. Mentions of later versions removed, so the MVP stands on its own.

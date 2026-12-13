@@ -44,7 +44,8 @@ The full list, phase by phase, is in [CHANGELOG.md](CHANGELOG.md).
 git clone https://github.com/Son9502/optcg.git
 cd optcg
 mvn compile
-mvn exec:java -Dexec.mainClass="engine.Main"   # play a two-player local game in the terminal
+mvn exec:java -Dexec.mainClass="engine.Main"                                # a two-player game with the starter decks (real cards)
+mvn exec:java -Dexec.mainClass="engine.Main" -Dexec.args="--test-decks"     # the made-up test decks, for checking the rules
 mvn test                                        # run the test suite
 ```
 
@@ -52,7 +53,7 @@ In a game, your main phase is a short menu: Play a card, Give DON!!, Attack, Act
 
 Each game prints its seed. To replay the same shuffles, pass it back: `mvn exec:java -Dexec.mainClass="engine.Main" -Dexec.args="--seed 42"`. Include the seed when you report a bug. Add `--fast` to skip the one-second pause after each automatic phase, which helps with piped input and replays: `-Dexec.args="--seed 42 --fast"`.
 
-Or run `engine.Main` from your IDE. Decks 1–12 are synthetic decks built in code, so no card data is needed to play them. Decks 13–15 are the preset decks of real cards in [`decks/preset/`](decks/preset) (Red Luffy, Green Zoro, Blue Yellow Nami), stored as card IDs only; they appear in the menu once you've built the card data below.
+Or run `engine.Main` from your IDE. A game uses the five starter decks in [`decks/preset/`](decks/preset) (Blue Yellow Nami, Green Zoro, Red Ace, Red Luffy, Yellow Luffy). They're real cards, stored as card IDs only, so they need the card data below. Without it, `--test-decks` plays the 12 made-up decks built in code: they need no card data and exist to check the engine's rules, not to teach the game.
 
 To work with real card data, run the scraper and compiler. The output is gitignored and stays on your machine; see [documentation/card-pipeline.md](documentation/card-pipeline.md).
 

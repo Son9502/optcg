@@ -16,13 +16,16 @@ import java.util.OptionalLong;
 import java.util.Random;
 
 public class Main {
+
+    static final String USAGE = "Usage: Main [--test-decks] [--seed <number>] [--fast]";
+
     public static void main(String[] args) {
         long seed;
         try {
             seed = seedFromArgs(args).orElseGet(() -> new Random().nextLong());
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
-            System.err.println("Usage: Main [--seed <number>] [--fast]");
+            System.err.println(USAGE);
             System.exit(2);
             return;
         }
@@ -30,7 +33,10 @@ public class Main {
         // The only reader on System.in: everything that asks the player something gets this one
         InputHandler input = new InputHandler(System.in, System.out);
         try {
-            play(input, seed, fastFromArgs(args));
+            boolean started = testDecksFromArgs(args)
+                    ? playTestDecks(input, seed, fastFromArgs(args))
+                    : playStarterDecks(input, seed, fastFromArgs(args));
+            if (!started) System.exit(1);
         } catch (InputHandler.InputEndedException e) {
             System.out.println();
             System.out.println("Input ended, so the game stopped.");
@@ -38,46 +44,73 @@ public class Main {
         }
     }
 
-    private static void play(InputHandler input, long seed, boolean fast) {
-        System.out.println("=== One Piece TCG ===");
+    /**
+     * A game between the 12 built-in test decks. They aren't real cards: they exist to
+     * check the engine's rules, with simple made-up effects.
+     */
+    private static boolean playTestDecks(InputHandler input, long seed, boolean fast) {
+        System.out.println("=== One Piece TCG: test decks (made-up cards for checking the rules) ===");
         System.out.println("Select a deck:");
-        for (int i = 0; i < GameFactory.DECK_NAMES.length; i++) {
-            System.out.println("  " + GameFactory.DECK_NAMES[i]); // names already carry their number
+        for (String name : GameFactory.DECK_NAMES) {
+            System.out.println("  " + name); // names already carry their number
         }
-        int builtIn = GameFactory.DECK_NAMES.length;
-
-        // The preset decks are real cards, so they need the compiled card data, which isn't in the repo
-        List<DeckList> presets = hasCardData() ? DeckListReader.readAll(ProjectPaths.presetDecks()) : List.of();
-        for (int i = 0; i < presets.size(); i++) {
-            System.out.printf("  %2d. %s (real cards)%n", builtIn + i + 1, presets.get(i).name());
-        }
-        if (!hasCardData() && !DeckListReader.readAll(ProjectPaths.presetDecks()).isEmpty()) {
-            System.out.println("  (The preset decks of real cards need the card data: see documentation/card-pipeline.md)");
-        }
-
-        int decks = builtIn + presets.size();
+        int decks = GameFactory.DECK_NAMES.length;
         int p1 = input.readInt("Player 1 deck (1-" + decks + "): ", 1, decks);
         int p2 = input.readInt("Player 2 deck (1-" + decks + "): ", 1, decks);
-
-        CardDatabase cards = p1 > builtIn || p2 > builtIn ? new CardDatabase() : null;
-        GameState gameState = GameFactory.createGame(choice(p1, builtIn, presets, cards),
-                choice(p2, builtIn, presets, cards), seed);
-        // Printed so a bug report can name the seed: the same seed, decks and choices replay the game
-        System.out.println("Game seed: " + seed + " (replay the same shuffles with --seed " + seed + ")");
-        GameEngine engine = new GameEngine(gameState, input,
-                fast ? 0 : CliController.DEFAULT_AUTO_PHASE_DELAY_MS);
-        engine.run();
+        run(input, GameFactory.createGame(new DeckChoice.BuiltIn(p1 - 1), new DeckChoice.BuiltIn(p2 - 1), seed), seed, fast);
+        return true;
     }
 
-    /** Menu number {@code n} (1-based) as a deck: built-in decks first, then the presets. */
-    private static DeckChoice choice(int n, int builtIn, List<DeckList> presets, CardDatabase cards) {
-        return n <= builtIn ? new DeckChoice.BuiltIn(n - 1) : new DeckChoice.Listed(presets.get(n - builtIn - 1), cards);
+    /**
+     * A game between the starter decks: real cards, read from {@code decks/preset} and
+     * dealt from the compiled card data.
+     *
+     * @return false, with a message, if there is no card data or no starter deck
+     */
+    private static boolean playStarterDecks(InputHandler input, long seed, boolean fast) {
+        if (!hasCardData()) {
+            System.out.println("The starter decks are real cards, so they need the card data, which isn't in the repo.");
+            System.out.println("See documentation/card-pipeline.md to fetch and compile it, or start with --test-decks");
+            System.out.println("for the made-up decks that check the rules.");
+            return false;
+        }
+        List<DeckList> starters = DeckListReader.readAll(ProjectPaths.presetDecks());
+        if (starters.isEmpty()) {
+            System.out.println("No starter decks in " + ProjectPaths.presetDecks() + ".");
+            return false;
+        }
+        System.out.println("=== One Piece TCG ===");
+        System.out.println("Select a deck:");
+        for (int i = 0; i < starters.size(); i++) {
+            System.out.printf("  %2d. %s%n", i + 1, starters.get(i).name());
+        }
+        int decks = starters.size();
+        int p1 = input.readInt("Player 1 deck (1-" + decks + "): ", 1, decks);
+        int p2 = input.readInt("Player 2 deck (1-" + decks + "): ", 1, decks);
+        CardDatabase cards = new CardDatabase();
+        run(input, GameFactory.createGame(new DeckChoice.Listed(starters.get(p1 - 1), cards),
+                new DeckChoice.Listed(starters.get(p2 - 1), cards), seed), seed, fast);
+        return true;
+    }
+
+    private static void run(InputHandler input, GameState gameState, long seed, boolean fast) {
+        // Printed so a bug report can name the seed: the same seed, decks and choices replay the game
+        System.out.println("Game seed: " + seed + " (replay the same shuffles with --seed " + seed + ")");
+        new GameEngine(gameState, input, fast ? 0 : CliController.DEFAULT_AUTO_PHASE_DELAY_MS).run();
     }
 
     /** Whether the compiled card data is on this machine (the card scraper and compiler have been run). */
     private static boolean hasCardData() {
         File[] sets = ProjectPaths.compiledData().resolve("sets").toFile().listFiles((d, name) -> name.endsWith(".json"));
         return sets != null && sets.length > 0;
+    }
+
+    /** Whether {@code --test-decks} was given: the made-up decks that check the rules, instead of the starters. */
+    static boolean testDecksFromArgs(String[] args) {
+        for (String arg : args) {
+            if (arg.equals("--test-decks")) return true;
+        }
+        return false;
     }
 
     /** Whether {@code --fast} was given: no pause after automatic phases, for piped input and replays. */
