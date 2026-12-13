@@ -62,6 +62,7 @@ The game runs without card data (it uses synthetic decks), but most parser and c
 mvn exec:java -Dexec.mainClass="tools.CardScraper"
 mvn exec:java -Dexec.mainClass="tools.CardCompiler"
 mvn exec:java -Dexec.mainClass="tools.CardCompatibilityReport"   # writes csv/card_compatibility_report.csv
+mvn exec:java -Dexec.mainClass="tools.CardReadinessReport"       # writes csv/card_readiness_report.csv
 ```
 
 The [card pipeline doc](documentation/card-pipeline.md) explains each step and what each report flag means. [ARCHITECTURE.md](ARCHITECTURE.md) explains how `tools/` and `engine/` fit together. Read it before changing anything that crosses the compiled-JSON boundary between them.
@@ -101,7 +102,7 @@ Tests must give the same result on every run. Anything random in the engine goes
 
 1. Fork the repo and create a branch from `main` (`fix/op05-091-on-play`, `parser/unknown-token-treat`, and so on).
 2. Keep each PR to one change. A parser fix and a refactor go in separate PRs.
-3. Run `mvn test`. If you touched `tools/`, re-run `CardCompiler` and `CardCompatibilityReport` and put the before/after counts in the PR description.
+3. Run `mvn test`. If you touched `tools/`, re-run `CardCompiler`, `CardCompatibilityReport` and `CardReadinessReport`, and put the before/after counts in the PR description.
 4. Write the commit message as `type: what changed`, e.g. `fix: dispatch ON_BLOCK after a Blocker is declared` or `docs: fix broken link in card-pipeline.md`.
 5. Open the PR and link the issue it closes.
 

@@ -54,6 +54,9 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 - `DON_REST` costs ("rest N of your DON!!") now rest active, unattached DON!! from the cost area. Before, they looked for DON!! on the field, where none are ever placed, so those abilities could never be activated. A `DON` and a `DON_REST` cost on the same ability can no longer count the same DON!! twice (#39)
 - `CardCompatibilityReport`: `COMPOUND_COST` is now informational and no longer makes a card fail, since compound costs are paid all-or-nothing (#39). Baseline in [card-pipeline.md](documentation/card-pipeline.md#current-baseline) updated: 2246 of 2851 cards pass (78.8%)
 
+**Tools**
+- `CardReadinessReport`: checks each card's compiled abilities against its text (search counts and filters, "other than" names, name filters, condition numbers, costs, triggers, stray ADD_DON), flags triggers the engine never fires, and resolves each card in a test game to catch crashes and lost cards. `--deck` and `--card` print findings card by card. Baseline in [card-pipeline.md](documentation/card-pipeline.md#readiness-baseline): 1197 of 2851 cards READY
+
 **Design**
 - Player controller layer designed ([controller-layer.md](documentation/planning/controller-layer.md)): one `PlayerController` interface for every player, engine-built legal-move lists, `PlayerView` for hidden information, and a decision log that replays games exactly
 - [ARCHITECTURE.md](ARCHITECTURE.md): the system described as roles (librarian, referee, decider, players, evaluator, CPU, advisor, recorder), with what each must not do; a table of where each trigger is dispatched
