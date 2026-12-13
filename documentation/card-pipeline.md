@@ -14,6 +14,7 @@ CardScraper ──► raw/data/ ──► CardCompiler ──► compiled/data/ 
 mvn exec:java -Dexec.mainClass="tools.CardScraper"             # 1. fetch raw JSON into src/main/resources/raw/data/
 mvn exec:java -Dexec.mainClass="tools.CardCompiler"            # 2. compile into src/main/resources/compiled/data/
 mvn exec:java -Dexec.mainClass="tools.CardCompatibilityReport" # 3. check coverage; writes csv/card_compatibility_report.csv
+mvn exec:java -Dexec.mainClass="tools.CardReadinessReport"     # 4. check the data against the text and play each card; writes csv/card_readiness_report.csv
 ```
 
 Every path above is relative to the project root, wherever you run from: `ProjectPaths` walks up from the current folder to this project's `pom.xml`. Run from outside the project (the folder above it, for example) and a tool stops with a message, instead of writing a second `csv/` or reading another copy of the card data.
@@ -87,6 +88,65 @@ Reclassifying `COMPOUND_COST` moved four cards with no other flags (`EB02-060`, 
 Update this table after each rescrape or parser change. Which of these gaps the MVP has to close is in [MVP.md](../MVP.md#engine-gaps).
 
 **If the numbers look implausibly low** (for example, only a few hundred cards analyzed), regenerate `compiled/` with `CardCompiler` before trusting them. `compiled/` is gitignored and can go stale against the current schema. It has happened once already: a stale cache still used the old singular `"cost"` field instead of `"costs"`, so `CardDatabase` silently skipped most cards on load. The 1903/82% figure in `DEVLOG.md` is a real snapshot from Phase 2, measured with an older, looser version of the report.
+
+## CardReadinessReport
+
+`CardCompatibilityReport` checks that each card uses only building blocks the engine knows. `CardReadinessReport` checks whether those blocks say what the card says, and whether the card resolves in a game:
+
+1. **Data checks.** It reads the card text a second, independent way, with a few narrow patterns, and compares it with the compiled abilities. For example, "look at 4 cards" needs a `SEARCH_DECK` with value 4.
+2. **Engine check.** It flags abilities whose trigger the engine never fires.
+3. **Play check.** It puts a copy of the card on the field of a real game between two built-in decks, resolves every ability the engine fires with random choices (costs aren't paid), and flags an error or a change in the number of cards.
+
+```bash
+mvn exec:java -Dexec.mainClass="tools.CardReadinessReport"                                          # every card
+mvn exec:java -Dexec.mainClass="tools.CardReadinessReport" -Dexec.args="--deck decks/preset/red_Luffy.json"  # one deck, card by card
+mvn exec:java -Dexec.mainClass="tools.CardReadinessReport" -Dexec.args="--card OP11-048"            # one card
+```
+
+`--deck` and `--card` can be repeated. The CSV has card IDs, names and findings, never card text. Each finding's kind says who fixes it:
+
+| Kind | Check | Meaning |
+|---|---|---|
+| DATA | `LOAD_FAILED` | The compiled entry can't be read (another entry with the same ID may still load) |
+| DATA | `TRIGGER_MISSING` | The text has a trigger, such as `[On K.O.]`, with no ability for it |
+| DATA | `EMPTY_ABILITY` | An ability with no effects |
+| DATA | `SEARCH_COUNT` | "Look at N cards" stored without N, so the engine looks at the whole deck |
+| DATA | `SEARCH_FILTER` | The search lost its type or cost filter |
+| DATA | `OTHER_THAN_INVERTED` | "other than [Name]" stored as a filter for only that name |
+| DATA | `UNKNOWN_NAME_FILTER` | A name filter that matches no card's name: a keyword, trigger or type ended up there |
+| DATA | `CONDITION_NUMBER` | A count condition with no number, so it's always true |
+| DATA | `POWER_SIGN` | A power reduction stored as a boost |
+| DATA | `COST_MISSING` | "You may trash N cards from your hand:" or "You may rest N of your DON!!" with no cost in the data |
+| DATA | `STRAY_ADD_DON` | An `ADD_DON` effect when the text never mentions the DON!! deck |
+| ENGINE | `NOT_DISPATCHED` | An ability whose trigger the engine never fires (`[Main]`, `[On Block]`, `[On Your Opponent's Attack]`, passives) |
+| PLAY | `CRASHES` | Resolving the card threw an error |
+| PLAY | `CARDS_LOST` | Resolving the card changed the number of cards in the game |
+
+A card with no findings is READY. **READY means no check failed, not that the card is proven right**: the patterns cover common wording only, and the play check finds crashes and lost cards, not wrong outcomes.
+
+### Readiness baseline
+
+Measured 2026-12-12 on `main`, before any compiler fix:
+
+| | Cards |
+|---|---|
+| Checked | 2851 |
+| READY | 1197 (42.0%) |
+| `NOT_DISPATCHED` | 804 |
+| `CONDITION_NUMBER` | 382 |
+| `UNKNOWN_NAME_FILTER` | 245 |
+| `STRAY_ADD_DON` | 241 |
+| `SEARCH_COUNT` | 233 |
+| `LOAD_FAILED` | 203 (all have another entry with the same ID that loads) |
+| `EMPTY_ABILITY` | 199 |
+| `CRASHES` | 183 (181 are a target with no player, #69) |
+| `COST_MISSING` | 147 |
+| `SEARCH_FILTER` | 110 |
+| `TRIGGER_MISSING` | 74 |
+| `OTHER_THAN_INVERTED` | 61 |
+| `CARDS_LOST` | 8 (a `TRASH` with no zone can trash your Leader) |
+
+A card can have several findings. Update this table after each compiler or engine fix.
 
 ## CsvGenerator
 
