@@ -1,0 +1,92 @@
+# Starter deck audit
+
+MVP step 3 asks for every starter deck card to be checked and each gap written down. Step 4 closes the gaps. This is that list. It names cards by ID and describes mechanics in our own words, never card text.
+
+**Decks** (in [`decks/preset/`](../../decks/preset)): Blue Yellow Nami (OP11-041), Green Zoro (OP12-020), Red Ace (OP16-001), Red Luffy (ST21-001), Yellow Luffy (OP15-098). 74 different cards.
+
+**How it was checked** (2026-12-12):
+1. `CardReadinessReport` (#72) ran on the five decks, with the search fix (#73) applied. It found 36 cards with findings.
+2. Every card's compiled abilities were read against its text by hand. This found more cards that the report calls READY. The report's patterns don't yet catch a keyword stored as a name filter, a power limit stored as a target count, a dropped reveal cost, or a lost minus sign. Those are listed under [Report gaps](#report-gaps) so the report can learn them.
+
+**Result:** 26 cards play as written once #73 is merged, and the other 48 need work. **All five Leaders need work.**
+
+## Cards that play as written
+
+- **No effect text, or only a keyword the engine handles** (17): OP05-108, OP05-113, OP10-013, OP11-003, OP11-052, OP11-053, OP11-105, OP12-002, OP12-023, OP12-025, OP12-032, OP12-103, OP15-107, OP16-004, OP16-016, ST21-008, OP11-016
+- **With effects** (9): OP01-016, OP05-117, OP11-048, OP15-108 (searches, after #73), OP15-109, P-069, ST21-014, ST21-010, OP16-021's [Activate: Main] (its search needs #73 too)
+
+## Work, grouped by fix
+
+Each group is one fix that serves several cards:
+- **Engine:** the engine doesn't have the mechanic.
+- **Compiler:** `tools/` writes the wrong data. A compiler fix also fixes cards outside the starter decks.
+- **Per-card:** anything left after the groups, written as hand-written ability data keyed by card ID, which the compiler uses instead of what it parsed.
+
+### Engine
+
+| # | Mechanic | Cards | Notes |
+|---|---|---|---|
+| E1 | **`[Main]` on Events** is never fired (#22) | OP05-116, OP06-018, OP10-019, OP11-060, OP11-114, OP12-038, OP12-039, ST21-017 | 8 of the 10 Events in the decks. The biggest single gap |
+| E2 | **"[Trigger] Activate this card's [Main]"** compiles to a wrong effect | OP05-116, OP11-060, ST21-017 | Needs E1 |
+| E3 | **Always-on effects** (passives) are never applied: power, keywords, restrictions | OP10-011, OP16-003, ST21-015, OP11-058, OP12-036, EB02-019 | Power on the opponent's turn; a Leader gaining Double Attack and power; Rush with DON!! attached; can't attack with a big hand; can't be played by effects or K.O.'d by some attackers; can attack Characters the turn it's played |
+| E4 | **Cost reduction in hand** | OP16-005, OP16-015, OP15-102 | Part of E3, read when deciding what a player can afford |
+| E5 | **`[On Your Opponent's Attack]`** is never fired (#23) | OP11-041 (Leader), OP16-015 | |
+| E6 | **Replacement effects** ("would be removed or K.O.'d … instead") | OP15-098 (Leader), OP16-014, OP12-027, OP11-051 | A check before removal or K.O. that asks the field for a replacement |
+| E7 | **Abilities timed by an event, with no trigger bracket** | OP11-041 (Leader: when a Life card is removed), ST15-003 (when K.O.'d by an effect on the opponent's turn) | New trigger points |
+| E8 | **Revealing cards from your hand as a cost** | OP16-002, OP16-003, OP16-007, OP16-010, OP16-011 | Red Ace's main engine. A new cost type |
+| E9 | **Restrictions that last the turn** | OP12-020 (Leader), OP10-030, ST21-003 | Can't attack some Characters; no more DON!! from Character effects; the selected attacker can't be blocked. Checked by `LegalMoves` |
+| E10 | **A bound that comes from the game**: "a cost up to the opponent's Life count" | OP15-102, OP05-116 | Computed when the effect resolves |
+| E11 | **Base power becomes N** | OP16-015 | A new effect type |
+| E12 | **Turning a Life card face-up as a cost** | OP15-114 | Compiled as "trash a Life card" |
+| E13 | **A TRASH with no zone can trash your Leader** | none in the decks; 8 cards in the database | A bug found by the report's play check |
+
+### Compiler
+
+| # | Problem | Cards |
+|---|---|---|
+| C1 | **Condition numbers missing**: "if you have N or less …" is stored with no N, so it's always true | EB02-019, EB02-022, OP09-005, OP09-107, OP11-051, OP11-114, OP12-020, OP12-027, OP16-014, OP16-015, P-053, OP15-103 |
+| C2 | **Keyword grants stored as a name filter** ("Rush", "Double Attack") | OP16-001 (Leader), OP16-003, ST21-015 |
+| C3 | **A power limit stored as a target count**: "2000 base power or less" became "up to 2000 targets" | OP16-010, OP16-011, OP11-051 |
+| C4 | **"other than [Name]" outside searches** stored as a filter for only that name | ST21-015 |
+| C5 | **Costs dropped**: "you may trash 1 card from your hand:", "rest this Character" | OP11-041 (Leader), OP11-118, OP15-113, OP12-028 |
+| C6 | **A second trigger lost** when a card has two | EB01-012 ([When Attacking]), OP06-036 ([On K.O.]; its K.O. also has a name filter that matches nothing, so it never hits) |
+| C7 | **Whose cards**: "your" read as the opponent's, or "any" read as one player's | OP11-056, P-056, OP11-118, OP06-018, ST21-017 |
+| C8 | **Filters lost**: rested, base cost, color, "Character or Stage", "no base effect" | OP06-036, OP11-056, OP12-029, OP12-038, OP09-107, OP15-106, EB02-022 |
+| C9 | **Searches in other wordings**: search and play, an attribute filter | OP11-051, OP12-028 |
+| C10 | **The minus sign lost in the scraped text** (a scraper problem, not the parser) | OP15-114 (gives the opponent's Characters +2000), ST21-017 (+5000) |
+| C11 | **Wrong zone or target** | OP15-103 ("play this card"), OP15-102 (rest), OP12-031 (DON!! to a named Leader) |
+| C12 | **Counts**: gives 1 DON!! instead of up to 2, and allows the Leader | ST21-001 (Leader) |
+| C13 | **Stats swapped in the data**: power holds a type | OP12-028 |
+
+Five cards also have one compiled entry that fails to load (EB01-012, OP05-117, OP09-005, OP12-028, OP12-036). Another printing with the same ID loads, so the game has each card. They're worth fixing with C13, but they don't change play.
+
+## Leaders
+
+| Leader | Deck | Needs |
+|---|---|---|
+| OP11-041 | Blue Yellow Nami | E5, E7, C5 |
+| OP12-020 | Green Zoro | E9, C1 |
+| OP16-001 | Red Ace | C2 |
+| ST21-001 | Red Luffy | C12 |
+| OP15-098 | Yellow Luffy | E6 |
+
+## Report gaps
+
+Checks to add to `CardReadinessReport`, so that READY can be trusted for the starter decks:
+
+- a keyword ("rush", "double attack", "blocker") in a name filter, matched as a whole word
+- a target count larger than any field can hold (a power or cost value stored as a count)
+- "you may reveal N … from your hand:" with no reveal cost
+- a power reduction stored as a boost when the text lost its minus sign (needs C10's scraper fix to see the sign)
+
+## Order
+
+1. **E1 + E2:** `[Main]` on Events. 8 cards, plus 3 triggers.
+2. **C1, C2, C3, C5, C7, C8:** compiler fixes that each touch several starter cards.
+3. **E3 + E4:** always-on effects and cost reduction.
+4. **E5, E7, E8:** new trigger points and the reveal cost.
+5. **E6:** replacement effects.
+6. **E9–E13, C4, C6, C9–C13,** then per-card fixes for anything left.
+7. **Guards:** a test that fails if any starter card has a report finding, and a scripted test that plays each starter card at least once (the MVP's done-check).
+
+Re-run this audit after each step and update the counts above.

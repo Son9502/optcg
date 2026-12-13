@@ -15,10 +15,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class DeckListReaderTest {
 
     @Test
-    void thePresetDecks_areThreeListsOf50CardsAndALeader() {
+    void theStarterDecks_areFiveListsOf50CardsAndALeader() {
         List<DeckList> presets = DeckListReader.readAll(ProjectPaths.presetDecks());
 
-        assertEquals(List.of("Blue Yellow Nami", "Green Zoro", "Red Luffy"), presets.stream().map(DeckList::name).toList());
+        assertEquals(List.of("Blue Yellow Nami", "Green Zoro", "Red Ace", "Red Luffy", "Yellow Luffy"), presets.stream().map(DeckList::name).toList());
         for (DeckList deck : presets) {
             assertEquals(50, deck.size(), deck.name());
             assertFalse(deck.leaderId().isBlank(), deck.name());

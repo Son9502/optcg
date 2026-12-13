@@ -11,6 +11,8 @@ What each finished phase delivered, and from v1 on, what each version delivers. 
 Mostly design and planning so far, plus one rules fix and the first step 1 groundwork.
 
 **Engine**
+- Five starter decks of real cards: Blue Yellow Nami, Green Zoro, Red Ace, Red Luffy and Yellow Luffy (Red Ace and Yellow Luffy are new)
+- A game now uses the starter decks. `--test-decks` starts a game with the 12 made-up decks instead, which check the engine's rules. Without card data, a plain start says how to get it and points to `--test-decks`
 - Seeded games: `GameFactory.createGame` and `createTestGame` take a seed, and `Main` accepts `--seed <number>` and prints each game's seed, so the same seed and decks deal the same cards
 - Player controller types in `engine.control`: `PlayerController`, `Decision`, `DecisionType`, `Option`, a sealed `Move`, and `PlayerView` (a per-decision snapshot without hidden information). Nothing calls them yet
 - Every card gets a per-game `instanceId`, assigned by `GameState` at game creation (same decks, same ids, whatever the seed), with `getCardByInstanceId` to look one up. Moves name cards by it
@@ -43,8 +45,12 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 - `Decider`, the only caller of `PlayerController.choose`: it asks the decision's chooser with their own `PlayerView` and rejects an answer that isn't an option. `ScriptedController` plays a list of moves and fails loudly on one that isn't offered
 - The mulligan is the first decision asked through `Decider`: `GameEngine` takes a controller for each player, and scripted players can start a game with no input. At the terminal it is now a numbered choice (1 keep, 2 mulligan) instead of y/n
 - The 1 s pause after automatic phases moved from `GameEngine` into `CliController` (`pauseAfterAutomaticPhase`, delay configurable, 0 for none), so rules code never sleeps
+- New command `l` at every question: both Leaders with their text, power, life and attached DON!!, without opening either field
 
 **Fixes**
+- Deck searches ("look at N cards; reveal up to M … and add it to your hand") looked at the whole deck, ignored their filters and gave a DON!! card besides: the parser lost N and read "add" as ADD_DON. A new compiler step, `SearchClause`, writes N, M and the filters onto one `SEARCH_DECK`. The rest now go to the bottom of the deck, as the cards say (they went back on top). Readiness: `SEARCH_COUNT` 233 → 75 cards, `SEARCH_FILTER` 110 → 23, `STRAY_ADD_DON` 241 → 86, READY 1197 → 1290
+- Type filters with more than one word ("Straw Hat Crew") never matched, because card types were split on spaces. They now match the whole phrase, and `"A|B"` matches either
+- "other than [Name]" in a search is now an exclusion (`Target.excludeName`), not a filter for only that name
 - Effect targets with no player in the compiled data (405 cards, #69) crashed the game; they now mean the effect controller's own cards, since card text names the opponent whenever it means them. Found by the first random games with real cards: 75 of 180 crashed
 - A "play a card" effect with no zone in the compiled data played from the field, so a card could play itself and loop until the stack ran out. It now plays from the hand, and `playCardFree` refuses a card that is already in play
 - The built-in decks gave each copy of a card its own card ID, so the main phase offered "Play X" once per copy. Copies now share one ID, as real cards do
@@ -56,11 +62,15 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 - `DON_REST` costs ("rest N of your DON!!") now rest active, unattached DON!! from the cost area. Before, they looked for DON!! on the field, where none are ever placed, so those abilities could never be activated. A `DON` and a `DON_REST` cost on the same ability can no longer count the same DON!! twice (#39)
 - `CardCompatibilityReport`: `COMPOUND_COST` is now informational and no longer makes a card fail, since compound costs are paid all-or-nothing (#39). Baseline in [card-pipeline.md](documentation/card-pipeline.md#current-baseline) updated: 2246 of 2851 cards pass (78.8%)
 
+**Tools**
+- `CardReadinessReport`: checks each card's compiled abilities against its text (search counts and filters, "other than" names, name filters, condition numbers, costs, triggers, stray ADD_DON), flags triggers the engine never fires, and resolves each card in a test game to catch crashes and lost cards. `--deck` and `--card` print findings card by card. Baseline in [card-pipeline.md](documentation/card-pipeline.md#readiness-baseline): 1197 of 2851 cards READY
+
 **Design**
 - Player controller layer designed ([controller-layer.md](documentation/planning/controller-layer.md)): one `PlayerController` interface for every player, engine-built legal-move lists, `PlayerView` for hidden information, and a decision log that replays games exactly
 - [ARCHITECTURE.md](ARCHITECTURE.md): the system described as roles (librarian, referee, decider, players, evaluator, CPU, advisor, recorder), with what each must not do; a table of where each trigger is dispatched
 
 **Planning**
+- [Starter deck audit](documentation/planning/starter-deck-audit.md): every card in the five starter decks checked against its text. 26 of 74 play as written; the other 48 are grouped into engine and compiler fixes, in order. `MVP.md` brought up to date: steps 1–3 done, steps 4–5 in progress
 - Custom decks are part of the MVP (item 11, work-order step 13): deck lists in `~/.optcg/decks/`, checked by one `DeckValidator` that the deck menu and a `deck-check` command share, with a warning for cards the engine doesn't fully support. A `deck` command for building lists is a stretch goal; the interactive `DeckEditor` is planned for v1.5. [ARCHITECTURE.md](ARCHITECTURE.md#deck-lists) describes the new registrar role. v3 renamed "Deck rating & online play"
 - The game screen and advisor questions are part of the MVP: a board drawn from the player's view, a log and an advisor region, stacked in 80 columns (item 12, step 14), and an advisor that answers `suggest`, `why`, `compare`, `explain` and `what if` (item 7). Side-by-side panels and tmux are out of scope; free-form LLM chat with the advisor is after v1 and not yet scheduled
 - [MVP.md](MVP.md): an assessment of what works today, the known engine gaps, and a step-by-step work order. A guide for each starter-deck leader is now part of the MVP. Mentions of later versions removed, so the MVP stands on its own.

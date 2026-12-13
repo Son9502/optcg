@@ -28,7 +28,14 @@ class MainTest {
     }
 
     @Test
-    void fastFromArgs_isOnlyTrueWhenGiven() {
+    void testDecksFromArgs_isOnlyTrueWhenGiven() {
+        assertFalse(Main.testDecksFromArgs(new String[0]));
+        assertFalse(Main.testDecksFromArgs(new String[] {"--fast"}));
+        assertTrue(Main.testDecksFromArgs(new String[] {"--seed", "4", "--test-decks"}));
+    }
+
+    @Test
+        void fastFromArgs_isOnlyTrueWhenGiven() {
         assertFalse(Main.fastFromArgs(new String[0]));
         assertTrue(Main.fastFromArgs(new String[] {"--fast"}));
         assertTrue(Main.fastFromArgs(new String[] {"--seed", "4", "--fast"}));

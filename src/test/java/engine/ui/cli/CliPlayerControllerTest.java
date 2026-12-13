@@ -171,4 +171,24 @@ class CliPlayerControllerTest {
         assertTrue(printed.contains("Your trash: empty"));
         assertTrue(printed.contains("There's no entry 9."));
     }
+
+    @Test
+    void leaders_showBothLeadersWithLife_withoutOpeningTheField() {
+        engine.core.GameState game = engine.setup.GameFactory.createGame(0, 1, 3L);
+        new engine.setup.GameSetup(game).initializeGame();
+        Player me = game.getPlayer1();
+        Player them = game.getPlayer2();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        PrintStream print = new PrintStream(out);
+        InputHandler in = new InputHandler(new ByteArrayInputStream("l\n1\n".getBytes()), print);
+        RecordingViewer viewer = new RecordingViewer();
+
+        new CliPlayerController(in, print, viewer).choose(BLOCK, engine.control.PlayerView.of(game, me));
+
+        String printed = out.toString();
+        assertTrue(printed.contains("Your Leader: " + me.getLeader().getData().name() + " [LEADER]"), printed);
+        assertTrue(printed.contains(them.getName() + "'s Leader: " + them.getLeader().getData().name()), printed);
+        assertTrue(printed.contains(me.getLife().size() + " life"), printed);
+        assertTrue(viewer.shown.isEmpty(), "l doesn't open the field");
+    }
 }
