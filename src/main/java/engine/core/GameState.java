@@ -4,6 +4,7 @@ import engine.cards.Card;
 import engine.cards.abilities.Ability;
 import engine.cards.abilities.Cost;
 import engine.cards.abilities.Trigger;
+import engine.cards.types.CardType;
 import engine.cards.abilities.CostSelector;
 import engine.cards.effects.ModalSelector;
 import engine.control.DecisionType;
@@ -64,6 +65,17 @@ public class GameState {
     /** Default: the first N candidates pay (deterministic, no player input). */
     private CostSelector costSelector = (type, chooser, candidates, count, prompt) -> candidates.subList(0,
             Math.min(count, candidates.size()));
+
+    private engine.cards.abilities.CostConfirmer costConfirmer = (chooser, source, ability) -> true;
+
+    /** Asks whether to pay the cost of an ability that fired on its own; the default always pays. */
+    public engine.cards.abilities.CostConfirmer getCostConfirmer() {
+        return costConfirmer;
+    }
+
+    public void setCostConfirmer(engine.cards.abilities.CostConfirmer confirmer) {
+        this.costConfirmer = confirmer;
+    }
 
     public CostSelector getCostSelector() {
         return costSelector;
@@ -345,7 +357,9 @@ public class GameState {
         }
         moveCard(card, targetZone);
         if (abilityManager != null) {
-            abilityManager.dispatch(Trigger.ON_PLAY, card, player);
+            // An Event's effect is its [Main]; other cards have [On Play]
+            Trigger played = card.getData().cardType() == CardType.EVENT ? Trigger.MAIN : Trigger.ON_PLAY;
+            abilityManager.dispatch(played, card, player);
         }
         card.flipFaceUp(); // Cards are played face-up by default
     }
@@ -389,7 +403,9 @@ public class GameState {
         }
         moveCard(card, targetZone);
         if (abilityManager != null) {
-            abilityManager.dispatch(Trigger.ON_PLAY, card, player);
+            // An Event's effect is its [Main]; other cards have [On Play]
+            Trigger played = card.getData().cardType() == CardType.EVENT ? Trigger.MAIN : Trigger.ON_PLAY;
+            abilityManager.dispatch(played, card, player);
         }
         card.flipFaceUp(); // Cards are played face-up by default
     }

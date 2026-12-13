@@ -53,11 +53,32 @@ public final class EffectText {
             case SEARCH_DECK     -> "Look at top " + val + ", add " + (max > 0 ? max : 1) + " to hand";
             case PLAY_CARD       -> "Play 1 card for free";
             case MODAL           -> "Choose one";
+            case ACTIVATE_MAIN   -> "Activate this card's [Main]";
             default              -> type.name().toLowerCase().replace('_', ' ');
         };
     }
 
     /** A keyword as a bracket tag: DOUBLE_ATTACK → "[Double attack]". */
+    /** A trigger as cards print it, without brackets: "Main", "On Play", "Activate: Main". */
+    public static String trigger(engine.cards.abilities.Trigger t) {
+        if (t == null) return "Effect";
+        return switch (t) {
+            case ON_PLAY -> "On Play";
+            case WHEN_ATTACKING -> "When Attacking";
+            case ON_KO -> "On K.O.";
+            case ON_BLOCK -> "On Block";
+            case ACTIVATED_MAIN -> "Activate: Main";
+            case MAIN -> "Main";
+            case OPPONENTS_TURN -> "Opponent's Turn";
+            case COUNTER -> "Counter";
+            case TRIGGER -> "Trigger";
+            case END_OF_YOUR_TURN -> "End of Your Turn";
+            case END_OF_OPPONENTS_TURN -> "End of Your Opponent's Turn";
+            case OPPONENTS_ATTACK -> "On Your Opponent's Attack";
+            case KEYWORD, PASSIVE -> "Effect";
+        };
+    }
+
     public static String keyword(Keyword k) {
         String raw = k.name().replace('_', ' ').toLowerCase();
         return "[" + Character.toUpperCase(raw.charAt(0)) + raw.substring(1) + "]";

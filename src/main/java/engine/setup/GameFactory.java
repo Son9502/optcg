@@ -322,13 +322,13 @@ public class GameFactory {
         Target self = new Target(Target.TargetPlayer.SELF, ZoneType.CHARACTER,
                 CardType.CHARACTER, 1, 0, 0, 0, 0, null,null,null,null);
         EffectData boost = new EffectData(EffectType.POWER_BOOST, 2000, self, null, null, Duration.THIS_TURN, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(boost));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(boost));
     }
 
     /** [Main] Draw 2 cards. */
     private static AbilityData eventDraw2() {
         EffectData draw = new EffectData(EffectType.DRAW, 2, null, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(draw));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(draw));
     }
 
     /** [Main] K.O. up to 1 of your opponent's Characters with a cost of 5 or less. */
@@ -336,7 +336,7 @@ public class GameFactory {
         Target opp = new Target(Target.TargetPlayer.OPPONENT, ZoneType.CHARACTER,
                 CardType.CHARACTER, 1, 5, 0, 0, 0, null,null,null,null);
         EffectData ko = new EffectData(EffectType.KO, 0, opp, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(ko));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(ko));
     }
 
     // ── Tier 3 ──────────────────────────────────────────────────────────────
@@ -932,63 +932,63 @@ public class GameFactory {
     private static AbilityData eventBounce() {
         Target opp = new Target(Target.TargetPlayer.OPPONENT, ZoneType.CHARACTER, CardType.CHARACTER, 1, 4, 0, 0, 0, null,null,null,null);
         EffectData bounce = new EffectData(EffectType.RETURN_TO_HAND, 0, opp, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(bounce));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(bounce));
     }
 
     private static AbilityData eventBottomDeck() {
         Target opp = new Target(Target.TargetPlayer.OPPONENT, ZoneType.CHARACTER, CardType.CHARACTER, 1, 0, 0, 0, 0, null,null,null,null);
         EffectData move = new EffectData(EffectType.MOVE_TO_BOTTOM_DECK, 0, opp, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(move));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(move));
     }
 
     private static AbilityData eventAddDon2() {
         EffectData add = new EffectData(EffectType.ADD_DON, 2, null, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(add));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(add));
     }
 
     private static AbilityData eventSetDon2() {
         EffectData set = new EffectData(EffectType.SET_DON_ACTIVE, 2, null, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(set));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(set));
     }
 
     private static AbilityData eventSetDon3() {
         EffectData set = new EffectData(EffectType.SET_DON_ACTIVE, 3, null, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(set));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(set));
     }
 
     private static AbilityData eventRest() {
         Target opp = new Target(Target.TargetPlayer.OPPONENT, ZoneType.CHARACTER, CardType.CHARACTER, 1, 0, 0, 0, 0, null,null,null,null);
         EffectData rest = new EffectData(EffectType.REST, 0, opp, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(rest));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(rest));
     }
 
     private static AbilityData eventAddLife2() {
         EffectData add = new EffectData(EffectType.ADD_LIFE, 2, null, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(add));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(add));
     }
 
     private static AbilityData eventTrash2() {
         Target oppHand = new Target(Target.TargetPlayer.OPPONENT, ZoneType.HAND, null, 2, 0, 0, 0, 0, null,null,null,null);
         EffectData trash = new EffectData(EffectType.TRASH, 0, oppHand, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(trash));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(trash));
     }
 
     private static AbilityData eventCostReduce3() {
         Target self = new Target(Target.TargetPlayer.SELF, ZoneType.CHARACTER, CardType.CHARACTER, 1, 0, 0, 0, 0, null,null,null,null);
         EffectData reduce = new EffectData(EffectType.COST_MODIFY, -3, self, null, null, Duration.THIS_TURN, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(reduce));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(reduce));
     }
 
     private static AbilityData eventPowerBoost3000() {
         Target self = new Target(Target.TargetPlayer.SELF, ZoneType.CHARACTER, CardType.CHARACTER, 1, 0, 0, 0, 0, null,null,null,null);
         EffectData boost = new EffectData(EffectType.POWER_BOOST, 3000, self, null, null, Duration.THIS_TURN, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(boost));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(boost));
     }
 
     private static AbilityData eventPlayCard() {
         Target t = new Target(Target.TargetPlayer.SELF, ZoneType.HAND, CardType.CHARACTER, 1, 4, 0, 0, 0, null,null,null,null);
         EffectData play = new EffectData(EffectType.PLAY_CARD, 0, t, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(play));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(play));
     }
 
     // ── Counter ability builders ──────────────────────────────────────────────────
@@ -1008,18 +1008,18 @@ public class GameFactory {
     /** [Main] Draw 1 card. */
     private static AbilityData eventDraw1() {
         EffectData draw = new EffectData(EffectType.DRAW, 1, null, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(draw));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(draw));
     }
 
     /** [Main] Add 1 DON!! card from your DON!! deck. */
     private static AbilityData eventAddDon1() {
         EffectData add = new EffectData(EffectType.ADD_DON, 1, null, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(add));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(add));
     }
 
     /** [Main] Add 1 card from the top of your deck to your life area. */
     private static AbilityData eventAddLife1() {
         EffectData add = new EffectData(EffectType.ADD_LIFE, 1, null, null, null, null, null, null, 0);
-        return new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(add));
+        return new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(add));
     }
 }

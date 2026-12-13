@@ -171,8 +171,8 @@ public class CardCompatibilityReportTest {
 
         // UNIMPLEMENTED_TRIGGER
         EffectData draw = new EffectData(EffectType.DRAW, 1, null, null, null, null, null, null, 0);
-        AbilityData mainTrig = new AbilityData(Trigger.MAIN, 0, List.of(), false, null, null, List.of(draw));
-        CardData mainCard = makeCard("UNREL-UT", "[Main] Draw 1 card.", List.of(mainTrig));
+        AbilityData mainTrig = new AbilityData(Trigger.ON_BLOCK, 0, List.of(), false, null, null, List.of(draw));
+        CardData mainCard = makeCard("UNREL-UT", "[On Block] Draw 1 card.", List.of(mainTrig));
         List<Row> utRows = CardCompatibilityReport.collectRows(mainCard);
         assertTrue(hasFlag(utRows, Flag.UNIMPLEMENTED_TRIGGER));
         assertEquals(Set.of("UNREL-UT"), CardCompatibilityReport.issueCardIds(utRows));

@@ -122,6 +122,12 @@ public class EffectFactory {
                 case PLAY_CARD -> resolveTargets(fromHandIfNoZone(effectData), gameState, source, sourceCard)
                                          .forEach(c -> gameState.playCardFree(source, c));
                 case MODAL -> applyModal(effectData, gameState, source, sourceCard);
+                // "Activate this card's [Main] effect" (on a [Trigger]): the card's own [Main], costs included
+                case ACTIVATE_MAIN -> {
+                    if (sourceCard != null && gameState.getAbilityManager() != null) {
+                        gameState.getAbilityManager().dispatch(Trigger.MAIN, sourceCard, source);
+                    }
+                }
                 case FLIP_LIFE -> applyFlipLife(effectData, gameState, source);
                 // Phase-2 stubs — no-op until implemented
                 case NEGATE -> resolveTargets(effectData, gameState, source, sourceCard)
