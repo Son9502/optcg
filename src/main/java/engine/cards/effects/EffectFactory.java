@@ -247,11 +247,19 @@ public class EffectFactory {
     }
 
     /** True if the space-separated subTypes string contains the given token (case-insensitive). */
-    private static boolean containsSubtype(String subTypes, String subtype) {
+    /**
+     * Whether a card's types include {@code subtype}. Types can have several words
+     * ("Straw Hat Crew"), and the data separates them with spaces or slashes, so this
+     * looks for the whole phrase between word boundaries. {@code "A|B"} matches either.
+     * The data can't tell a one-word type inside a longer one ("Hat" in "Straw Hat
+     * Crew") from a type of its own, so such a filter matches both.
+     */
+    static boolean containsSubtype(String subTypes, String subtype) {
         if (subTypes == null || subTypes.isBlank() || subtype == null) return false;
-        String target = subtype.toLowerCase();
-        for (String token : subTypes.toLowerCase().split(" ")) {
-            if (token.equals(target)) return true;
+        String types = " " + subTypes.toLowerCase().replace('/', ' ').replaceAll("\\s+", " ") + " ";
+        for (String one : subtype.split("\\|")) {
+            String wanted = one.toLowerCase().trim().replaceAll("\\s+", " ");
+            if (!wanted.isEmpty() && types.contains(" " + wanted + " ")) return true;
         }
         return false;
     }
@@ -396,6 +404,11 @@ public class EffectFactory {
             if (card.getData() == null) return false;
             if (!card.getData().name().toLowerCase().contains(t.nameFilter().toLowerCase())) return false;
         }
+        // Excluded name (e.g. "other than [Nami]"): any printing whose name starts with it
+        if (t.excludeName() != null && !t.excludeName().isBlank()) {
+            if (card.getData() == null) return false;
+            if (card.getData().name().toLowerCase().startsWith(t.excludeName().toLowerCase().trim())) return false;
+        }
         // Attribute filter (e.g. "with the (Slash) attribute")
         if (t.attribute() != null) {
             if (card.getData() == null || card.getData().attribute() != t.attribute()) return false;
@@ -528,13 +541,12 @@ public class EffectFactory {
             gs.moveCard(c, targetPlayer.getHand());
         }
 
-        // Rest → top of source zone in original order
-        // Add in reverse so the first card in the original order ends up on top
+        // Rest → bottom of the source zone, in the order they were looked at
+        // ("place the rest at the bottom of your deck in any order")
         List<Card> rest = new ArrayList<>(looked);
         rest.removeAll(selected);
-        Collections.reverse(rest);
         for (Card c : rest) {
-            sourceZone.add(c); // addFirst; also calls card.setZone(sourceZone)
+            gs.moveCardtoBottom(c, sourceZone);
         }
     }
 

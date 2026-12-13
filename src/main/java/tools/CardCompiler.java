@@ -187,6 +187,7 @@ public class CardCompiler {
                     if (effectNode != null)
                         effectsNode.add(effectNode);
                 }
+                SearchClause.patch(effectText, effectsNode, mapper);
             }
         }
         node.set("effects", effectsNode);

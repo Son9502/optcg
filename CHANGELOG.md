@@ -43,6 +43,9 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 - New command `l` at every question: both Leaders with their text, power, life and attached DON!!, without opening either field
 
 **Fixes**
+- Deck searches ("look at N cards; reveal up to M … and add it to your hand") looked at the whole deck, ignored their filters and gave a DON!! card besides: the parser lost N and read "add" as ADD_DON. A new compiler step, `SearchClause`, writes N, M and the filters onto one `SEARCH_DECK`. The rest now go to the bottom of the deck, as the cards say (they went back on top). Readiness: `SEARCH_COUNT` 233 → 75 cards, `SEARCH_FILTER` 110 → 23, `STRAY_ADD_DON` 241 → 86, READY 1197 → 1290
+- Type filters with more than one word ("Straw Hat Crew") never matched, because card types were split on spaces. They now match the whole phrase, and `"A|B"` matches either
+- "other than [Name]" in a search is now an exclusion (`Target.excludeName`), not a filter for only that name
 - Effect targets with no player in the compiled data (405 cards, #69) crashed the game; they now mean the effect controller's own cards, since card text names the opponent whenever it means them. Found by the first random games with real cards: 75 of 180 crashed
 - A "play a card" effect with no zone in the compiled data played from the field, so a card could play itself and loop until the stack ran out. It now plays from the hand, and `playCardFree` refuses a card that is already in play
 - The built-in decks gave each copy of a card its own card ID, so the main phase offered "Play X" once per copy. Copies now share one ID, as real cards do

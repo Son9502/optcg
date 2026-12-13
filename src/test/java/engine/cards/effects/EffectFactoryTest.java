@@ -745,57 +745,58 @@ class EffectFactoryTest {
         assertTrue(source.getHand().getCards().contains(c), "Card should be added to hand");
     }
 
-    @Test
-    void searchDeck_putRestAtTopOfDeck() {
-        // Build deck bottom→top: c0..c4, then topCard on top
-        List<Card> expectedOrder = new ArrayList<>();
-        for (int i = 0; i < 5; i++) {
-            Card c = TestUtils.makeCard(source, 1000 + i);
-            gs.moveCard(c, source.getDeck());
-            expectedOrder.add(0, c); // mirror addFirst order
-        }
-        Card topCard = TestUtils.makeCard(source, 2000);
-        gs.moveCard(topCard, source.getDeck());
-        // deck: [topCard, c4, c3, c2, c1, c0]; expectedOrder = [c4, c3, c2, c1, c0]
-
-        Target t = tgt(Target.TargetPlayer.SELF, ZoneType.DECK, null, 1, 0, 0, 0, 0, null, null, null, null);
-        EffectData e = eff(EffectType.SEARCH_DECK, 0, t, null, null, null, null);
-        EffectFactory.build(e, null).apply(gs, source);
-
-        assertTrue(source.getHand().getCards().contains(topCard), "Top card should be selected to hand");
-        assertEquals(5, source.getDeck().size(), "5 unselected cards should remain in deck");
-        assertEquals(expectedOrder, source.getDeck().getCards(), "Rest should be back at top in original order");
+    /** Puts {@code cards} in the deck so that the first one is on top. */
+    private void stackDeck(List<Card> cards) {
+        for (int i = cards.size() - 1; i >= 0; i--) gs.moveCard(cards.get(i), source.getDeck());
     }
 
     @Test
-    void searchDeck_putRestAtBottomOfDeck() {
-        // resident card added first — will end up at bottom of the pile
-        Card resident = TestUtils.makeCard(source, 500);
-        gs.moveCard(resident, source.getDeck());
-        for (int i = 0; i < 5; i++) {
-            Card c = TestUtils.makeCard(source, 1000 + i);
-            gs.moveCard(c, source.getDeck());
-        }
-        Card topCard = TestUtils.makeCard(source, 2000);
-        gs.moveCard(topCard, source.getDeck());
-        // deck: [topCard, c4, c3, c2, c1, c0, resident]
+    void searchDeck_looksOnlyAtTheTopN_andPutsTheRestAtTheBottom() {
+        List<Card> deck = new ArrayList<>();
+        for (int i = 0; i < 6; i++) deck.add(TestUtils.makeCard(source, 1000 + i));
+        stackDeck(deck); // top → bottom: c0 c1 c2 c3 c4 c5
 
-        // Step 1: SEARCH_DECK — picks topCard, rest return to top
-        Target searchT = tgt(Target.TargetPlayer.SELF, ZoneType.DECK, null, 1, 0, 0, 0, 0, null, null, null, null);
-        EffectData search = eff(EffectType.SEARCH_DECK, 0, searchT, null, null, null, null);
-        EffectFactory.build(search, null).apply(gs, source);
-        // deck: [c4, c3, c2, c1, c0, resident]
+        Target t = tgt(Target.TargetPlayer.SELF, ZoneType.DECK, null, 1, 0, 0, 0, 0, null, null, null, null);
+        EffectFactory.build(eff(EffectType.SEARCH_DECK, 3, t, null, null, null, null), null).apply(gs, source);
 
-        // Step 2: MOVE_TO_BOTTOM_DECK — move the 5 rest cards to bottom
-        Target moveT = tgt(Target.TargetPlayer.SELF, ZoneType.DECK, null, 5, 0, 0, 0, 0, null, null, null, null);
-        EffectData move = eff(EffectType.MOVE_TO_BOTTOM_DECK, 0, moveT, null, null, null, null);
-        EffectFactory.build(move, null).apply(gs, source);
-        // deck: [resident, c4, c3, c2, c1, c0]
+        Card taken = source.getHand().getCards().get(0);
+        assertTrue(deck.subList(0, 3).contains(taken), "only the top 3 can be taken");
+        List<Card> rest = new ArrayList<>(deck.subList(0, 3));
+        rest.remove(taken);
+        assertEquals(List.of(deck.get(3), deck.get(4), deck.get(5), rest.get(0), rest.get(1)),
+                source.getDeck().getCards(), "the cards not looked at stay on top; the rest go to the bottom in order");
+    }
 
-        assertTrue(source.getHand().getCards().contains(topCard), "Top card should be in hand");
-        assertEquals(resident, source.getDeck().getCards().getFirst(),
-                "Resident card should be at top after rest moved to bottom");
-        assertEquals(6, source.getDeck().size());
+    @Test
+    void searchDeck_excludedName_cantBeTaken() {
+        Card nami = TestUtils.makeCard(source, 1000);
+        Card other = TestUtils.makeCard(source, 1000);
+        nami = withName(nami, "Test Navigator");
+        other = withName(other, "Test Cook");
+        stackDeck(List.of(nami, other));
+        Target t = new Target(Target.TargetPlayer.SELF, ZoneType.DECK, null, 1, 0, 0, 0, 0, null, null, null, null,
+                "Test Navigator");
+
+        EffectFactory.build(eff(EffectType.SEARCH_DECK, 2, t, null, null, null, null), null).apply(gs, source);
+
+        assertEquals(List.of(other), source.getHand().getCards());
+    }
+
+    @Test
+    void containsSubtype_matchesMultiWordTypes_slashes_andEitherOfTwo() {
+        assertTrue(EffectFactory.containsSubtype("Straw Hat Crew Supernovas", "Straw Hat Crew"));
+        assertTrue(EffectFactory.containsSubtype("Fish-Man/Land of Wano", "land of wano"));
+        assertTrue(EffectFactory.containsSubtype("Firetank Pirates Supernovas", "Straw Hat Crew|Firetank Pirates"));
+        assertFalse(EffectFactory.containsSubtype("Straw Hat Crew", "Firetank Pirates"));
+    }
+
+    /** A copy of {@code card} with another name, put where the original was. */
+    private Card withName(Card card, String name) {
+        engine.cards.CardData d = card.getData();
+        engine.cards.CardData named = new engine.cards.CardData(d.id(), d.setId(), name, d.description(), d.subTypes(),
+                d.setName(), d.rarity(), d.cardType(), d.attribute(), d.colors(), d.cost(), d.power(), d.life(),
+                d.counter(), d.marketPrice(), d.abilities());
+        return new Card(card.getCardId(), named, source);
     }
 
     // ── PREVENT_ATTACK / PREVENT_KO / PREVENT_BLOCK ─────────────────────────────

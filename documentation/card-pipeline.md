@@ -39,6 +39,8 @@ mvn exec:java -Dexec.mainClass="tools.LexerCoverageReport"        # lexer covera
 
 At the end of compilation it calls `CardChecklistCsvGenerator` to write `csv/card_checklist.csv`: a per-card checklist of unknown tokens and override flags for tracking parser coverage.
 
+Deck searches get one more step. The word-level parser splits "look at N cards from the top of your deck; reveal up to M … and add it to your hand. Then, place the rest at the bottom of your deck in any order" into three effects and loses N. `SearchClause` runs after it and writes one `SEARCH_DECK` with N, M and the reveal's filters (types, card type, color, cost, power, "other than [Name]"). When the reveal joins different kinds of filter with "or", the count is fixed but no filter is kept. Other search wordings (play the card, trash the rest) are left to the parser, and `CardReadinessReport` still flags them.
+
 ## CardDatabase
 
 `CardDatabase` loads compiled JSON at startup. Cards are indexed by `card_set_id` (primary) and by `name` (secondary, case-insensitive, multi-result).
