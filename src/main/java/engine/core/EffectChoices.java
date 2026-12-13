@@ -52,6 +52,18 @@ public final class EffectChoices {
         state.setTargetSelector(this::targets);
         state.setModalSelector(this::branch);
         state.setCostSelector(this::costCards);
+        state.setCostConfirmer(this::payCost);
+    }
+
+    /** Whether to pay an ability's cost: "Pay (rest 3 DON!!)" or "Don't pay". */
+    public boolean payCost(Player chooser, Card source, engine.cards.abilities.Ability ability) {
+        String cost = LegalMoves.costLabel(ability.getCosts());
+        String name = source.getData() != null ? source.getData().name() : "a card";
+        Move move = decider.ask(new Decision(DecisionType.PAY_COST, chooser,
+                name + "'s [" + EffectText.trigger(ability.getTriggerType()) + "]: pay " + cost + "?",
+                List.of(new Option(new Move.Confirm(true), "Pay " + cost),
+                        new Option(new Move.Confirm(false), "Don't pay (the effect doesn't happen)"))));
+        return move instanceof Move.Confirm c && c.yes();
     }
 
     /** Up to {@code count} cards, one question each; the chooser can stop at any point. */

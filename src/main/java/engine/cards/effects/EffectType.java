@@ -44,4 +44,5 @@ public enum EffectType {
 
     // ── Modal ─────────────────────────────────────────────────────────────────
     MODAL,              // "Choose one:" — player selects one of two or more effect lists
+    ACTIVATE_MAIN,      // "Activate this card's [Main] effect": runs the source card's own [Main] ability
 }

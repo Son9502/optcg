@@ -489,7 +489,7 @@ public class GameStateTest {
     void event_drawFires() {
         gameState.setAbilityManager(new AbilityManager(gameState));
         EffectData drawEffect = new EffectData(EffectType.DRAW, 2, null, null, null, null, null, null, 0);
-        AbilityData abilityData = new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(drawEffect));
+        AbilityData abilityData = new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(drawEffect));
         Card eventCard = makeEventCard(p1, 0, abilityData);
         p1.getHand().add(eventCard);
         for (int i = 0; i < 5; i++) {
@@ -516,7 +516,7 @@ public class GameStateTest {
         Target tgt = new Target(Target.TargetPlayer.OPPONENT, ZoneType.CHARACTER,
                 CardType.CHARACTER, 1, 5, 0, 0, 0, null,null,null,null);
         EffectData ko = new EffectData(EffectType.KO, 0, tgt, null, null, null, null, null, 0);
-        AbilityData ab = new AbilityData(Trigger.ON_PLAY, 0, null, false, null, null, List.of(ko));
+        AbilityData ab = new AbilityData(Trigger.MAIN, 0, null, false, null, null, List.of(ko));
 
         Card event = makeEventCard(p1, 0, ab);
         p1.getHand().add(event);

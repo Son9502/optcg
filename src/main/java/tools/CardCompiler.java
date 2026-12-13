@@ -191,7 +191,25 @@ public class CardCompiler {
             }
         }
         node.set("effects", effectsNode);
+        if (activatesMain(pa.effect())) {
+            // "[Trigger] Activate this card's [Main] effect": the parser read "activate" as setting DON!! active
+            ArrayNode only = mapper.createArrayNode();
+            ObjectNode e = mapper.createObjectNode();
+            e.put("type", "ACTIVATE_MAIN");
+            e.put("value", 0);
+            e.putNull("target");
+            only.add(e);
+            node.set("effects", only);
+        }
         return node;
+    }
+
+    private static final Pattern ACTIVATE_MAIN = Pattern.compile(
+            "^\\s*activate this card's \\[Main\\] effect\\.?", Pattern.CASE_INSENSITIVE);
+
+    /** Whether an ability's whole effect is "Activate this card's [Main] effect" (printing notes after it are ignored). */
+    static boolean activatesMain(String effectText) {
+        return effectText != null && ACTIVATE_MAIN.matcher(effectText).find();
     }
 
     /**

@@ -58,6 +58,7 @@ public class AbilityManager {
             if (!meetsDonRequirement(ability, card)) continue;       // [DON!! xX] passive check
             if (ability.isNegated()) continue;                       // effect negation check
             if (card.getOwner().isOnPlayNegated()) continue;        // on-play negation check
+            if (!payIfChosen(ability, card, actingPlayer)) continue; // "you may <cost>:" not paid
             fireAbility(ability, card, actingPlayer);
         }
     }
@@ -108,6 +109,18 @@ public class AbilityManager {
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    /**
+     * For an ability that fired on its own: true if it has no cost, or the player can
+     * pay, chooses to and pays. A cost the player can't pay skips the ability without
+     * asking.
+     */
+    private boolean payIfChosen(Ability ability, Card card, Player actingPlayer) {
+        if (ability.getCosts() == null || ability.getCosts().isEmpty()) return true;
+        if (!gameState.canAffordActivation(actingPlayer, ability.getCosts(), card)) return false;
+        if (!gameState.getCostConfirmer().pay(actingPlayer, card, ability)) return false;
+        return gameState.payActivationCost(actingPlayer, ability.getCosts(), card);
+    }
 
     private void fireAbility(Ability ability, Card card, Player actingPlayer) {
         for (EffectData effectData : ability.getEffects()) {

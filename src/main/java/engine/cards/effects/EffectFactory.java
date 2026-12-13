@@ -122,6 +122,12 @@ public class EffectFactory {
                 case PLAY_CARD -> resolveTargets(fromHandIfNoZone(effectData), gameState, source, sourceCard)
                                          .forEach(c -> gameState.playCardFree(source, c));
                 case MODAL -> applyModal(effectData, gameState, source, sourceCard);
+                // "Activate this card's [Main] effect" (on a [Trigger]): the card's own [Main], costs included
+                case ACTIVATE_MAIN -> {
+                    if (sourceCard != null && gameState.getAbilityManager() != null) {
+                        gameState.getAbilityManager().dispatch(Trigger.MAIN, sourceCard, source);
+                    }
+                }
                 case FLIP_LIFE -> applyFlipLife(effectData, gameState, source);
                 // Phase-2 stubs — no-op until implemented
                 case NEGATE -> resolveTargets(effectData, gameState, source, sourceCard)
@@ -277,6 +283,11 @@ public class EffectFactory {
      * Selection is automatic (first N matching cards). Interactive player choices
      * are handled by CliController, not here.
      */
+    /** Effects that take a card out of where it is: none of them can take a Leader. */
+    private static final java.util.Set<EffectType> MOVES_A_CARD = java.util.EnumSet.of(
+            EffectType.KO, EffectType.TRASH, EffectType.RETURN_TO_HAND, EffectType.MOVE_TO_TOP_DECK,
+            EffectType.MOVE_TO_BOTTOM_DECK, EffectType.PLAY_CARD);
+
     private static List<Card> resolveTargets(EffectData e, GameState gs,
                                               Player source, Card sourceCard) {
         Target t = e.target();
@@ -309,9 +320,11 @@ public class EffectFactory {
         // LEADER-only: zone=null + cardType=LEADER (field chars filtered out by matchesFilters).
         // LEADER_OR_CHARACTER: explicit type (test/GameFactory paths).
         // null/null: compiled counter cards — treat as in-play (field + leader).
-        boolean includeLeader = t.cardType() == CardType.LEADER_OR_CHARACTER
+        // A Leader never leaves the Leader area, so effects that remove or move a card never offer one
+        boolean includeLeader = !MOVES_A_CARD.contains(e.type())
+                && (t.cardType() == CardType.LEADER_OR_CHARACTER
                 || t.cardType() == CardType.LEADER
-                || (t.cardType() == null && t.zone() == null);
+                || (t.cardType() == null && t.zone() == null));
         if (includeLeader) {
             if (whose == Target.TargetPlayer.SELF || whose == Target.TargetPlayer.ALL) {
                 Card leader = source.getLeader();
