@@ -152,7 +152,7 @@ public class EffectFactory {
             // Threshold conditions: check whether the relevant count meets the conditionValue
             case IF_LIFE_COUNT        -> meetsThreshold(source.getLife().size(), conditionValue);
             case IF_HAND_COUNT        -> meetsThreshold(source.getHand().size(), conditionValue);
-            case IF_DON_COUNT         -> meetsThreshold(source.getCost().getActive(), conditionValue);
+            case IF_DON_COUNT         -> meetsThreshold(source.getCost().getTotalCount(), conditionValue); // "DON!! cards on your field": active, rested and given
             case IF_CHARACTER_COUNT   -> meetsThreshold(source.getField().size(), conditionValue);
             case IF_TRASH_COUNT       -> meetsThreshold(source.getTrash().size(), conditionValue);
             case IF_DECK_COUNT        -> meetsThreshold(source.getDeck().size(), conditionValue);

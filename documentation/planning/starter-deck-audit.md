@@ -44,7 +44,7 @@ Each group is one fix that serves several cards:
 
 | # | Problem | Cards |
 |---|---|---|
-| C1 | **Condition numbers missing**: "if you have N or less …" is stored with no N, so it's always true | EB02-019, EB02-022, OP09-005, OP09-107, OP11-051, OP11-114, OP12-020, OP12-027, OP16-014, OP16-015, P-053, OP15-103 |
+| C1 | **Condition numbers missing**: "if you have N or less …" is stored with no N, so it's always true. *Plain counts fixed* (`ConditionClause`): EB02-019, OP09-107, P-053, OP15-103. Left: conditions of another kind, which need their own condition type: two conditions joined by "and", both players' Life added together, a count of Characters with a power or base power, "this Leader battled", and "would be removed / K.O.'d" (E6) | EB02-022, OP09-005, OP11-051, OP11-114, OP12-020, OP12-027, OP16-014, OP16-015 |
 | C2 | **Keyword grants stored as a name filter** ("Rush", "Double Attack") | OP16-001 (Leader), OP16-003, ST21-015 |
 | C3 | **A power limit stored as a target count**: "2000 base power or less" became "up to 2000 targets" | OP16-010, OP16-011, OP11-051 |
 | C4 | **"other than [Name]" outside searches** stored as a filter for only that name | ST21-015 |
