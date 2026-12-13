@@ -54,7 +54,7 @@ Known mechanics the engine doesn't support yet. Item 3 fixes only the ones that 
 
 | Gap | Cards affected (all sets) | Where the fix goes |
 |---|---|---|
-| `[Main]` on Events | 298 | Playing an Event moves it to the trash and calls `am.dispatch(Trigger.MAIN, card, player)`. After item 1, this is a `PlayCard` move in `TurnRunner`, not a CLI menu path. |
+| `[Main]` on Events | 298 | **Done** (#22): playing an Event fires its `[Main]`, and "activate this card's [Main]" runs it from a `[Trigger]`. |
 | `[On Your Opponent's Attack]` | 56 | `BattleSystem`: `am.dispatchAll(Trigger.OPPONENTS_ATTACK, defender, defender)` right after the attacker's `WHEN_ATTACKING` dispatch. |
 | `[On Block]` | 12 | `BattleSystem`: dispatch on the blocker once it is declared, before the battle resolves. |
 | Continuous effects ("while X is in play…") | flagged as `WHILE_IN_PLAY_DURATION` | `getPowerWithEffects()` recalculates from the active continuous abilities on the field at each query, instead of reading a stored bonus. |
