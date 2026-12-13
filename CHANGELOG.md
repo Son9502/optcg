@@ -40,6 +40,7 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 - `Decider`, the only caller of `PlayerController.choose`: it asks the decision's chooser with their own `PlayerView` and rejects an answer that isn't an option. `ScriptedController` plays a list of moves and fails loudly on one that isn't offered
 - The mulligan is the first decision asked through `Decider`: `GameEngine` takes a controller for each player, and scripted players can start a game with no input. At the terminal it is now a numbered choice (1 keep, 2 mulligan) instead of y/n
 - The 1 s pause after automatic phases moved from `GameEngine` into `CliController` (`pauseAfterAutomaticPhase`, delay configurable, 0 for none), so rules code never sleeps
+- New command `l` at every question: both Leaders with their text, power, life and attached DON!!, without opening either field
 
 **Fixes**
 - Deck searches ("look at N cards; reveal up to M … and add it to your hand") looked at the whole deck, ignored their filters and gave a DON!! card besides: the parser lost N and read "add" as ADD_DON. A new compiler step, `SearchClause`, writes N, M and the filters onto one `SEARCH_DECK`. The rest now go to the bottom of the deck, as the cards say (they went back on top). Readiness: `SEARCH_COUNT` 233 → 75 cards, `SEARCH_FILTER` 110 → 23, `STRAY_ADD_DON` 241 → 86, READY 1197 → 1290
@@ -55,6 +56,9 @@ Mostly design and planning so far, plus one rules fix and the first step 1 groun
 - `.gitignore`: the three committed CSVs are listed as exceptions to `csv/*`, so the ignore file matches what's committed
 - `DON_REST` costs ("rest N of your DON!!") now rest active, unattached DON!! from the cost area. Before, they looked for DON!! on the field, where none are ever placed, so those abilities could never be activated. A `DON` and a `DON_REST` cost on the same ability can no longer count the same DON!! twice (#39)
 - `CardCompatibilityReport`: `COMPOUND_COST` is now informational and no longer makes a card fail, since compound costs are paid all-or-nothing (#39). Baseline in [card-pipeline.md](documentation/card-pipeline.md#current-baseline) updated: 2246 of 2851 cards pass (78.8%)
+
+**Tools**
+- `CardReadinessReport`: checks each card's compiled abilities against its text (search counts and filters, "other than" names, name filters, condition numbers, costs, triggers, stray ADD_DON), flags triggers the engine never fires, and resolves each card in a test game to catch crashes and lost cards. `--deck` and `--card` print findings card by card. Baseline in [card-pipeline.md](documentation/card-pipeline.md#readiness-baseline): 1197 of 2851 cards READY
 
 **Design**
 - Player controller layer designed ([controller-layer.md](documentation/planning/controller-layer.md)): one `PlayerController` interface for every player, engine-built legal-move lists, `PlayerView` for hidden information, and a decision log that replays games exactly

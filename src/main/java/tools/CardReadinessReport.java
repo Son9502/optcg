@@ -1,0 +1,517 @@
+package tools;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import engine.battle.BattleSystem;
+import engine.cards.Card;
+import engine.cards.CardData;
+import engine.cards.CardFactory;
+import engine.cards.abilities.AbilityData;
+import engine.cards.abilities.Condition;
+import engine.cards.abilities.Cost;
+import engine.cards.abilities.Trigger;
+import engine.cards.effects.EffectData;
+import engine.cards.effects.EffectFactory;
+import engine.cards.effects.EffectType;
+import engine.cards.types.CardType;
+import engine.control.Decider;
+import engine.control.Decision;
+import engine.control.PlayerController;
+import engine.control.PlayerView;
+import engine.control.RandomController;
+import engine.core.AbilityManager;
+import engine.core.EffectChoices;
+import engine.core.GameState;
+import engine.core.LegalMoves;
+import engine.core.TurnManager;
+import engine.data.CardDatabase;
+import engine.data.ProjectPaths;
+import engine.player.Player;
+import engine.setup.GameFactory;
+import engine.setup.GameSetup;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.PrintStream;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Reports whether each card is ready to play: whether its compiled abilities say what
+ * its text says, whether the engine runs every part of them, and whether they resolve
+ * in a real game without breaking it.
+ *
+ * <p>{@link CardCompatibilityReport} asks a narrower question: does the data use only
+ * building blocks the engine knows? A card can pass that and still be wrong, for
+ * example a "look at 4 cards" search stored with no 4, so the engine looks at the
+ * whole deck. This report reads the card text a second, independent way, with a few
+ * narrow patterns, and lists where the data disagrees.
+ *
+ * <p>Each finding has a {@link Kind}, which says who fixes it:
+ * <ul>
+ *   <li>{@link Kind#DATA}: the compiled data is wrong. Fix the compiler, or write a per-card fix.</li>
+ *   <li>{@link Kind#ENGINE}: the data may be right, but the engine never runs that part.</li>
+ *   <li>{@link Kind#PLAY}: resolving the card in a test game crashed or lost cards.</li>
+ * </ul>
+ * A card with no findings is READY. READY means none of these checks failed, not
+ * that the card is proven right: the text patterns cover common wording only.
+ * 
+ * <p>Usage (needs local card data):
+ * <pre>
+ *   mvn -q exec:java -Dexec.mainClass=tools.CardReadinessReport                       # every card
+ *   mvn -q exec:java -Dexec.mainClass=tools.CardReadinessReport -Dexec.args="--deck decks/preset/red_Luffy.json"
+ *   mvn -q exec:java -Dexec.mainClass=tools.CardReadinessReport -Dexec.args="--card OP11-048"
+ * </pre>
+ * It writes {@code csv/card_readiness_report.csv} (card IDs and names, never card
+ * text) and prints a summary. With {@code --deck} or {@code --card} it also prints
+ * each card's findings.
+ */
+public final class CardReadinessReport {
+
+    /** Who fixes a finding. */
+    public enum Kind { DATA, ENGINE, PLAY }
+
+    /** One thing that can be wrong with a card. */
+    public enum Check {
+        LOAD_FAILED(Kind.DATA, "the compiled entry can't be read, so the game skips it"),
+        TRIGGER_MISSING(Kind.DATA, "the text has a trigger the data has no ability for"),
+        EMPTY_ABILITY(Kind.DATA, "an ability with no effects, so it does nothing"),
+        SEARCH_COUNT(Kind.DATA, "a \"look at N cards\" search without the right N"),
+        SEARCH_FILTER(Kind.DATA, "a search lost its type or cost filter"),
+        OTHER_THAN_INVERTED(Kind.DATA, "\"other than [Name]\" stored as a filter for that name"),
+        UNKNOWN_NAME_FILTER(Kind.DATA, "a name filter that matches no card's name"),
+        CONDITION_NUMBER(Kind.DATA, "a count condition with no number, so it's always true"),
+        POWER_SIGN(Kind.DATA, "a power reduction stored as a boost"),
+        COST_MISSING(Kind.DATA, "a cost in the text is missing from the data"),
+        STRAY_ADD_DON(Kind.DATA, "an ADD_DON effect the text doesn't ask for"),
+        NOT_DISPATCHED(Kind.ENGINE, "the engine never fires this trigger"),
+        CRASHES(Kind.PLAY, "resolving the card threw an error"),
+        CARDS_LOST(Kind.PLAY, "resolving the card changed the number of cards in the game");
+
+        public final Kind kind;
+        public final String meaning;
+
+        Check(Kind kind, String meaning) {
+            this.kind = kind;
+            this.meaning = meaning;
+        }
+    }
+
+    public record Finding(String cardId, String cardName, Check check, String detail) {}
+
+    /** Triggers the engine fires; abilities with any other trigger are {@link Check#NOT_DISPATCHED}. */
+    static final Set<Trigger> DISPATCHED = EnumSet.of(
+            Trigger.ON_PLAY, Trigger.WHEN_ATTACKING, Trigger.ON_KO, Trigger.ACTIVATED_MAIN,
+            Trigger.COUNTER, Trigger.TRIGGER, Trigger.END_OF_YOUR_TURN, Trigger.END_OF_OPPONENTS_TURN,
+            Trigger.OPPONENTS_TURN, Trigger.KEYWORD);
+
+    /** Conditions that compare a count with {@code conditionValue}. */
+    static final Set<Condition> COUNT_CONDITIONS = EnumSet.of(
+            Condition.IF_LIFE_COUNT, Condition.IF_HAND_COUNT, Condition.IF_DON_COUNT,
+            Condition.IF_CHARACTER_COUNT, Condition.IF_RESTED_CHARACTER_COUNT, Condition.IF_DECK_COUNT,
+            Condition.IF_TRASH_COUNT, Condition.IF_OPPONENT_LIFE_COUNT, Condition.IF_OPPONENT_HAND_COUNT);
+
+    /** Trigger brackets as card text writes them. */
+    static final Map<Pattern, Trigger> TRIGGER_BRACKETS = new LinkedHashMap<>();
+    static {
+        TRIGGER_BRACKETS.put(Pattern.compile("\\[On Play\\]"), Trigger.ON_PLAY);
+        TRIGGER_BRACKETS.put(Pattern.compile("\\[When Attacking\\]"), Trigger.WHEN_ATTACKING);
+        TRIGGER_BRACKETS.put(Pattern.compile("\\[On K\\.O\\.\\]"), Trigger.ON_KO);
+        TRIGGER_BRACKETS.put(Pattern.compile("\\[On Block\\]"), Trigger.ON_BLOCK);
+        TRIGGER_BRACKETS.put(Pattern.compile("\\[Activate: ?Main\\]"), Trigger.ACTIVATED_MAIN);
+        TRIGGER_BRACKETS.put(Pattern.compile("\\[Main\\]"), Trigger.MAIN);
+        TRIGGER_BRACKETS.put(Pattern.compile("\\[Counter\\]"), Trigger.COUNTER);
+        TRIGGER_BRACKETS.put(Pattern.compile("\\[Trigger\\]"), Trigger.TRIGGER);
+        TRIGGER_BRACKETS.put(Pattern.compile("\\[End of Your Turn\\]"), Trigger.END_OF_YOUR_TURN);
+        TRIGGER_BRACKETS.put(Pattern.compile("\\[On Your Opponent's Attack\\]"), Trigger.OPPONENTS_ATTACK);
+    }
+
+    private static final Pattern REMINDER = Pattern.compile("\\([^)]*\\)");
+    private static final Pattern LOOK_AT = Pattern.compile(
+            "look at (?:(?:up to )?(\\d+) cards? from the top of (?:your|your opponent's) deck"
+                    + "|the top (\\d+) cards? of (?:your|your opponent's) deck)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern REVEAL = Pattern.compile("reveal up to \\d+ (.*?) and add", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MIN_COST = Pattern.compile("cost of (\\d+) or more", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MAX_COST = Pattern.compile("cost of (\\d+) or less", Pattern.CASE_INSENSITIVE);
+    private static final Pattern OTHER_THAN = Pattern.compile("other than \\[([^\\]]+)\\]", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MINUS_POWER = Pattern.compile("[−-]\\s?(\\d{3,5}) power", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TRASH_FROM_HAND_COST = Pattern.compile(
+            "you may trash (\\d+) cards? from your hand:", Pattern.CASE_INSENSITIVE);
+    private static final Pattern REST_DON_COST = Pattern.compile(
+            "you may rest (\\d+) of your DON!! cards?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DON_DECK = Pattern.compile("DON!! deck", Pattern.CASE_INSENSITIVE);
+
+    /** Stops a resolution whose effects ask without end. */
+    static final int DECISION_CAP = 500;
+
+    private CardReadinessReport() {}
+
+    // ── Data checks ─────────────────────────────────────────────────────────
+
+    /**
+     * What the card's text says that its compiled abilities don't, and which of its
+     * abilities the engine never fires.
+     *
+     * @param cardNames every card name in the database, lower case, for name filters
+     */
+    public static List<Finding> checkData(CardData card, Set<String> cardNames) {
+        List<Finding> found = new ArrayList<>();
+        String text = card.description() == null ? "" : card.description();
+        String plain = REMINDER.matcher(text).replaceAll("");
+        List<AbilityData> abilities = card.abilities() == null ? List.of() : card.abilities();
+        List<EffectData> effects = abilities.stream()
+                .flatMap(a -> a.effects() == null ? Stream.empty() : a.effects().stream())
+                .toList();
+        Set<Trigger> triggers = EnumSet.noneOf(Trigger.class);
+        abilities.forEach(a -> { if (a.triggerType() != null) triggers.add(a.triggerType()); });
+
+        for (Map.Entry<Pattern, Trigger> e : TRIGGER_BRACKETS.entrySet()) {
+            if (e.getKey().matcher(plain).find() && !triggers.contains(e.getValue())) {
+                add(found, card, Check.TRIGGER_MISSING, e.getValue().name());
+            }
+        }
+
+        for (AbilityData a : abilities) {
+            boolean noEffects = a.effects() == null || a.effects().isEmpty();
+            if (a.triggerType() != Trigger.KEYWORD && noEffects) {
+                add(found, card, Check.EMPTY_ABILITY, String.valueOf(a.triggerType()));
+            }
+            if (a.triggerType() != null && !DISPATCHED.contains(a.triggerType()) && !noEffects) {
+                add(found, card, Check.NOT_DISPATCHED, a.triggerType().name());
+            }
+        }
+
+        checkSearch(card, plain, effects, found);
+
+        Set<String> excluded = new LinkedHashSet<>();
+        Matcher other = OTHER_THAN.matcher(plain);
+        while (other.find()) excluded.add(other.group(1).toLowerCase(Locale.ROOT).trim());
+        for (EffectData e : effects) {
+            String filter = e.target() == null ? null : e.target().nameFilter();
+            if (filter == null || filter.isBlank()) continue;
+            String f = filter.toLowerCase(Locale.ROOT).trim();
+            if (excluded.contains(f)) {
+                add(found, card, Check.OTHER_THAN_INVERTED, e.type() + " keeps only [" + filter + "]");
+            } else if (cardNames.stream().noneMatch(name -> name.contains(f))) {
+                add(found, card, Check.UNKNOWN_NAME_FILTER, e.type() + " name filter \"" + filter + "\"");
+            }
+        }
+
+        for (EffectData e : effects) {
+            if (e.condition() != null && COUNT_CONDITIONS.contains(e.condition()) && e.conditionValue() == 0) {
+                add(found, card, Check.CONDITION_NUMBER, e.type() + " if " + e.condition());
+            }
+        }
+
+        Matcher minus = MINUS_POWER.matcher(text);
+        while (minus.find()) {
+            int n = Integer.parseInt(minus.group(1));
+            boolean reduced = effects.stream().anyMatch(e -> e.type() == EffectType.POWER_REDUCE
+                    || (e.type() == EffectType.POWER_BOOST && e.value() == -n));
+            boolean boosted = effects.stream().anyMatch(e -> e.type() == EffectType.POWER_BOOST && e.value() == n);
+            if (!reduced && boosted) add(found, card, Check.POWER_SIGN, "-" + n + " stored as +" + n);
+        }
+
+        Set<Cost.CostType> costs = EnumSet.noneOf(Cost.CostType.class);
+        for (AbilityData a : abilities) {
+            if (a.costs() != null) a.costs().forEach(c -> { if (c.type != null) costs.add(c.type); });
+        }
+        if (TRASH_FROM_HAND_COST.matcher(plain).find() && !costs.contains(Cost.CostType.TRASH)) {
+            add(found, card, Check.COST_MISSING, "trash from hand");
+        }
+        if (REST_DON_COST.matcher(plain).find()
+                && !costs.contains(Cost.CostType.DON_REST) && !costs.contains(Cost.CostType.DON)) {
+            add(found, card, Check.COST_MISSING, "rest DON!!");
+        }
+
+        if (effects.stream().anyMatch(e -> e.type() == EffectType.ADD_DON) && !DON_DECK.matcher(text).find()) {
+            add(found, card, Check.STRAY_ADD_DON, "the text never mentions the DON!! deck");
+        }
+        return found;
+    }
+
+    /** "Look at N cards from the top": a SEARCH_DECK effect with value N and the reveal's filters. */
+    private static void checkSearch(CardData card, String plain, List<EffectData> effects, List<Finding> found) {
+        Matcher look = LOOK_AT.matcher(plain);
+        if (!look.find()) return;
+        int n = Integer.parseInt(look.group(1) != null ? look.group(1) : look.group(2));
+        List<EffectData> searches = effects.stream().filter(e -> e.type() == EffectType.SEARCH_DECK).toList();
+        if (searches.isEmpty()) {
+            add(found, card, Check.SEARCH_COUNT, "no SEARCH_DECK effect for \"look at " + n + "\"");
+            return;
+        }
+        if (searches.stream().noneMatch(s -> s.value() == n)) {
+            add(found, card, Check.SEARCH_COUNT, "text looks at " + n + ", data at "
+                    + searches.stream().map(s -> s.value() == 0 ? "the whole deck" : String.valueOf(s.value())).toList());
+        }
+        Matcher reveal = REVEAL.matcher(plain);
+        if (!reveal.find(look.end())) return;
+        String what = reveal.group(1);
+        EffectData s = searches.get(0);
+        List<String> lost = new ArrayList<>();
+        if (what.toLowerCase(Locale.ROOT).contains(" type") && (s.target() == null || s.target().subtype() == null)) {
+            lost.add("type");
+        }
+        Matcher min = MIN_COST.matcher(what);
+        if (min.find() && (s.target() == null || s.target().minCost() != Integer.parseInt(min.group(1)))) {
+            lost.add("cost " + min.group(1) + " or more");
+        }
+        Matcher max = MAX_COST.matcher(what);
+        if (max.find() && (s.target() == null || s.target().maxCost() != Integer.parseInt(max.group(1)))) {
+            lost.add("cost " + max.group(1) + " or less");
+        }
+        if (!lost.isEmpty()) add(found, card, Check.SEARCH_FILTER, String.join(", ", lost));
+    }
+
+    private static void add(List<Finding> found, CardData card, Check check, String detail) {
+        found.add(new Finding(card.getId(), card.name(), check, detail));
+    }
+
+    // ── Play check ──────────────────────────────────────────────────────────
+
+    /**
+     * Resolves every ability the engine fires on a copy of the card, in a real game
+     * between two built-in decks, with random choices from {@code seed}. Costs are not
+     * paid: this checks what the effects do, not whether they can be afforded.
+     *
+     * @return {@link Check#CRASHES} if resolving threw, {@link Check#CARDS_LOST} if
+     *         the number of cards in the game changed, otherwise nothing
+     */
+    public static List<Finding> checkPlay(CardData data, long seed) {
+        List<AbilityData> firing = data.abilities() == null ? List.of() : data.abilities().stream()
+                .filter(a -> a.triggerType() != Trigger.KEYWORD && DISPATCHED.contains(a.triggerType()))
+                .filter(a -> a.effects() != null && !a.effects().isEmpty())
+                .toList();
+        if (firing.isEmpty()) return List.of();
+
+        PrintStream realOut = System.out;
+        System.setOut(new PrintStream(OutputStream.nullOutputStream()));
+        try {
+            GameState gs = GameFactory.createGame(0, 1, seed);
+            GameSetup setup = new GameSetup(gs);
+            setup.initializeGame();
+            setup.setUpLife(gs.getPlayer1());
+            setup.setUpLife(gs.getPlayer2());
+            gs.setAbilityManager(new AbilityManager(gs));
+            TurnManager tm = new TurnManager(gs);
+            LegalMoves legal = new LegalMoves(gs, tm, new BattleSystem(gs, tm));
+            Decider decider = new Decider(gs, capped(seed), capped(seed + 1));
+            new EffectChoices(gs, decider, legal).install();
+
+            Player me = gs.getPlayer1();
+            for (Player p : List.of(me, gs.getPlayer2())) {
+                gs.drawDon(p, 10);
+                for (Card c : List.copyOf(p.getHand().getCards())) {
+                    if (c.getData() != null && c.getData().cardType() == CardType.CHARACTER
+                            && p.getField().size() < 3) gs.moveCard(c, p.getField());
+                }
+            }
+            Card card = CardFactory.createCard(data, me);
+            gs.moveCard(card, switch (data.cardType()) {
+                case EVENT -> me.getTrash();
+                case STAGE -> me.getStage();
+                default -> me.getField();
+            });
+
+            int before = cardsInGame(gs);
+            for (AbilityData a : firing) {
+                for (EffectData e : a.effects()) {
+                    EffectFactory.build(e, card).apply(gs, me);
+                }
+            }
+            int after = cardsInGame(gs);
+            if (after != before) {
+                return List.of(new Finding(data.getId(), data.name(), Check.CARDS_LOST,
+                        before + " cards before, " + after + " after"));
+            }
+            return List.of();
+        } catch (Throwable t) {
+            String what = t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage());
+            return List.of(new Finding(data.getId(), data.name(), Check.CRASHES, what));
+        } finally {
+            System.setOut(realOut);
+        }
+    }
+
+    /** Every card in both players' zones, Leaders included, DON!! not. */
+    static int cardsInGame(GameState gs) {
+        int n = 0;
+        for (Player p : List.of(gs.getPlayer1(), gs.getPlayer2())) {
+            n += p.getHand().size() + p.getDeck().size() + p.getField().size() + p.getStage().size()
+                    + p.getLife().size() + p.getTrash().size() + (p.getLeader() != null ? 1 : 0);
+        }
+        return n;
+    }
+
+    private static PlayerController capped(long seed) {
+        RandomController random = new RandomController(seed);
+        int[] asked = {0};
+        return (Decision decision, PlayerView view) -> {
+            if (++asked[0] > DECISION_CAP) throw new IllegalStateException("more than " + DECISION_CAP + " decisions");
+            return random.choose(decision, view);
+        };
+    }
+
+    // ── Whole database ──────────────────────────────────────────────────────
+
+    /** Every check on one card: the data checks, then play with up to three seeds. */
+    public static List<Finding> check(CardData card, Set<String> cardNames) {
+        List<Finding> found = new ArrayList<>(checkData(card, cardNames));
+        for (long seed = 1; seed <= 3; seed++) {
+            List<Finding> play = checkPlay(card, seed);
+            if (!play.isEmpty()) {
+                found.addAll(play);
+                break;
+            }
+        }
+        return found;
+    }
+
+    /** Card IDs whose compiled entries fail to load, with the error's class. */
+    static Map<String, String> loadFailures(Path compiledDir) throws IOException {
+        ObjectMapper mapper = new ObjectMapper();
+        Map<String, String> failed = new TreeMap<>();
+        if (!Files.isDirectory(compiledDir)) return failed;
+        try (Stream<Path> files = Files.walk(compiledDir)) {
+            for (Path file : files.filter(f -> f.toString().endsWith(".json")).sorted().toList()) {
+                JsonNode root = mapper.readTree(file.toFile());
+                if (!root.isArray()) continue;
+                for (JsonNode node : root) {
+                    try {
+                        mapper.treeToValue(node, CardData.class);
+                    } catch (Exception e) {
+                        failed.putIfAbsent(node.path("card_set_id").asText("?"), e.getClass().getSimpleName());
+                    }
+                }
+            }
+        }
+        return failed;
+    }
+
+    public static void main(String[] args) throws IOException {
+        Set<String> only = new LinkedHashSet<>();
+        for (int i = 0; i < args.length - 1; i++) {
+            if (args[i].equals("--card")) only.add(args[i + 1]);
+            if (args[i].equals("--deck")) only.addAll(deckIds(Path.of(args[i + 1])));
+        }
+
+        PrintStream realOut = System.out;
+        System.setOut(new PrintStream(OutputStream.nullOutputStream()));
+        CardDatabase db;
+        try {
+            db = new CardDatabase();
+        } finally {
+            System.setOut(realOut);
+        }
+        Set<String> names = new HashSet<>();
+        db.getAllCards().forEach(c -> names.add(c.name().toLowerCase(Locale.ROOT).trim()));
+
+        List<CardData> cards = db.getAllCards().stream()
+                .filter(c -> only.isEmpty() || only.contains(c.getId()))
+                .sorted(Comparator.comparing(CardData::getId))
+                .toList();
+        if (cards.isEmpty()) {
+            System.out.println("No cards to check. Is the card data compiled? See README, \"Card data\".");
+            return;
+        }
+
+        List<Finding> findings = new ArrayList<>();
+        for (Map.Entry<String, String> f : loadFailures(ProjectPaths.compiledData()).entrySet()) {
+            if (only.isEmpty() || only.contains(f.getKey())) {
+                CardData loaded = db.getCardData(f.getKey());
+                findings.add(new Finding(f.getKey(), loaded != null ? loaded.name() : "", Check.LOAD_FAILED,
+                        f.getValue() + (loaded != null ? "; another entry with this ID loaded, so the game has the card" : "")));
+            }
+        }
+        for (CardData card : cards) findings.addAll(check(card, names));
+
+        writeCsv(findings, cards, ProjectPaths.csv().resolve("card_readiness_report.csv").toFile());
+        printSummary(findings, cards, !only.isEmpty());
+    }
+
+    /** The card IDs in a deck list file: its {@code leaderId} and the keys of {@code cards}. */
+    static List<String> deckIds(Path deck) throws IOException {
+        JsonNode root = new ObjectMapper().readTree(deck.toFile());
+        List<String> ids = new ArrayList<>();
+        if (root.hasNonNull("leaderId")) ids.add(root.get("leaderId").asText());
+        root.path("cards").fieldNames().forEachRemaining(ids::add);
+        return ids;
+    }
+
+    private static void writeCsv(List<Finding> findings, List<CardData> cards, File out) throws IOException {
+        out.getParentFile().mkdirs();
+        Map<String, List<Finding>> byCard = byCard(findings);
+        try (PrintWriter w = new PrintWriter(out)) {
+            w.println("card_id,card_name,status,check,kind,detail");
+            for (CardData c : cards) {
+                List<Finding> fs = byCard.getOrDefault(c.getId(), List.of());
+                if (fs.isEmpty()) w.println(csv(c.getId()) + "," + csv(c.name()) + ",READY,,,");
+                for (Finding f : fs) {
+                    w.println(csv(c.getId()) + "," + csv(c.name()) + "," + status(fs) + "," + f.check()
+                            + "," + f.check().kind + "," + csv(f.detail()));
+                }
+            }
+            Set<String> listed = new HashSet<>();
+            cards.forEach(c -> listed.add(c.getId()));
+            for (Finding f : findings) {
+                if (listed.contains(f.cardId())) continue; // a card that failed to load and has no other entry
+                w.println(csv(f.cardId()) + "," + csv(f.cardName()) + "," + f.check().kind + "," + f.check()
+                        + "," + f.check().kind + "," + csv(f.detail()));
+            }
+        }
+    }
+
+    private static void printSummary(List<Finding> findings, List<CardData> cards, boolean perCard) {
+        Map<String, List<Finding>> byCard = byCard(findings);
+        if (perCard) {
+            for (CardData c : cards) {
+                List<Finding> fs = byCard.getOrDefault(c.getId(), List.of());
+                System.out.println(c.getId() + "  " + c.name() + "  " + status(fs));
+                for (Finding f : fs) System.out.println("    " + f.check() + ": " + f.detail());
+            }
+            System.out.println();
+        }
+        long ready = cards.stream().filter(c -> !byCard.containsKey(c.getId())).count();
+        System.out.printf("%d cards checked: %d READY, %d with findings%n", cards.size(), ready, cards.size() - ready);
+        Map<Check, Set<String>> perCheck = new EnumMap<>(Check.class);
+        for (Finding f : findings) perCheck.computeIfAbsent(f.check(), k -> new HashSet<>()).add(f.cardId());
+        for (Map.Entry<Check, Set<String>> e : perCheck.entrySet()) {
+            System.out.printf("  %-20s %-6s %5d cards  %s%n",
+                    e.getKey(), e.getKey().kind, e.getValue().size(), e.getKey().meaning);
+        }
+        System.out.println("Written: csv/card_readiness_report.csv");
+    }
+
+    private static Map<String, List<Finding>> byCard(List<Finding> findings) {
+        Map<String, List<Finding>> byCard = new LinkedHashMap<>();
+        for (Finding f : findings) byCard.computeIfAbsent(f.cardId(), k -> new ArrayList<>()).add(f);
+        return byCard;
+    }
+
+    /** A card's status: READY, or the first kind among its findings (DATA, then ENGINE, then PLAY). */
+    static String status(List<Finding> fs) {
+        return fs.stream().map(f -> f.check().kind).min(Comparator.naturalOrder()).map(Kind::name).orElse("READY");
+    }
+
+    private static String csv(String s) {
+        if (s == null) return "";
+        return s.contains(",") || s.contains("\"") ? "\"" + s.replace("\"", "\"\"") + "\"" : s;
+    }
+}

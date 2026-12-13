@@ -118,7 +118,7 @@ EffectLexer → EffectParser → EffectTables
    │  word-level tokenizer + grammar used inside Parser/CardCompiler to turn
    │  ability text into {trigger, condition, cost(s), character, effect} records
    ▼
-CardCompatibilityReport / LexerCoverageReport / CsvGenerator
+CardCompatibilityReport / CardReadinessReport / LexerCoverageReport / CsvGenerator
       offline-only analysis tools — read compiled JSON or CSV templates,
       write reports to csv/. Never imported by engine/.
 ```
@@ -272,7 +272,8 @@ src/
 │   │       ├── EffectTemplateCsvGenerator.java  ← Reads compiled JSON → Parser → generalise → split compound effects → write generic/unique CSV pair
 │   │       ├── CardChecklistCsvGenerator.java   ← Reads compiled cards → EffectLexer → collects UNKNOWN tokens → writes csv/card_checklist.csv
 │   │       ├── LexerCoverageReport.java         ← Runs EffectLexer on all CSV templates; reports fully-tokenised % and top unknown tokens
-│   │       └── CardCompatibilityReport.java     ← Static check: flags cards using unimplemented mechanics, empty abilities or unknown words; writes csv/card_compatibility_report.csv
+│   │       ├── CardCompatibilityReport.java     ← Static check: flags cards using unimplemented mechanics, empty abilities or unknown words; writes csv/card_compatibility_report.csv
+│   │       └── CardReadinessReport.java         ← Checks compiled data against card text, flags triggers the engine never fires, and resolves each card in a test game; writes csv/card_readiness_report.csv
 │   └── resources/
 │       ├── compiled/data/                       ← Engine-ready JSON (CardDatabase reads this)
 │       │   ├── sets/                            ← One file per card set (e.g. OP01.json)
