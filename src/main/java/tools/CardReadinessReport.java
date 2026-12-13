@@ -122,7 +122,7 @@ public final class CardReadinessReport {
     static final Set<Trigger> DISPATCHED = EnumSet.of(
             Trigger.ON_PLAY, Trigger.WHEN_ATTACKING, Trigger.ON_KO, Trigger.ACTIVATED_MAIN,
             Trigger.COUNTER, Trigger.TRIGGER, Trigger.END_OF_YOUR_TURN, Trigger.END_OF_OPPONENTS_TURN,
-            Trigger.OPPONENTS_TURN, Trigger.KEYWORD);
+            Trigger.OPPONENTS_TURN, Trigger.KEYWORD, Trigger.MAIN);
 
     /** Conditions that compare a count with {@code conditionValue}. */
     static final Set<Condition> COUNT_CONDITIONS = EnumSet.of(

@@ -1161,6 +1161,23 @@ class EffectFactoryTest {
     }
 
     @Test
+    void condition_ifDonCount_countsRestedDon() {
+        for (int i = 0; i < 5; i++) {
+            gs.moveCard(TestUtils.makeCard(source, 1000), source.getDeck());
+        }
+        for (int i = 0; i < 4; i++) {
+            DonCard don = newDon(source);
+            don.rest(); // "DON!! cards on your field" includes rested ones
+            source.getCost().add(don);
+        }
+        Card ifCard = makeEventCard(source, 0);
+        Target t = tgt(Target.TargetPlayer.SELF, null, null, 0, 0, 0, 0, 0, null, null, null, null);
+        EffectData effect = eff(EffectType.DRAW, 1, t, Condition.IF_DON_COUNT, null, null, null, 4);
+        EffectFactory.build(effect, ifCard).apply(gs, source);
+        assertEquals(1, source.getHand().getCards().size(), "4 rested DON!! meet '4 or more DON!! cards on your field'");
+    }
+
+    @Test
     void condition_ifCharacterCount_fires_when_character_count_low() {
         for (int i = 0; i < 5; i++) {
             gs.moveCard(TestUtils.makeCard(source, 1000), source.getDeck());

@@ -41,6 +41,8 @@ At the end of compilation it calls `CardChecklistCsvGenerator` to write `csv/car
 
 Deck searches get one more step. The word-level parser splits "look at N cards from the top of your deck; reveal up to M … and add it to your hand. Then, place the rest at the bottom of your deck in any order" into three effects and loses N. `SearchClause` runs after it and writes one `SEARCH_DECK` with N, M and the reveal's filters (types, card type, color, cost, power, "other than [Name]"). When the reveal joins different kinds of filter with "or", the count is fixed but no filter is kept. Other search wordings (play the card, trash the rest) are left to the parser, and `CardReadinessReport` still flags them.
 
+Count conditions get one too. The parser finds the kind of condition ("If you have N or less Life cards") but not N, and a condition with no number is always true; it also read "your opponent has … in their hand" as your own hand. `ConditionClause` reads each "If …," clause it knows (Life, hand, DON!!, Characters, rested Characters, a Character with a cost of N, trash, deck; yours or the opponent's) and writes the condition and `conditionValue` onto the effects of that kind: −N for "N or less", N for "N or more". It skips a clause joined to another condition, an exact count, and "0 or less", which `conditionValue` can't express.
+
 ## CardDatabase
 
 `CardDatabase` loads compiled JSON at startup. Cards are indexed by `card_set_id` (primary) and by `name` (secondary, case-insensitive, multi-result).
@@ -128,25 +130,25 @@ A card with no findings is READY. **READY means no check failed, not that the ca
 
 ### Readiness baseline
 
-Measured 2026-12-12 on `main`, before any compiler fix:
+Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76) and condition numbers:
 
-| | Cards |
-|---|---|
-| Checked | 2851 |
-| READY | 1197 (42.0%) |
-| `NOT_DISPATCHED` | 804 |
-| `CONDITION_NUMBER` | 382 |
-| `UNKNOWN_NAME_FILTER` | 245 |
-| `STRAY_ADD_DON` | 241 |
-| `SEARCH_COUNT` | 233 |
-| `LOAD_FAILED` | 203 (all have another entry with the same ID that loads) |
-| `EMPTY_ABILITY` | 199 |
-| `CRASHES` | 183 (181 are a target with no player, #69) |
-| `COST_MISSING` | 147 |
-| `SEARCH_FILTER` | 110 |
-| `TRIGGER_MISSING` | 74 |
-| `OTHER_THAN_INVERTED` | 61 |
-| `CARDS_LOST` | 8 (a `TRASH` with no zone can trash your Leader) |
+| | Baseline | Now |
+|---|---|---|
+| Checked | 2851 | 2851 |
+| READY | 1197 (42.0%) | 1647 (57.8%) |
+| `NOT_DISPATCHED` | 804 | 528 |
+| `CONDITION_NUMBER` | 382 | 225 |
+| `UNKNOWN_NAME_FILTER` | 245 | 220 |
+| `STRAY_ADD_DON` | 241 | 82 |
+| `SEARCH_COUNT` | 233 | 72 |
+| `LOAD_FAILED` | 203 (all have another entry with the same ID that loads) | 198 |
+| `EMPTY_ABILITY` | 199 | 199 |
+| `CRASHES` | 183 (181 are a target with no player, #69) | 0 |
+| `COST_MISSING` | 147 | 147 |
+| `SEARCH_FILTER` | 110 | 23 |
+| `TRIGGER_MISSING` | 74 | 74 |
+| `OTHER_THAN_INVERTED` | 61 | 41 |
+| `CARDS_LOST` | 8 (a `TRASH` with no zone can trash your Leader) | 0 |
 
 A card can have several findings. Update this table after each compiler or engine fix.
 
