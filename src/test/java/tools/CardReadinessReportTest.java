@@ -131,6 +131,15 @@ class CardReadinessReportTest {
     }
 
     @Test
+    void aReturnFromTheHand_isFlaggedAsAZoneThatIsTheDestination() throws Exception {
+        CardData c = card("[On Play] Return up to 1 Character with a cost of 3 or less to the owner's hand.",
+                "[" + ability("ON_PLAY", "[" + effect("RETURN_TO_HAND", 0,
+                        "{\"player\":\"OPPONENT\",\"zone\":\"HAND\",\"cardType\":\"CHARACTER\",\"max\":1,\"maxCost\":3}") + "]") + "]");
+
+        assertEquals(Set.of(TARGET_ZONE), checks(c));
+    }
+
+    @Test
     void reminderTextInParentheses_isntReadAsATrigger() throws Exception {
         CardData c = card("[Blocker] (After your opponent declares an attack, you may rest this card. [Trigger] isn't here.)",
                 "[{\"triggerType\":\"KEYWORD\",\"donRequired\":0,\"isOncePerTurn\":false,\"costs\":[],"

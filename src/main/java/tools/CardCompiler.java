@@ -191,6 +191,7 @@ public class CardCompiler {
                 ConditionClause.patch(effectText, effectsNode);
                 KeywordClause.patch(effectText, effectsNode);
                 PowerClause.patch(effectText, effectsNode);
+                TargetClause.patch(effectText, effectsNode);
             }
         }
         node.set("effects", effectsNode);

@@ -49,6 +49,8 @@ Power limits get one too. The parser stored "with 2000 base power or less" as a 
 
 Costs have their own reader, `CostClause`. `Parser` takes the cost off the front of the body: "(N)" or "[N]" (DON!! to rest), "DON!! −N" (DON!! to return), each with its reminder text, then "You may X:". `CostClause` splits that at commas and "and", gives a part with no verb the verb before it ("rest 1 of your DON!! cards and this Character" is two rests), and matches each part whole against one wording per cost type. A part that matches nothing, such as a filtered cost ("trash 1 Event from your hand") or one with no cost type ("reveal …", "rest 1 of your cards"), is left out, and the report's `COST_UNREAD` names it. "Turn a Life card face-up" stands in as trashing it until it has its own cost type.
 
+Whose cards an effect takes gets a step too. The parser picks a target's player, zone and limits from anywhere near the effect: a return with no owner ("up to 1 Character") became the opponent's, a return's or place's destination ("to the owner's hand") became its zone, which the engine reads as where to take the card from, and an "if" clause's power or cost ended up on the target. `TargetClause` finds each K.O., return, place and power effect's own phrase, in order, and when an ability has as many phrases as effects of that kind it reads from each: the owner from the words before any "with …" ("your opponent's", "your", "this Character", or no owner, which is any player's: `ALL`), the zone from "from your trash" and the like (or the field), "Leader or Character", and the phrase's own power and cost limits in place of any that aren't in it. A phrase that points back ("it", "the rest") is left alone.
+
 ## CardDatabase
 
 `CardDatabase` loads compiled JSON at startup. Cards are indexed by `card_set_id` (primary) and by `name` (secondary, case-insensitive, multi-result).
@@ -125,6 +127,7 @@ mvn exec:java -Dexec.mainClass="tools.CardReadinessReport" -Dexec.args="--card O
 | DATA | `OTHER_THAN_INVERTED` | "other than [Name]" stored as a filter for only that name |
 | DATA | `UNKNOWN_NAME_FILTER` | A name filter that matches no card's name: a trigger or type ended up there |
 | DATA | `KEYWORD_AS_NAME` | A keyword ("rush", "blocker") stored as a name filter, so it looks for a card's name |
+| DATA | `TARGET_ZONE` | A return or place whose zone is where the card goes ("hand", "deck"), so the engine takes cards from there |
 | DATA | `TARGET_COUNT` | A target count of 100 or more, which no field can hold: a power or cost stored as the count |
 | DATA | `KEYWORD_MISSING` | A `GRANT_KEYWORD` with no keyword, so it grants nothing |
 | DATA | `CONDITION_NUMBER` | A count condition with no number, so it's always true |
@@ -140,12 +143,12 @@ A card with no findings is READY. **READY means no check failed, not that the ca
 
 ### Readiness baseline
 
-Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80) and costs:
+Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80), costs (#81) and whose cards:
 
 | | Baseline | Now |
 |---|---|---|
 | Checked | 2851 | 2851 |
-| READY | 1197 (42.0%) | 1571 (55.1%), with `COST_UNREAD` new (1415 before `CostClause`) |
+| READY | 1197 (42.0%) | 1566 (54.9%), with `COST_UNREAD` and `TARGET_ZONE` new (1415 before `CostClause`, 1483 before `TargetClause`) |
 | `NOT_DISPATCHED` | 804 | 528 |
 | `CONDITION_NUMBER` | 382 | 227 (two misreads the cost fix uncovered) |
 | `UNKNOWN_NAME_FILTER` | 245 | 88 |
@@ -163,6 +166,7 @@ Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the 
 | `KEYWORD_AS_NAME` | (new) | 20 (184 before) |
 | `TARGET_COUNT` | (new) | 19 (60 before `PowerClause`) |
 | `COST_UNREAD` | (new) | 233 |
+| `TARGET_ZONE` | (new) | 10 (138 before `TargetClause`) |
 
 A card can have several findings. Update this table after each compiler or engine fix.
 
