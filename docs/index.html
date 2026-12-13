@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OPTCG Match Sim</title>
-<meta name="description" content="A Java rules engine for the One Piece Card Game that turns printed card text into playable game logic. 370 JUnit tests; 78.6% of cards pass a static compatibility check.">
+<meta name="description" content="A Java rules engine for the One Piece Card Game that turns printed card text into playable game logic. 613 JUnit tests; 88.4% of cards pass a static compatibility check and 54.3% pass a stricter readiness check.">
 <style>
 :root {
   --bg: #f7f6f2; --surface: #ffffff; --surface-2: #efede6; --text: #1d1d1b; --muted: #5f5d57;
@@ -86,7 +86,7 @@ footer { padding: 32px 0 56px; border-top: 1px solid var(--border); color: var(-
 <button class="theme-toggle" id="theme" type="button" aria-label="Toggle color theme">◐ Theme</button>
 
 <header class="wrap">
-  <p class="eyebrow">Java 25 · Maven · JUnit 5 · Jackson</p>
+  <p class="eyebrow">Java 21 · Maven · JUnit 5 · Jackson</p>
   <h1>OPTCG Match Sim</h1>
   <p class="lede">A rules engine for the One Piece Card Game that reads printed card text and turns it into game logic the engine can run. It runs in the terminal today; the next milestone is a complete game against an AI opponent, as a practice tool for learning the game correctly.</p>
   <div class="cta">
@@ -97,45 +97,52 @@ footer { padding: 32px 0 56px; border-top: 1px solid var(--border); color: var(-
 
 <section class="wrap" aria-labelledby="numbers">
   <h2 id="numbers">By the numbers</h2>
-  <p class="sub">From the project's own reports: <code>mvn test</code>, <code>CardCompatibilityReport</code> and <code>LexerCoverageReport</code>.</p>
+  <p class="sub">From the project's own reports, measured 2026-12-13: <code>mvn test</code>, <code>CardCompatibilityReport</code>, <code>CardReadinessReport</code> and <code>LexerCoverageReport</code>.</p>
   <div class="stats">
-    <div class="stat"><b>370</b><span>JUnit tests, 0 failures</span></div>
-    <div class="stat"><b>78.6%</b><span>of cards pass the static compatibility check (2,242 of 2,851)</span></div>
-    <div class="stat"><b>99.0%</b><span>of generic effect templates fully tokenized</span></div>
-    <div class="stat"><b>23</b><span>effect types, from a 3,115-card text corpus</span></div>
-    <div class="stat"><b>12</b><span>selectable decks, one per color identity</span></div>
+    <div class="stat"><b>613</b><span>JUnit tests, 0 failures</span></div>
+    <div class="stat"><b>88.4%</b><span>of cards pass the static compatibility check: every ability uses implemented mechanics (2,519 of 2,851)</span></div>
+    <div class="stat"><b>54.3%</b><span>of cards pass the stricter readiness check: data matches the card text, and the card plays without error (1,549 of 2,851)</span></div>
+    <div class="stat"><b>98.5%</b><span>of generic effect templates fully tokenized</span></div>
+    <div class="stat"><b>26</b><span>effect types the engine runs</span></div>
+    <div class="stat"><b>5 + 12</b><span>starter decks of real cards, plus made-up test decks for checking the rules</span></div>
   </div>
+  <p class="note">Neither percentage means a card has been proven right in real games. The readiness check is the one the starter-deck work is measured against.</p>
 </section>
 
 <section class="wrap" aria-labelledby="play">
   <h2 id="play">See it play</h2>
-  <p class="sub">A real session, captured from <code>engine.Main</code>. Player 1 picks a Red aggro deck, Player 2 a Red/Green deck, and on turn 3 Luffy attacks the opposing leader.</p>
+  <p class="sub">A real session, captured from <code>engine.Main --test-decks --seed 7</code>. Player 1 picks the Red aggro test deck, Player 2 the Red/Green one. On turn 3, Luffy looks at the opponent's field, then attacks the opposing Leader.</p>
   <div class="term" role="region" aria-label="Terminal transcript">
-    <div class="term-bar"><i></i><i></i><i></i><small>mvn exec:java -Dexec.mainClass="engine.Main"</small></div>
-<pre>=== One Piece TCG ===
+    <div class="term-bar"><i></i><i></i><i></i><small>mvn exec:java -Dexec.mainClass="engine.Main" -Dexec.args="--test-decks --seed 7"</small></div>
+<pre>=== One Piece TCG: test decks (made-up cards for checking the rules) ===
 Select a deck:
    1. Red          — Aggression          (Monkey D. Luffy)
    2. Blue         — Control / Hand      (Nefertari Vivi)
-   3. Green        — Field Control       (Roronoa Zoro)
    <span class="t-dim">…</span>
    7. Red / Green  — Power + Lock        (Marco the Phoenix)
    <span class="t-dim">…</span>
   12. Black/Yellow — Removal + Resilience (Bartholomew Kuma)
 Player 1 deck (1-12): <span class="t-in">1</span>
 Player 2 deck (1-12): <span class="t-in">7</span>
+Game seed: 7 (replay the same shuffles with --seed 7)
 Here is your starting hand, Monkey D. Luffy:
 --- Monkey D. Luffy's Hand (5 cards) ---
-1. <span class="t-b">Thousand Sunny</span> [STAGE]  |  Cost: 1, Power: 0
-2. <span class="t-b">Kuzan</span> [CHARACTER]  |  Cost: 5, Power: 5000
-   <span class="t-dim">[On Play] Choose: +3000 power. Or, K.O. 1 opp ≤3.</span>
-3. <span class="t-b">Pirate Grunt</span> [CHARACTER]  |  Cost: 1, Power: 1000
+1. <span class="t-b">Pirate Grunt</span> [CHARACTER]  |  Cost: 1, Power: 1000
    <span class="t-dim">[Rush]</span>
-4. <span class="t-b">Yonko</span> [CHARACTER]  |  Cost: 7, Power: 7000
-   <span class="t-dim">[Unblockable]</span>
-5. <span class="t-b">Shanks</span> [CHARACTER]  |  Cost: 6, Power: 6000
-   <span class="t-dim">[When Attacking] +2000 power this turn.</span>
-Do you want to take a mulligan? (y/n): <span class="t-in">n</span>
-<span class="t-dim">… turns 1–2: neither player may attack on their first turn …</span>
+2. <span class="t-b">Killer</span> [CHARACTER]  |  Cost: 4, Power: 4000
+   <span class="t-dim">[When Attacking] +1000 power this turn.</span>
+3. <span class="t-b">Pirate Captain</span> [CHARACTER]  |  Cost: 3, Power: 3000
+   <span class="t-dim">[Blocker]</span>
+4. <span class="t-b">Nami</span> [CHARACTER]  |  Cost: 2, Power: 1000
+   <span class="t-dim">[On Play] Draw 1 card.</span>
+5. <span class="t-b">Pirate Grunt</span> [CHARACTER]  |  Cost: 1, Power: 1000
+   <span class="t-dim">[Rush]</span>
+<span class="t-b">Monkey D. Luffy</span>: Keep your starting hand?
+  1. Keep this hand
+  2. Mulligan: shuffle this hand into the deck and draw 5
+  <span class="t-dim">(h hand, f field, o opponent, l leaders, t trash, i N details, ? help)</span>
+Choose (1-2): <span class="t-in">1</span>
+<span class="t-dim">… Player 2 keeps; turn 1, Luffy plays a Pirate Grunt; turn 2, Marco plays Usopp …</span>
 
 Turn 3 — <span class="t-b">Monkey D. Luffy</span>'s REFRESH Phase
 
@@ -148,34 +155,46 @@ Turn 3 — <span class="t-b">Monkey D. Luffy</span>'s DON Phase
 Turn 3 — <span class="t-b">Monkey D. Luffy</span>'s MAIN Phase
 === <span class="t-r">Monkey D. Luffy</span> vs <span class="t-r">M</span><span class="t-g">a</span><span class="t-r">r</span><span class="t-g">c</span><span class="t-r">o</span> <span class="t-r">t</span><span class="t-g">h</span><span class="t-r">e</span> <span class="t-r">P</span><span class="t-g">h</span><span class="t-r">o</span><span class="t-g">e</span><span class="t-r">n</span><span class="t-g">i</span><span class="t-r">x</span> ===
 Your  | Life: 5 | Don: 3 active, 0 attached, 0 rested | Stage: None | Trash top: Empty
-Opp   | Life: 5 | Don: 2 active, 0 attached, 0 rested | Stage: None | Trash top: Empty
+Opp   | Life: 5 | Don: 0 active, 0 attached, 2 rested | Stage: None | Trash top: Empty
 
 Current Phase: MAIN
-1. Attack
-2. Reveal Hand
-3. Reveal Your Field
-4. Reveal Opponent's Field
-5. Play Card
-6. Attach Don
-7. Activate an ability
-8. End Phase
-Choose an action: <span class="t-in">1</span>
-Select an attacker:
-1. Monkey D. Luffy
-0. Cancel
-Attacker: <span class="t-in">1</span>
-Select a target:
-1. Marco the Phoenix
-0. Cancel
-Target: <span class="t-in">1</span>
+<span class="t-b">Monkey D. Luffy</span>: Your main phase: choose a move
+  1. Play a card (4)
+  2. Give DON!! (2)
+  3. Attack (2)
+  4. End phase
+  <span class="t-dim">(h hand, f field, o opponent, l leaders, t trash, i N details, ? help)</span>
+Choose (1-4): <span class="t-in">o</span>
+--- Marco the Phoenix's Field ---
+  Marco the Phoenix [Leader]  |  Power: 5000 | Life: 5 | Active
+  Characters (1/5):
+    - Usopp [CHARACTER]  |  Power: 2000 | Active
+       <span class="t-dim">[Trigger] Rest 1 opponent Character.</span>
+  <span class="t-dim">… Stage, trash, face-down Life cards and deck count …</span>
+
+<span class="t-b">Monkey D. Luffy</span>: Your main phase: choose a move
+  1. Play a card (4)
+  2. Give DON!! (2)
+  3. Attack (2)
+  4. End phase
+  <span class="t-dim">(h hand, f field, o opponent, l leaders, t trash, i N details, ? help)</span>
+Choose (1-4): <span class="t-in">3</span>
+<span class="t-b">Monkey D. Luffy</span>: Attack
+  1. Monkey D. Luffy [Leader] (5000 power)
+  2. Pirate Grunt [Character 1] (1000 power)
+  0. Back
+  <span class="t-dim">(h hand, f field, o opponent, l leaders, t trash, i N details, ? help)</span>
+Choose (0-2): <span class="t-in">1</span>
+<span class="t-b">Monkey D. Luffy</span>: Attack › Monkey D. Luffy [Leader] (5000 power)
+  1. Marco the Phoenix [Leader] (5000 power, 5 life)
+  0. Back
+  <span class="t-dim">(h hand, f field, o opponent, l leaders, t trash, i N details, ? help)</span>
+Choose (0-1): <span class="t-in">1</span>
 
 Monkey D. Luffy attacks Marco the Phoenix!
-Play a counter card? (y/n): <span class="t-in">n</span>
-<span class="t-hit">  → Monkey D. Luffy's attack hits! 1 life card taken. (Life remaining: 4)</span>
-Activate trigger? (y/n): <span class="t-in">n</span>
-  Trigger skipped.</pre>
+<span class="t-hit">  → <b>Monkey D. Luffy</b>'s attack hits! 1 life card taken. (Life remaining: 4)</span></pre>
   </div>
-  <p class="note">Your typed input is shown in <span class="mono" style="color:var(--accent)">bold</span>. Dual-color names are drawn letter by letter in both colors, as in the terminal. Player 2's opening hand and turns 1–2 are trimmed (<span class="mono">…</span>). These are the project's practice decks, not real cards: no card art or official card text appears on this page.</p>
+  <p class="note">Your typed input is shown in <span class="mono" style="color:var(--accent)">bold</span>. Dual-color names are drawn letter by letter in both colors, as in the terminal. Commands such as <code>o</code> show the game without using up your move. Player 2's opening hand and turns 1–2 are trimmed (<span class="mono">…</span>). These are the project's made-up test decks, not real cards: no card art or official card text appears on this page.</p>
 </section>
 
 <section class="wrap" aria-labelledby="pipeline">
@@ -184,9 +203,10 @@ Activate trigger? (y/n): <span class="t-in">n</span>
   <div class="pipeline">
     <div class="step"><span class="n">1</span><h3>CardScraper</h3><p>Pulls raw card JSON from the community optcgapi.com API.</p></div>
     <div class="step"><span class="n">2</span><h3>Parser</h3><p>Splits text into abilities: trigger, condition, cost, effect.</p></div>
-    <div class="step"><span class="n">3</span><h3>EffectLexer</h3><p>Longest-phrase-first scanner that emits 13 token types.</p></div>
+    <div class="step"><span class="n">3</span><h3>EffectLexer</h3><p>Longest-phrase-first scanner that emits 17 token types.</p></div>
     <div class="step"><span class="n">4</span><h3>EffectParser</h3><p>Turns tokens into typed effects with targets, filters and durations.</p></div>
-    <div class="step"><span class="n">5</span><h3>CardDatabase</h3><p>Loads compiled JSON; the engine hydrates runtime abilities from it.</p></div>
+    <div class="step"><span class="n">5</span><h3>CardCompiler</h3><p>Correction passes re-read the text for what word-level parsing misses: searches, conditions, keywords, power limits, costs, and whose cards a target takes.</p></div>
+    <div class="step"><span class="n">6</span><h3>CardDatabase</h3><p>Loads compiled JSON; the engine hydrates runtime abilities from it.</p></div>
   </div>
   <div class="example">
     <div>
@@ -201,7 +221,7 @@ target:   this card
 duration: THIS_TURN</pre>
     </div>
   </div>
-  <p class="note">The output is simplified for readability; the real compiled JSON carries more fields. <code>CardCompatibilityReport</code> then checks every card against the engine and lists anything not yet supported.</p>
+  <p class="note">The output is simplified for readability; the real compiled JSON carries more fields. Two reports then check every card. <code>CardCompatibilityReport</code> lists mechanics the engine doesn't support yet. <code>CardReadinessReport</code> compares the compiled data with the card text, plays each card once, and sorts the results by what kind of effect each card has.</p>
 </section>
 
 <section class="wrap" aria-labelledby="rules">
@@ -219,7 +239,7 @@ duration: THIS_TURN</pre>
       <h3>Keywords &amp; effects</h3>
       <ul class="chips">
         <li>Rush</li><li>Rush: Character</li><li>Blocker</li><li>Double Attack</li><li>Banish</li><li>Unblockable</li>
-        <li>Counter</li><li>Search deck</li><li>Modal choices</li><li>Negate</li><li>4 effect durations</li><li>9 activation cost types</li>
+        <li>Counter</li><li>Search deck</li><li>Modal choices</li><li>Negate</li><li>4 effect durations</li><li>13 activation cost types</li>
       </ul>
     </div>
   </div>
@@ -227,9 +247,9 @@ duration: THIS_TURN</pre>
 
 <section class="wrap" aria-labelledby="tests">
   <h2 id="tests">Test coverage</h2>
-  <p class="sub">370 tests across 16 classes. Effect resolution carries the most weight, because that's where card text meets the rules.</p>
+  <p class="sub">613 tests across 48 classes. Effect resolution carries the most weight, because that's where card text meets the rules.</p>
   <div class="bars" id="bars"></div>
-  <p class="note">10 <code>CardDatabaseTest</code> cases need locally scraped card data and skip cleanly without it.</p>
+  <p class="note">The 16 largest classes are shown; the other 32 hold 166 tests. 13 tests need locally compiled card data and skip cleanly without it, as they do in CI.</p>
 </section>
 
 <section class="wrap" aria-labelledby="roadmap">
@@ -237,7 +257,7 @@ duration: THIS_TURN</pre>
   <p class="sub">The goal is a learn-and-practice tool: play correctly, understand why a move is good, find decks that fit how you play, and learn the leaders.</p>
   <ul class="roadmap">
     <li><span class="tag done">Done</span><div><b>Phases 0–2: rules engine and card pipeline</b><span>Full rules engine, card pipeline, ability system and keywords; 29 of 29 Phase 2 items complete.</span></div></li>
-    <li><span class="tag next">Next</span><div><b>v1: learn and practice in the terminal</b><span>Real starter decks, an AI opponent with difficulty levels, a "what's the best move and why?" advisor, and a short walkthrough.</span></div></li>
+    <li><span class="tag next">In progress</span><div><b>v1: learn and practice in the terminal</b><span>Done so far: every decision goes through one controller layer, seeded whole-game tests, and five starter decks of real cards in the game. Now: making every starter-deck card play as written. Then: an AI opponent with difficulty levels, a "what's the best move and why?" advisor, and a short walkthrough.</span></div></li>
     <li><span class="tag later">Planned</span><div><b>v1.5: find your playstyle</b><span>A short beginner quiz and a few teaching decks, then recommendations for colors, decks and matchups based on how you actually play, with the reasons explained.</span></div></li>
     <li><span class="tag later">Planned</span><div><b>Leader guides</b><span>How to play each leader: win plan, key cards and practice games with the advisor. Added leader by leader as engine coverage grows.</span></div></li>
     <li><span class="tag later">Planned</span><div><b>v2: play in the browser</b><span>The same game against the AI, right on this site, driven by JSON game-state snapshots over WebSocket.</span></div></li>
@@ -254,8 +274,9 @@ duration: THIS_TURN</pre>
   <div class="term"><pre>git clone https://github.com/Son9502/optcg.git
 cd optcg
 mvn compile
-mvn exec:java -Dexec.mainClass="engine.Main"   <span class="t-dim"># play</span>
-mvn test                                       <span class="t-dim"># 370 tests</span></pre></div>
+mvn exec:java -Dexec.mainClass="engine.Main" -Dexec.args="--test-decks"   <span class="t-dim"># play the test decks</span>
+mvn test                                                                  <span class="t-dim"># 613 tests</span></pre></div>
+  <p class="note">The five starter decks use real cards, stored in the repo as card IDs only, so they need the card data first. Run <code>tools.CardScraper</code> and then <code>tools.CardCompiler</code>, and start <code>engine.Main</code> without <code>--test-decks</code>. The data stays on your machine. Every game prints its seed: pass <code>--seed N</code> to replay the same shuffles.</p>
 </section>
 
 <footer class="wrap">
@@ -264,7 +285,7 @@ mvn test                                       <span class="t-dim"># 370 tests</
 
 <script>
 (function () {
-  var tests = [["EffectFactoryTest",139],["BattleHandlerTest",40],["EffectLexerTest",34],["EffectParserTest",32],["ParserTest",21],["AbilityManagerTest",20],["GameStateTest",18],["CardDatabaseTest",16],["TurnManagerTest",10],["GameFactoryTest",9],["TokenTest",8],["CardTest",7],["ZoneTest",6],["GameSetupTest",4],["DeckTest",4],["PlayerTest",2]];
+  var tests = [["EffectFactoryTest",150],["BattleHandlerTest",40],["EffectLexerTest",34],["AbilityManagerTest",34],["EffectParserTest",32],["ParserTest",29],["GameStateTest",18],["CardDatabaseTest",16],["CardReadinessReportTest",15],["GameFactoryTest",13],["CliPlayerControllerTest",13],["SearchClauseTest",12],["BattleTest",11],["TurnManagerTest",10],["TargetClauseTest",10],["CardCategoriesTest",10]];
   var max = tests[0][1], host = document.getElementById("bars");
   tests.forEach(function (t) {
     var row = document.createElement("div"); row.className = "bar";

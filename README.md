@@ -17,20 +17,23 @@ The longer-term goal is for that AI's play to be grounded in real games played b
 
 ## Current Status
 
-**Phase 2 complete; v1 (the learn-and-practice MVP) not started.**
+**Phase 2 complete; v1 (the learn-and-practice MVP) in progress.** Steps 1–3 of the [MVP work order](MVP.md#work-order) are done, and the starter decks are in the game. Step 4, making every starter-deck card play as written, is under way: the [starter deck audit](documentation/planning/starter-deck-audit.md) tracks what's left.
 
-- 370 unit tests green
-- 2242 of 2851 cards (78.6%) pass the static `CardCompatibilityReport` check (re-measured 2026-11-15, after the OP15–OP17 and EB05 rescrape). That check confirms every parsed ability uses only implemented mechanics; it does not mean each card has been played.
-- No test yet plays a full game through to a win. Unit-test coverage and whole-game correctness are separate claims.
+Measured 2026-12-13:
+- 613 tests green (13 need locally compiled card data and skip in CI)
+- 2,519 of 2,851 cards (88.4%) pass the static `CardCompatibilityReport` check: every parsed ability uses only mechanics the engine implements
+- 1,549 of 2,851 cards (54.3%) have no findings in `CardReadinessReport`, a stricter check. It also compares the compiled data with the card text (missing costs, lost filters, wrong targets) and plays each card once. Neither number means a card has been proven right in real games
+- Seeded random games play the test decks and the starter decks through to a winner
 
 **What works today:**
 - Full turn cycle (Refresh → Draw → DON → Main → End), mulligan, life and win condition
 - Cost payment, summoning sickness, the 5-character and 1-stage limits
 - Battles with a defend window: Blockers, then counters, then a single resolve; life-card Triggers
 - Keywords: Rush, Rush: Character, Blocker, Double Attack, Banish, Unblockable, Trigger, Counter
-- Card effects (draw, K.O., power boosts, search, play from trash, negate and more), conditions, durations, `[Activate:Main]` abilities and compound costs
-- A card-text pipeline (scraper → lexer → parser → compiled JSON) with 99% / 96% lexer coverage
-- 12 synthetic single- and dual-color decks to pick from in the CLI
+- Card effects (draw, K.O., power boosts, search, play from hand or trash, negate and more), conditions, durations, `[Main]` on Events, `[Activate:Main]` abilities and compound costs
+- Every decision, yours or the computer's, goes through one controller layer that lists the legal moves
+- A card-text pipeline (scraper → parser → lexer → effect parser → correction passes → compiled JSON) with 98.5% / 94.0% lexer coverage (generic / unique templates)
+- Five starter decks of real cards (Blue Yellow Nami, Green Zoro, Red Ace, Red Luffy, Yellow Luffy), plus 12 made-up test decks for checking the rules
 
 The full list, phase by phase, is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -70,7 +73,7 @@ mvn exec:java -Dexec.mainClass="tools.CardCompiler"
 
 | Version | What a player gets | Status |
 |---|---|---|
-| **v1 — MVP** | Learn and practice in the terminal: real decks or your own deck list, an AI opponent with difficulty levels, a move advisor, a short walkthrough and a guide for each starter-deck leader, shipped as a downloadable release | Not started |
+| **v1 — MVP** | Learn and practice in the terminal: real decks or your own deck list, an AI opponent with difficulty levels, a move advisor, a short walkthrough and a guide for each starter-deck leader, shipped as a downloadable release | In progress |
 | **v1.1 — Smarter opponent** | A stronger AI and better advice, from models trained on AI-vs-AI games and measured on a bot ladder | Planned |
 | **v1.5 — Find your playstyle** | A beginner quiz and a playstyle profile that recommends colors, starter decks and matchups, plus a deck editor | Planned |
 | **More leader guides** | Guides for leaders beyond the starter decks, with practice games against the advisor | Planned, as coverage grows |
