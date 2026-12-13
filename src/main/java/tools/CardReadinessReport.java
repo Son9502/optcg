@@ -13,6 +13,7 @@ import engine.cards.abilities.Trigger;
 import engine.cards.effects.EffectData;
 import engine.cards.effects.EffectFactory;
 import engine.cards.effects.EffectType;
+import engine.cards.effects.Target;
 import engine.cards.types.CardType;
 import engine.control.Decider;
 import engine.control.Decision;
@@ -102,6 +103,7 @@ public final class CardReadinessReport {
         UNKNOWN_NAME_FILTER(Kind.DATA, "a name filter that matches no card's name"),
         KEYWORD_AS_NAME(Kind.DATA, "a keyword stored as a name filter, so it looks for a card's name"),
         KEYWORD_MISSING(Kind.DATA, "a keyword grant with no keyword, so it grants nothing"),
+        FILTER_LOST(Kind.DATA, "a target filter in the text (rested, base cost or power, color, no base effect, Character or Stage) missing from the data"),
         TARGET_ZONE(Kind.DATA, "a return or place whose zone is where the card goes, so it takes cards from there"),
         TARGET_COUNT(Kind.DATA, "a target count no field can hold: a power or cost stored as the count"),
         CONDITION_NUMBER(Kind.DATA, "a count condition with no number, so it's always true"),
@@ -166,6 +168,18 @@ public final class CardReadinessReport {
             "you may rest (\\d+) of your DON!! cards?", Pattern.CASE_INSENSITIVE);
     private static final Pattern DON_MINUS_COST = Pattern.compile(
             "DON!!\\s*[-\u2212]\\s*\\d+|You may return the specified number of DON!!", Pattern.CASE_INSENSITIVE);
+    /** Target filters in the text, each of which some target in the data should carry. */
+    private static final Map<String, Pattern> FILTERS = new LinkedHashMap<>();
+    static {
+        FILTERS.put("rested", Pattern.compile("up to \\d+ of (?:your opponent's|your) rested (?:Characters|cards)"));
+        FILTERS.put("base cost", Pattern.compile("with a base cost of \\d", Pattern.CASE_INSENSITIVE));
+        FILTERS.put("base power", Pattern.compile("with (?:a base power of )?\\d+ base power|with a base power of \\d",
+                Pattern.CASE_INSENSITIVE));
+        FILTERS.put("no base effect", Pattern.compile("with no base effect|and no base effect", Pattern.CASE_INSENSITIVE));
+        FILTERS.put("Character or Stage", Pattern.compile("Character or Stage card"));
+        FILTERS.put("color", Pattern.compile("up to \\d+ (?:of your )?(?:red|green|blue|purple|black|yellow) (?:Character|Event|Stage|card)"));
+    }
+
     /** A place that really takes from the deck: "place N cards from the top of your deck at the bottom". */
     private static final Pattern FROM_DECK = Pattern.compile("from the top of (?:your|their) deck", Pattern.CASE_INSENSITIVE);
     private static final Pattern DON_DECK = Pattern.compile("DON!! deck", Pattern.CASE_INSENSITIVE);
@@ -232,6 +246,20 @@ public final class CardReadinessReport {
             if (e.target() != null && e.target().max() >= PowerClause.IMPOSSIBLE_COUNT) {
                 add(found, card, Check.TARGET_COUNT, e.type() + " up to " + e.target().max());
             }
+        }
+
+        List<Target> targets = effects.stream().map(EffectData::target).filter(t -> t != null).toList();
+        for (Map.Entry<String, Pattern> f : FILTERS.entrySet()) {
+            if (!f.getValue().matcher(plain).find()) continue;
+            boolean kept = switch (f.getKey()) {
+                case "rested" -> targets.stream().anyMatch(Target::rested);
+                case "base cost" -> targets.stream().anyMatch(Target::baseCost);
+                case "base power" -> targets.stream().anyMatch(Target::basePower);
+                case "no base effect" -> targets.stream().anyMatch(Target::noEffect);
+                case "Character or Stage" -> targets.stream().anyMatch(t -> t.cardType() == CardType.CHARACTER_OR_STAGE);
+                default -> targets.stream().anyMatch(t -> t.colors() != null && !t.colors().isEmpty());
+            };
+            if (!kept) add(found, card, Check.FILTER_LOST, f.getKey());
         }
 
         for (EffectData e : effects) {

@@ -40,6 +40,10 @@ import java.util.regex.Pattern;
  *   <li>and it drops a power or cost limit whose number isn't in the phrase.</li>
  * </ul>
  * A phrase that points back at another card ("it", "the rest", "that card") is left alone.
+ *
+ * <p>For rests, plays and "set … as active" too, it reads the target's filters: "rested", a
+ * color, "Character or Stage", "base cost", "base power", "no base effect", an exact cost and a
+ * limit the parser lost. A play keeps its player and zone.
  */
 public final class TargetClause {
 
@@ -59,6 +63,11 @@ public final class TargetClause {
                     Pattern.compile("\\bplaces?\\s+" + WORDS + "\\s+at the bottom of\\s+" + OWNER + "\\s+deck")),
             new Kind(Set.of("MOVE_TO_TOP_DECK"),
                     Pattern.compile("\\bplaces?\\s+" + WORDS + "\\s+(?:at|on) the top of\\s+" + OWNER + "\\s+deck")),
+            new Kind(Set.of("REST"),
+                    Pattern.compile("\\brest\\s+(?!at\\b|of\\b)" + WORDS + "(?=\\.\\s|\\.$|$|,|\\s+and\\s)")),
+            new Kind(Set.of("UNREST"), Pattern.compile("\\bset\\s+" + WORDS + "\\s+as active")),
+            new Kind(Set.of("PLAY_CARD"),
+                    Pattern.compile("\\bplay\\s+" + WORDS + "(?=\\.\\s|\\.$|$|,|\\s+rested\\b|\\s+and\\s(?!no base effect))")),
             new Kind(Set.of("POWER_BOOST", "POWER_REDUCE"),
                     Pattern.compile("\\bgive\\s+" + WORDS + "\\s+[+\\-−]?\\d+\\s+power"
                             + "|([^.,:]+?)\\s+gains?\\s+\\+\\d+\\s+power")));
@@ -81,6 +90,12 @@ public final class TargetClause {
             "minCost", Pattern.compile("cost of (\\d+) or more"),
             "maxPower", Pattern.compile("(\\d+) (?:base )?power or less"),
             "minPower", Pattern.compile("(\\d+) (?:base )?power or more"));
+    /** Exactly N: "a cost of 3", "a base cost of 1", with no "or less" / "or more". */
+    private static final Pattern EXACT_COST = Pattern.compile("cost of (\\d+)(?!\\d| or)");
+    private static final Pattern SECOND_TARGET = Pattern.compile("\\s+and\\s+(?:up to \\d+|all|\\d+ of)\\b");
+    private static final Pattern COLOR = Pattern.compile("\\b(red|green|blue|purple|black|yellow)\\b(?!-)");
+    /** Names and types, whose words ("Red-Haired", "Black Maria") aren't filters. */
+    private static final Pattern NAMES = Pattern.compile("\\{[^}]*\\}|\"[^\"]*\"|\\[[^\\]]*\\]");
     private static final Map<String, String> ZONES = Map.of(
             "trash", "TRASH", "hand", "HAND", "life", "LIFE", "deck", "DECK");
     private static final Set<String> PERSON_TYPES = Set.of("CHARACTER", "LEADER", "LEADER_OR_CHARACTER");
@@ -94,7 +109,6 @@ public final class TargetClause {
     public static void patch(String text, ArrayNode effects) {
         if (text == null) return;
         for (Kind kind : KINDS) {
-            List<ObjectNode> targets = new ArrayList<>();
             List<JsonNode> ofKind = new ArrayList<>();
             for (JsonNode e : effects) {
                 if (kind.types().contains(e.path("type").asText())) ofKind.add(e);
@@ -130,6 +144,12 @@ public final class TargetClause {
         Matcher end = HEAD_END.matcher(head);
         if (end.find()) head = head.substring(0, end.start());
 
+        if (!"PLAY_CARD".equals(type)) whoseAndWhere(type, target, phrase, head);
+        filters(target, phrase, head);
+    }
+
+    /** The owner, zone and Leader/Character type. Not for a play, which is always yours from a named zone. */
+    private static void whoseAndWhere(String type, ObjectNode target, String phrase, String head) {
         Matcher src = SOURCE.matcher(phrase);
         boolean fromZone = src.find();
         String player = owner(head);
@@ -152,13 +172,48 @@ public final class TargetClause {
             if (leader && character) target.put("cardType", "LEADER_OR_CHARACTER");
             else if (leader) target.put("cardType", "LEADER");
             else if (character) target.put("cardType", "CHARACTER");
+            else if (cardType == null && head.matches(".*\\bstages?\\b.*")) {
+                target.put("cardType", "STAGE");
+                if (target.path("zone").isNull() || target.path("zone").isMissingNode()) target.put("zone", "STAGE");
+            }
         }
+    }
+
+    /** Rested, color, "Character or Stage", base cost and power, "no base effect", and the limits. */
+    private static void filters(ObjectNode target, String phrase, String head) {
+        // "Characters with 3000 power or less and up to 1 of your opponent's Stages with a cost
+        // of 1 or less": the second target's filters aren't this one's
+        phrase = SECOND_TARGET.split(phrase, 2)[0];
+        String plainHead = NAMES.matcher(head).replaceAll("");
+        if (plainHead.contains("character or stage")) target.put("cardType", "CHARACTER_OR_STAGE");
+        if (plainHead.matches(".*\\brested\\b.*")) target.put("rested", true);
+        Matcher color = COLOR.matcher(plainHead);
+        if (color.find()) {
+            String c = color.group(1);
+            if (!color.find()) target.putArray("colors").add(c.substring(0, 1).toUpperCase(Locale.ROOT) + c.substring(1));
+        }
+        String plain = NAMES.matcher(phrase).replaceAll("");
+        if (plain.contains("base cost")) target.put("baseCost", true);
+        if (plain.contains("base power")) target.put("basePower", true);
+        if (plain.contains("no base effect")) target.put("noEffect", true);
 
         for (String limit : List.of("minPower", "maxPower", "minCost", "maxCost")) {
             int v = target.path(limit).asInt(0);
             if (v > 0 && !Pattern.compile("(?<![\\d+\\-−])" + v + "(?!\\d)").matcher(phrase).find()) {
                 Matcher own = LIMITS.get(limit).matcher(phrase);
                 target.put(limit, own.find() ? Integer.parseInt(own.group(1)) : 0);
+            } else if (v == 0) {
+                // a limit the parser lost: "with 6000 power or less and no base effect"
+                Matcher own = LIMITS.get(limit).matcher(plain);
+                if (own.find() && Integer.parseInt(own.group(1)) > 0) target.put(limit, Integer.parseInt(own.group(1)));
+            }
+        }
+        Matcher exact = EXACT_COST.matcher(plain);
+        if (exact.find() && target.path("minCost").asInt(0) == 0 && target.path("maxCost").asInt(0) == 0) {
+            int n = Integer.parseInt(exact.group(1));
+            if (n > 0) {
+                target.put("minCost", n);
+                target.put("maxCost", n);
             }
         }
     }

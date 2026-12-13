@@ -28,8 +28,7 @@ import java.util.regex.Pattern;
  * A count with no such phrase (often a "+P power" from another clause) is left alone, and
  * {@code CardReadinessReport} flags it as {@code TARGET_COUNT}.
  *
- * <p>The engine compares the limit with a card's current power, so "base power" is read
- * as power for now.
+ * <p>{@link TargetClause} marks "base power", so the engine compares the printed power.
  */
 public final class PowerClause {
 

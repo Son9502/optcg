@@ -140,6 +140,16 @@ class CardReadinessReportTest {
     }
 
     @Test
+    void aRestedOrBaseCostFilterMissingFromTheData_isFlagged() throws Exception {
+        CardData c = card("[On Play] K.O. up to 1 of your opponent's rested Characters with a base cost of 2 or less.",
+                "[" + ability("ON_PLAY", "[" + effect("KO", 0,
+                        "{\"player\":\"OPPONENT\",\"cardType\":\"CHARACTER\",\"max\":1,\"maxCost\":2}") + "]") + "]");
+
+        assertEquals(Set.of(FILTER_LOST), checks(c));
+        assertEquals(2, CardReadinessReport.checkData(c, NAMES).size());
+    }
+
+    @Test
     void reminderTextInParentheses_isntReadAsATrigger() throws Exception {
         CardData c = card("[Blocker] (After your opponent declares an attack, you may rest this card. [Trigger] isn't here.)",
                 "[{\"triggerType\":\"KEYWORD\",\"donRequired\":0,\"isOncePerTurn\":false,\"costs\":[],"
