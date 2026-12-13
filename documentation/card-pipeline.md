@@ -47,6 +47,8 @@ Keyword grants get one more. The parser reads "gains [Rush]" as a card named "Ru
 
 Power limits get one too. The parser stored "with 2000 base power or less" as a count of 2000 targets with no power limit, so the effect took every Character. `PowerClause` looks at each target whose count is 100 or more, finds that number in a power phrase ("P power or less", "a power of P or more", "Q to P power", "with P power"), writes `maxPower` / `minPower`, and sets the count from the same sentence ("up to N", "N of", or 0 for all). A count it can't place, usually a "+P power" from another clause that landed in the wrong effect, is left for the report's `TARGET_COUNT`. The engine compares with current power, so "base power" is read as power for now.
 
+Costs have their own reader, `CostClause`. `Parser` takes the cost off the front of the body: "(N)" or "[N]" (DON!! to rest), "DON!! −N" (DON!! to return), each with its reminder text, then "You may X:". `CostClause` splits that at commas and "and", gives a part with no verb the verb before it ("rest 1 of your DON!! cards and this Character" is two rests), and matches each part whole against one wording per cost type. A part that matches nothing, such as a filtered cost ("trash 1 Event from your hand") or one with no cost type ("reveal …", "rest 1 of your cards"), is left out, and the report's `COST_UNREAD` names it. "Turn a Life card face-up" stands in as trashing it until it has its own cost type.
+
 ## CardDatabase
 
 `CardDatabase` loads compiled JSON at startup. Cards are indexed by `card_set_id` (primary) and by `name` (secondary, case-insensitive, multi-result).
@@ -127,7 +129,8 @@ mvn exec:java -Dexec.mainClass="tools.CardReadinessReport" -Dexec.args="--card O
 | DATA | `KEYWORD_MISSING` | A `GRANT_KEYWORD` with no keyword, so it grants nothing |
 | DATA | `CONDITION_NUMBER` | A count condition with no number, so it's always true |
 | DATA | `POWER_SIGN` | A power reduction stored as a boost |
-| DATA | `COST_MISSING` | "You may trash N cards from your hand:" or "You may rest N of your DON!!" with no cost in the data |
+| DATA | `COST_MISSING` | "You may trash N cards from your hand:", "You may rest N of your DON!!" or "DON!! −N" with no cost in the data |
+| DATA | `COST_UNREAD` | A cost wording `CostClause` can't read, so the compiled ability leaves that part out |
 | DATA | `STRAY_ADD_DON` | An `ADD_DON` effect when the text never mentions the DON!! deck |
 | ENGINE | `NOT_DISPATCHED` | An ability whose trigger the engine never fires (`[Main]`, `[On Block]`, `[On Your Opponent's Attack]`, passives) |
 | PLAY | `CRASHES` | Resolving the card threw an error |
@@ -137,21 +140,21 @@ A card with no findings is READY. **READY means no check failed, not that the ca
 
 ### Readiness baseline
 
-Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79) and power limits:
+Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80) and costs:
 
 | | Baseline | Now |
 |---|---|---|
 | Checked | 2851 | 2851 |
-| READY | 1197 (42.0%) | 1657 (58.1%) |
+| READY | 1197 (42.0%) | 1571 (55.1%), with `COST_UNREAD` new (1415 before `CostClause`) |
 | `NOT_DISPATCHED` | 804 | 528 |
-| `CONDITION_NUMBER` | 382 | 225 |
-| `UNKNOWN_NAME_FILTER` | 245 | 104 |
+| `CONDITION_NUMBER` | 382 | 227 (two misreads the cost fix uncovered) |
+| `UNKNOWN_NAME_FILTER` | 245 | 88 |
 | `STRAY_ADD_DON` | 241 | 82 |
 | `SEARCH_COUNT` | 233 | 72 |
 | `LOAD_FAILED` | 203 (all have another entry with the same ID that loads) | 198 |
 | `EMPTY_ABILITY` | 199 | 199 |
 | `CRASHES` | 183 (181 are a target with no player, #69) | 0 |
-| `COST_MISSING` | 147 | 147 |
+| `COST_MISSING` | 147 | 5 (276 with the DON!! −N check, before `CostClause`) |
 | `SEARCH_FILTER` | 110 | 23 |
 | `TRIGGER_MISSING` | 74 | 74 |
 | `OTHER_THAN_INVERTED` | 61 | 41 |
@@ -159,6 +162,7 @@ Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the 
 | `KEYWORD_MISSING` | (new) | 2 (165 before `KeywordClause`) |
 | `KEYWORD_AS_NAME` | (new) | 20 (184 before) |
 | `TARGET_COUNT` | (new) | 19 (60 before `PowerClause`) |
+| `COST_UNREAD` | (new) | 233 |
 
 A card can have several findings. Update this table after each compiler or engine fix.
 

@@ -352,4 +352,45 @@ public class ParserTest {
         assertEquals("Optional: rest 2 of your DON!! cards AND trash this Character", a.cost());
         assertEquals("Give up to 1 of your opponent's Characters -2000 power during this turn.", a.effect());
     }
+
+    // -------------------------------------------------------------------------
+    // DON!! costs before the colon
+    // -------------------------------------------------------------------------
+
+    @Test
+    void parse_donMinus_isACost_andTheEffectStartsAfterTheColon() {
+        ParsedAbility a = Parser.parse("[On Play] DON!! -2 (You may return the specified number of DON!! cards "
+                + "from your field to your DON!! deck.): Draw 1 card.").get(0);
+
+        assertEquals("DON!! -2", a.cost());
+        assertEquals("Draw 1 card.", a.effect());
+    }
+
+    @Test
+    void parse_donMinus_withItsMinusLost_isReadFromTheReturnReminder() {
+        ParsedAbility a = Parser.parse("[On Play] DON!! 1 (You may return the specified number of DON!! cards "
+                + "from your field to your DON!! deck.): You may trash this Character: Draw 1 card.").get(0);
+
+        assertEquals("DON!! -1, Optional: trash this Character", a.cost());
+        assertEquals("Draw 1 card.", a.effect());
+    }
+
+    @Test
+    void parse_aBareDonNumber_beforeTheRestReminder_isACost() {
+        ParsedAbility a = Parser.parse("[When Attacking] 2 (You may rest the specified number of DON!! cards in "
+                + "your cost area.) You may trash 1 card from your hand: Draw 1 card.").get(0);
+
+        assertEquals("(2) DON, Optional: trash 1 card from your hand", a.cost());
+        assertEquals("Draw 1 card.", a.effect());
+    }
+
+    @Test
+    void parse_twoTriggersJoinedByASlash_keepTheFirst_andReadTheCost() {
+        ParsedAbility a = Parser.parse("[On Play] / [When Attacking] (1) (You may rest the specified number of "
+                + "DON!! cards in your cost area.): Draw 1 card.").get(0);
+
+        assertEquals("On Play", a.trigger());
+        assertEquals("(1) DON", a.cost());
+        assertEquals("Draw 1 card.", a.effect());
+    }
 }

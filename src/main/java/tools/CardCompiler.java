@@ -159,7 +159,7 @@ public class CardCompiler {
         node.put("donRequired", parseDonRequired(pa.condition()));
         node.put("isOncePerTurn", isOncePerTurn(pa.condition()));
 
-        ArrayNode costArray = parseCostNodes(mapper, pa.cost());
+        ArrayNode costArray = CostClause.parse(mapper, pa.cost());
         node.set("costs", costArray);
 
         String conditionName = mapCondition(pa.condition());
@@ -460,109 +460,4 @@ public class CardCompiler {
         return m.find() ? Integer.parseInt(m.group(1)) : 0;
     }
 
-    private static final Pattern DON_COST_PATTERN = Pattern.compile("\\((\\d+)\\)\\s*DON", Pattern.CASE_INSENSITIVE);
-    private static final Pattern DON_MINUS_PATTERN = Pattern.compile("DON!!\\s*[-\u2212](\\d+)",
-            Pattern.CASE_INSENSITIVE);
-
-    private static ArrayNode parseCostNodes(ObjectMapper mapper, String cost) {
-        ArrayNode costArray = mapper.createArrayNode();
-        if (cost == null || cost.isBlank())
-            return costArray;
-
-        String[] parts = cost.split("(?i)\\s+and\\s+");
-        for (String part : parts) {
-            ObjectNode costNode = parseSingleCostNode(mapper, part.trim());
-            if (costNode != null)
-                costArray.add(costNode);
-        }
-        return costArray;
-    }
-
-    private static ObjectNode parseSingleCostNode(ObjectMapper mapper, String cost) {
-        if (cost == null || cost.isBlank())
-            return null;
-
-        Matcher m = DON_COST_PATTERN.matcher(cost);
-        if (m.find()) {
-            ObjectNode n = mapper.createObjectNode();
-            n.put("type", "DON");
-            n.put("amount", Integer.parseInt(m.group(1)));
-            return n;
-        }
-
-        m = DON_MINUS_PATTERN.matcher(cost);
-        if (m.find()) {
-            ObjectNode n = mapper.createObjectNode();
-            n.put("type", "DON_MINUS");
-            n.put("amount", Integer.parseInt(m.group(1)));
-            return n;
-        }
-
-        if (cost.toLowerCase().contains("rest this")) {
-            ObjectNode n = mapper.createObjectNode();
-            n.put("type", "REST_SELF");
-            n.put("amount", 0);
-            return n;
-        }
-
-        if (cost.toLowerCase().contains("trash this")) {
-            ObjectNode n = mapper.createObjectNode();
-            n.put("type", "TRASH_SELF");
-            n.put("amount", 1);
-            return n;
-        }
-
-        Matcher trashHand = Pattern.compile("trash\\s+(\\d+)\\s+cards?\\s+from\\s+hand", Pattern.CASE_INSENSITIVE)
-                .matcher(cost);
-        if (trashHand.find()) {
-            ObjectNode n = mapper.createObjectNode();
-            n.put("type", "TRASH");
-            n.put("amount", Integer.parseInt(trashHand.group(1)));
-            return n;
-        }
-
-        Matcher donRest = Pattern.compile("rest\\s+(\\d+)\\s+of\\s+your\\s+don", Pattern.CASE_INSENSITIVE)
-                .matcher(cost);
-        if (donRest.find()) {
-            ObjectNode n = mapper.createObjectNode();
-            n.put("type", "DON_REST");
-            n.put("amount", Integer.parseInt(donRest.group(1)));
-            return n;
-        }
-
-        if (cost.toLowerCase().contains("return this")) {
-            ObjectNode n = mapper.createObjectNode();
-            n.put("type", "RETURN_SELF");
-            n.put("amount", 1);
-            return n;
-        }
-
-        if (cost.toLowerCase().contains("place this") && cost.toLowerCase().contains("bottom")) {
-            ObjectNode n = mapper.createObjectNode();
-            n.put("type", "PLACE_BOTTOM_SELF");
-            n.put("amount", 1);
-            return n;
-        }
-
-        if (cost.toLowerCase().contains("from your life") || cost.toLowerCase().contains("from the top of your life")) {
-            ObjectNode n = mapper.createObjectNode();
-            String lower = cost.toLowerCase();
-            boolean toHand = lower.contains("into your hand") || lower.contains("to your hand") || lower.contains("add") ;
-            n.put("type", toHand ? "LIFE_TO_HAND" : "LIFE_TO_TRASH");
-            n.put("amount", 1);
-            return n;
-        }
-
-        // Compound remainder: "N card from your hand at the bottom of your deck"
-        Matcher handBottomM = Pattern.compile("(\\d+)\\s+card.*from your hand.*bottom", Pattern.CASE_INSENSITIVE)
-                .matcher(cost);
-        if (handBottomM.find()) {
-            ObjectNode n = mapper.createObjectNode();
-            n.put("type", "TRASH"); // treated as hand discard for cost purposes
-            n.put("amount", Integer.parseInt(handBottomM.group(1)));
-            return n;
-        }
-
-        return null;
-    }
 }

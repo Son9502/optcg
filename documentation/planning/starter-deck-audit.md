@@ -48,7 +48,7 @@ Each group is one fix that serves several cards:
 | C2 | **Keyword grants stored as a name filter** ("Rush", "Double Attack"). *Fixed* (`KeywordClause`). OP16-001 plays; its "[Name] or a type" choice is read as any of your Characters with the power. OP16-003 and ST21-015 grant always-on, so they wait for E3 | OP16-001 (Leader), OP16-003, ST21-015 |
 | C3 | **A power limit stored as a target count**: "2000 base power or less" became "up to 2000 targets". *Fixed* (`PowerClause`) for all three; OP16-010 and OP16-011 still need their reveal cost (E8). "Base power" is read as current power for now | OP16-010, OP16-011, OP11-051 |
 | C4 | **"other than [Name]" outside searches** stored as a filter for only that name | ST21-015 |
-| C5 | **Costs dropped**: "you may trash 1 card from your hand:", "rest this Character" | OP11-041 (Leader), OP11-118, OP15-113, OP12-028 |
+| C5 | **Costs dropped**: "you may trash 1 card from your hand:", "rest this Character". *Fixed* (`CostClause`) for all four: OP11-118 and OP15-113 play; OP11-041 waits for E5 and E7; OP12-028 for C9 and C13. Left: a hand trash with a filter, "trash 1 Character card with a power from your hand", which needs a cost type that carries a filter (OP16-014, OP16-015; 54 cards in the database). `COST_UNREAD` lists every cost wording still unread | OP11-041 (Leader), OP11-118, OP15-113, OP12-028 |
 | C6 | **A second trigger lost** when a card has two | EB01-012 ([When Attacking]), OP06-036 ([On K.O.]; its K.O. also has a name filter that matches nothing, so it never hits) |
 | C7 | **Whose cards**: "your" read as the opponent's, or "any" read as one player's | OP11-056, P-056, OP11-118, OP06-018, ST21-017 |
 | C8 | **Filters lost**: rested, base cost, color, "Character or Stage", "no base effect" | OP06-036, OP11-056, OP12-029, OP12-038, OP09-107, OP15-106, EB02-022 |
@@ -64,7 +64,7 @@ Five cards also have one compiled entry that fails to load (EB01-012, OP05-117, 
 
 | Leader | Deck | Needs |
 |---|---|---|
-| OP11-041 | Blue Yellow Nami | E5, E7, C5 |
+| OP11-041 | Blue Yellow Nami | E5, E7, C5 (done) |
 | OP12-020 | Green Zoro | E9, C1 |
 | OP16-001 | Red Ace | C2 (done) |
 | ST21-001 | Red Luffy | C12 |
@@ -76,7 +76,7 @@ Checks to add to `CardReadinessReport`, so that READY can be trusted for the sta
 
 - ~~a keyword in a name filter~~: `KEYWORD_AS_NAME` and `KEYWORD_MISSING` (C2)
 - ~~a target count larger than any field can hold~~: `TARGET_COUNT` (C3)
-- "you may reveal N … from your hand:" with no reveal cost
+- ~~"you may reveal N … from your hand:" with no reveal cost~~: `COST_UNREAD` (C5) names every cost wording the compiler can't read, reveals included
 - a power reduction stored as a boost when the text lost its minus sign (needs C10's scraper fix to see the sign)
 
 ## Order

@@ -105,6 +105,7 @@ public final class CardReadinessReport {
         CONDITION_NUMBER(Kind.DATA, "a count condition with no number, so it's always true"),
         POWER_SIGN(Kind.DATA, "a power reduction stored as a boost"),
         COST_MISSING(Kind.DATA, "a cost in the text is missing from the data"),
+        COST_UNREAD(Kind.DATA, "a cost wording the compiler can't read, so the ability skips that part"),
         STRAY_ADD_DON(Kind.DATA, "an ADD_DON effect the text doesn't ask for"),
         NOT_DISPATCHED(Kind.ENGINE, "the engine never fires this trigger"),
         CRASHES(Kind.PLAY, "resolving the card threw an error"),
@@ -161,6 +162,8 @@ public final class CardReadinessReport {
             "you may trash (\\d+) cards? from your hand:", Pattern.CASE_INSENSITIVE);
     private static final Pattern REST_DON_COST = Pattern.compile(
             "you may rest (\\d+) of your DON!! cards?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DON_MINUS_COST = Pattern.compile(
+            "DON!!\\s*[-\u2212]\\s*\\d+|You may return the specified number of DON!!", Pattern.CASE_INSENSITIVE);
     private static final Pattern DON_DECK = Pattern.compile("DON!! deck", Pattern.CASE_INSENSITIVE);
 
     /** Stops a resolution whose effects ask without end. */
@@ -258,6 +261,12 @@ public final class CardReadinessReport {
         if (REST_DON_COST.matcher(plain).find()
                 && !costs.contains(Cost.CostType.DON_REST) && !costs.contains(Cost.CostType.DON)) {
             add(found, card, Check.COST_MISSING, "rest DON!!");
+        }
+        if (DON_MINUS_COST.matcher(text).find() && !costs.contains(Cost.CostType.DON_MINUS)) {
+            add(found, card, Check.COST_MISSING, "DON!! -N");
+        }
+        for (ParsedAbility pa : Parser.parse(text)) {
+            for (String part : CostClause.unread(pa.cost())) add(found, card, Check.COST_UNREAD, part);
         }
 
         if (effects.stream().anyMatch(e -> e.type() == EffectType.ADD_DON) && !DON_DECK.matcher(text).find()) {

@@ -118,6 +118,19 @@ class CardReadinessReportTest {
     }
 
     @Test
+    void aDonMinusMissingFromTheData_andACostTheCompilerCantRead_areFlagged() throws Exception {
+        CardData c = card("[On Play] DON!! -1 (You may return the specified number of DON!! cards from your field "
+                + "to your DON!! deck.): Draw 1 card. [When Attacking] You may trash 1 Event from your hand: Draw 1 card.",
+                "[" + ability("ON_PLAY", "[" + effect("DRAW", 1, "null") + "]") + ","
+                        + ability("WHEN_ATTACKING", "[" + effect("DRAW", 1, "null") + "]") + "]");
+
+        List<CardReadinessReport.Finding> found = CardReadinessReport.checkData(c, NAMES);
+        assertEquals(Set.of(COST_MISSING, COST_UNREAD), checks(c));
+        assertTrue(found.stream().anyMatch(f -> f.check() == COST_UNREAD
+                && f.detail().equals("trash 1 event from your hand")));
+    }
+
+    @Test
     void reminderTextInParentheses_isntReadAsATrigger() throws Exception {
         CardData c = card("[Blocker] (After your opponent declares an attack, you may rest this card. [Trigger] isn't here.)",
                 "[{\"triggerType\":\"KEYWORD\",\"donRequired\":0,\"isOncePerTurn\":false,\"costs\":[],"

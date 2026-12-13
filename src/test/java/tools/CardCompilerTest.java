@@ -121,4 +121,15 @@ public class CardCompilerTest {
         assertEquals("DRAW", effects.get(0).get("type").asText());
         assertEquals(1, effects.get(0).get("value").asInt());
     }
+
+    @Test
+    void buildCompiledCard_trashFromYourHand_andDonMinus_areCosts() {
+        JsonNode costs = compileCard("SYNTH-005",
+                "[On Play] DON!! -1 (You may return the specified number of DON!! cards from your field to your DON!! deck.): "
+                        + "Draw 1 card.\n[When Attacking] You may trash 1 card from your hand: Draw 1 card.")
+                .get("abilities");
+
+        assertCostNode(costs.get(0).get("costs").get(0), "DON_MINUS", 1);
+        assertCostNode(costs.get(1).get("costs").get(0), "TRASH", 1);
+    }
 }
