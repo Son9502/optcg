@@ -29,6 +29,7 @@ import engine.data.ProjectPaths;
 import engine.player.Player;
 import engine.setup.GameFactory;
 import engine.setup.GameSetup;
+import engine.zones.ZoneType;
 
 import java.io.File;
 import java.io.IOException;
@@ -101,6 +102,7 @@ public final class CardReadinessReport {
         UNKNOWN_NAME_FILTER(Kind.DATA, "a name filter that matches no card's name"),
         KEYWORD_AS_NAME(Kind.DATA, "a keyword stored as a name filter, so it looks for a card's name"),
         KEYWORD_MISSING(Kind.DATA, "a keyword grant with no keyword, so it grants nothing"),
+        TARGET_ZONE(Kind.DATA, "a return or place whose zone is where the card goes, so it takes cards from there"),
         TARGET_COUNT(Kind.DATA, "a target count no field can hold: a power or cost stored as the count"),
         CONDITION_NUMBER(Kind.DATA, "a count condition with no number, so it's always true"),
         POWER_SIGN(Kind.DATA, "a power reduction stored as a boost"),
@@ -164,6 +166,8 @@ public final class CardReadinessReport {
             "you may rest (\\d+) of your DON!! cards?", Pattern.CASE_INSENSITIVE);
     private static final Pattern DON_MINUS_COST = Pattern.compile(
             "DON!!\\s*[-\u2212]\\s*\\d+|You may return the specified number of DON!!", Pattern.CASE_INSENSITIVE);
+    /** A place that really takes from the deck: "place N cards from the top of your deck at the bottom". */
+    private static final Pattern FROM_DECK = Pattern.compile("from the top of (?:your|their) deck", Pattern.CASE_INSENSITIVE);
     private static final Pattern DON_DECK = Pattern.compile("DON!! deck", Pattern.CASE_INSENSITIVE);
 
     /** Stops a resolution whose effects ask without end. */
@@ -228,6 +232,14 @@ public final class CardReadinessReport {
             if (e.target() != null && e.target().max() >= PowerClause.IMPOSSIBLE_COUNT) {
                 add(found, card, Check.TARGET_COUNT, e.type() + " up to " + e.target().max());
             }
+        }
+
+        for (EffectData e : effects) {
+            if (e.target() == null || e.target().zone() == null) continue;
+            boolean toHand = e.type() == EffectType.RETURN_TO_HAND && e.target().zone() == ZoneType.HAND;
+            boolean toDeck = (e.type() == EffectType.MOVE_TO_BOTTOM_DECK || e.type() == EffectType.MOVE_TO_TOP_DECK)
+                    && e.target().zone() == ZoneType.DECK && !FROM_DECK.matcher(plain).find();
+            if (toHand || toDeck) add(found, card, Check.TARGET_ZONE, e.type() + " from " + e.target().zone());
         }
 
         for (EffectData e : effects) {
