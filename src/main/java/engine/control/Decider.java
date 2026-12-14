@@ -59,6 +59,7 @@ public final class Decider {
      */
     public Move ask(Decision decision) {
         Objects.requireNonNull(decision, "decision");
+        state.refreshContinuous(); // what the chooser sees is the game as it stands
         PlayerController controller = controllerFor(decision.chooser());
         int choice = controller.choose(decision, PlayerView.of(state, decision.chooser()));
         if (!decision.isValidChoice(choice)) {

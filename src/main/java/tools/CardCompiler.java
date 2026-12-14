@@ -192,6 +192,8 @@ public class CardCompiler {
                 KeywordClause.patch(effectText, effectsNode);
                 PowerClause.patch(effectText, effectsNode);
                 TargetClause.patch(effectText, effectsNode);
+                if ("PASSIVE".equals(triggerName))
+                    PassiveClause.patch(effectText, effectsNode, mapper);
             }
         }
         node.set("effects", effectsNode);

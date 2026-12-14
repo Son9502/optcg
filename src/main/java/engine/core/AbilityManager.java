@@ -127,6 +127,7 @@ public class AbilityManager {
             Effect effect = EffectFactory.build(effectData, card);
             effect.apply(gameState, actingPlayer);
         }
+        gameState.refreshContinuous(); // an effect may have switched an always-on condition
         if (ability.isOncePerTurn()) {
             ability.markUsed();
         }

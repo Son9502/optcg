@@ -30,6 +30,11 @@ public class Card {
     protected int bonusCostWhileInPlay; // never cleared
     private boolean faceUp;
     protected List<Keyword> grantedKeywords;
+    // Always-on effects ([Your Turn] +2000 power, "gains [Rush]", "-3 cost in your hand"):
+    // recomputed from scratch by ContinuousEffects whenever the game changes, never added to.
+    protected int continuousPower;
+    protected int continuousCost;
+    protected final List<Keyword> continuousKeywords = new ArrayList<>();
 
     /** {@link #getInstanceId()} before the card has joined a game. */
     public static final int UNASSIGNED_INSTANCE_ID = -1;
@@ -169,7 +174,7 @@ public class Card {
      * granted it temporarily.
      */
     public boolean hasKeyword(Keyword k) {
-        return grantedKeywords.contains(k)
+        return grantedKeywords.contains(k) || continuousKeywords.contains(k)
                 || abilities.stream()
                         .anyMatch(a -> a.getTriggerType() == Trigger.KEYWORD && k == a.getKeyword() && !a.isNegated());
     }
@@ -274,7 +279,7 @@ public class Card {
     public int getEffectiveCost() {
         if (data == null || data.cost() == null)
             return 0;
-        return Math.max(0, data.cost() + bonusCost + bonusCostOpponentTurn + bonusCostWhileInPlay);
+        return Math.max(0, data.cost() + bonusCost + bonusCostOpponentTurn + bonusCostWhileInPlay + continuousCost);
     }
 
     /**
@@ -353,6 +358,29 @@ public class Card {
     /** Adds a WHILE_IN_PLAY cost modifier (never cleared by refreshField). Cleared when card leaves the field. */
     public void addCostModifierWhileInPlay(int n) { this.bonusCostWhileInPlay += n; }
 
+    // ── Always-on effects (set only by ContinuousEffects) ───────────────────
+
+    /** Removes every always-on effect, before they're all applied again. */
+    public void clearContinuous() {
+        continuousPower = 0;
+        continuousCost = 0;
+        continuousKeywords.clear();
+    }
+
+    /** Adds power from an always-on effect, such as "[Your Turn] this Character gains +2000 power". */
+    public void addContinuousPower(int n) { continuousPower += n; }
+
+    /** Adds a cost change from an always-on effect, such as "give this card in your hand -3 cost". */
+    public void addContinuousCost(int n) { continuousCost += n; }
+
+    /** Adds a keyword from an always-on effect, such as "[DON!! x2] this Character gains [Rush]". */
+    public void addContinuousKeyword(Keyword k) {
+        if (!continuousKeywords.contains(k)) continuousKeywords.add(k);
+    }
+
+    /** Power from always-on effects only. */
+    public int getContinuousPower() { return continuousPower; }
+
     /** Clears all WHILE_IN_PLAY buffs. Called when the card leaves the CHARACTER zone. */
     public void clearWhileInPlayBuffs() {
         this.bonusPowerWhileInPlay = 0;
@@ -368,7 +396,8 @@ public class Card {
      * @return base power + all bonus buckets (excludes DON!! attachments)
      */
     public int getPowerWithEffects() {
-        return data.power() + bonusPower + bonusBattlePower + bonusPowerOpponentTurn + bonusPowerWhileInPlay;
+        return data.power() + bonusPower + bonusBattlePower + bonusPowerOpponentTurn + bonusPowerWhileInPlay
+                + continuousPower;
     }
 
     /**
@@ -378,7 +407,8 @@ public class Card {
      * @return The total power of this card.
      */
     public int getTotalPower() {
-        int totalPower = data.power() + bonusPower + bonusBattlePower + bonusPowerOpponentTurn + bonusPowerWhileInPlay;
+        int totalPower = data.power() + bonusPower + bonusBattlePower + bonusPowerOpponentTurn + bonusPowerWhileInPlay
+                + continuousPower;
         for (DonCard don : attachedDons) {
             totalPower += don.getBoost();
         }

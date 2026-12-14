@@ -21,6 +21,7 @@ import engine.control.PlayerController;
 import engine.control.PlayerView;
 import engine.control.RandomController;
 import engine.core.AbilityManager;
+import engine.core.ContinuousEffects;
 import engine.core.EffectChoices;
 import engine.core.GameState;
 import engine.core.LegalMoves;
@@ -53,6 +54,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import tools.CardCategories.Category;
@@ -110,6 +112,8 @@ public final class CardReadinessReport {
         POWER_SIGN(Kind.DATA, "a power reduction stored as a boost"),
         COST_MISSING(Kind.DATA, "a cost in the text is missing from the data"),
         COST_UNREAD(Kind.DATA, "a cost wording the compiler can't read, so the ability skips that part"),
+        CONDITION_UNREAD(Kind.DATA, "an always-on ability's \"If\" the compiler can't read, so its condition may be wrong"),
+        ALWAYS_ON_UNREAD(Kind.DATA, "an always-on power, keyword or cost wording the compiler doesn't read, so its effect may be wrong"),
         STRAY_ADD_DON(Kind.DATA, "an ADD_DON effect the text doesn't ask for"),
         NOT_DISPATCHED(Kind.ENGINE, "the engine never fires this trigger"),
         CRASHES(Kind.PLAY, "resolving the card threw an error"),
@@ -219,7 +223,12 @@ public final class CardReadinessReport {
             if (a.triggerType() != Trigger.KEYWORD && noEffects) {
                 add(found, card, Check.EMPTY_ABILITY, String.valueOf(a.triggerType()));
             }
-            if (a.triggerType() != null && !DISPATCHED.contains(a.triggerType()) && !noEffects) {
+            if (a.triggerType() == Trigger.PASSIVE && !noEffects) {
+                // Always-on power, keyword and cost effects are applied; the rest of a passive ability isn't
+                String others = a.effects().stream().filter(e -> !ContinuousEffects.appliesAlways(e))
+                        .map(e -> String.valueOf(e.type())).distinct().collect(Collectors.joining(" "));
+                if (!others.isEmpty()) add(found, card, Check.NOT_DISPATCHED, "PASSIVE " + others);
+            } else if (a.triggerType() != null && !DISPATCHED.contains(a.triggerType()) && !noEffects) {
                 add(found, card, Check.NOT_DISPATCHED, a.triggerType().name());
             }
         }
@@ -305,8 +314,21 @@ public final class CardReadinessReport {
         if (DON_MINUS_COST.matcher(text).find() && !costs.contains(Cost.CostType.DON_MINUS)) {
             add(found, card, Check.COST_MISSING, "DON!! -N");
         }
+        // The compiler writes one PASSIVE ability per parsed "Passive", in order
+        List<AbilityData> passives = abilities.stream().filter(a -> a.triggerType() == Trigger.PASSIVE).toList();
+        int passive = 0;
         for (ParsedAbility pa : Parser.parse(text)) {
             for (String part : CostClause.unread(pa.cost())) add(found, card, Check.COST_UNREAD, part);
+            if ("Passive".equals(pa.trigger())) {
+                AbilityData compiled = passive < passives.size() ? passives.get(passive) : null;
+                passive++;
+                String unread = PassiveClause.unreadIf(pa.effect());
+                boolean alwaysOn = compiled != null && compiled.effects() != null
+                        && compiled.effects().stream().anyMatch(ContinuousEffects::appliesAlways);
+                if (unread != null) add(found, card, Check.CONDITION_UNREAD, unread);
+                else if (alwaysOn && !PassiveClause.reads(pa.effect()))
+                    add(found, card, Check.ALWAYS_ON_UNREAD, PassiveClause.plain(pa.effect()));
+            }
         }
 
         if (effects.stream().anyMatch(e -> e.type() == EffectType.ADD_DON) && !DON_DECK.matcher(text).find()) {

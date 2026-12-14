@@ -246,16 +246,15 @@ public class BattleHandlerTest {
     // --- KeyWords Tests ---
     @Test
     /**
-     * Test that a card with the RUSH keyword is not summon sick and can attack
-     * the turn it is played.
+     * Test that a card with the RUSH keyword can attack the turn it is played.
+     * It's still marked as played this turn: Rush is checked when it attacks.
      */
     void testRushKeyword() {
-        // A card with RUSH should not be summon sick and should be able
-        // to attack the turn it is played
         Card rushCard = TestUtils.makeCardWithKeyword(p1, 0, Keyword.RUSH);
         p1.getHand().add(rushCard);
         gameState.playCard(p1, rushCard);
-        assertFalse(rushCard.isSummonSick());
+        assertTrue(rushCard.isSummonSick());
+        assertTrue(battleSystem.canAttack(rushCard));
     }
 
     /**
@@ -469,14 +468,23 @@ public class BattleHandlerTest {
 
     // -- Rush:Character Tests
     @Test
-    void rushCharacter_notSummonSick() {
-        // A card with RUSH_CHARACTER should be able to give other characters the
-        // ability to attack the turn they are played
+    void rushCharacter_canAttackTheTurnItIsPlayed() {
         Card rushCharacterCard = TestUtils.makeCardWithKeyword(p1, 0,
                 Keyword.RUSH_CHARACTER);
         p1.getHand().add(rushCharacterCard);
         gameState.playCard(p1, rushCharacterCard);
-        assertFalse(rushCharacterCard.isSummonSick());
+        assertTrue(battleSystem.canAttack(rushCharacterCard));
+    }
+
+    @Test
+    void rushCharacter_canAttackTheLeader_fromItsNextTurn() {
+        Card rushCharacterCard = TestUtils.makeCardWithKeyword(p1, 4000, Keyword.RUSH_CHARACTER);
+        p1.getHand().add(rushCharacterCard);
+        gameState.playCard(p1, rushCharacterCard);
+        assertFalse(battleSystem.getValidTargets(p2, rushCharacterCard).contains(p2.getLeader()));
+
+        gameState.refreshField(p1); // p1's next turn
+        assertTrue(battleSystem.getValidTargets(p2, rushCharacterCard).contains(p2.getLeader()));
     }
 
     @Test
