@@ -52,6 +52,7 @@ public final class LegalMoves {
      * </ol>
      */
     public List<Option> mainPhase(Player active) {
+        state.refreshContinuous(); // costs and keywords below include always-on effects
         List<Option> options = new ArrayList<>();
         addPlays(active, options);
         addDonAttachments(active, options);

@@ -131,6 +131,25 @@ class CardReadinessReportTest {
     }
 
     @Test
+    void alwaysOnAbilities_areApplied_butAnUnreadWordingOrIfIsFlagged() throws Exception {
+        String boost = effect("POWER_BOOST", 1000, "{\"player\":\"THIS_CARD\"}");
+        CardData read = card("[Your Turn] This Character gains +1000 power.", "[" + ability("PASSIVE", "[" + boost + "]") + "]");
+        assertEquals(Set.of(), checks(read));
+
+        CardData perCount = card("This Character gains +1000 power for every 4 cards in your trash.",
+                "[" + ability("PASSIVE", "[" + effect("POWER_BOOST", 4, "{\"player\":\"THIS_CARD\"}") + "]") + "]");
+        assertEquals(Set.of(ALWAYS_ON_UNREAD), checks(perCount));
+
+        CardData unreadIf = card("If your Leader is tired, this Character gains +1000 power.",
+                "[" + ability("PASSIVE", "[" + boost + "]") + "]");
+        assertEquals(Set.of(CONDITION_UNREAD), checks(unreadIf));
+
+        CardData event = card("When one of your Characters is trashed, draw 1 card.",
+                "[" + ability("PASSIVE", "[" + effect("DRAW", 1, "null") + "]") + "]");
+        assertEquals(Set.of(NOT_DISPATCHED), checks(event));
+    }
+
+    @Test
     void aReturnFromTheHand_isFlaggedAsAZoneThatIsTheDestination() throws Exception {
         CardData c = card("[On Play] Return up to 1 Character with a cost of 3 or less to the owner's hand.",
                 "[" + ability("ON_PLAY", "[" + effect("RETURN_TO_HAND", 0,

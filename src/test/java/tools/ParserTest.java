@@ -47,6 +47,12 @@ public class ParserTest {
     }
 
     @Test
+    void parse_donRequirement_withACapitalX() {
+        ParsedAbility a = Parser.parse("[DON!! X2] This Character gains +3000 power.").get(0);
+        assertTrue(a.condition().contains("DON!! x2"));
+    }
+
+    @Test
     void parse_donRequirement_passiveEffect() {
         // OP01-001 (Leader): [DON!! x1] [Your Turn] All of your Characters gain +1000 power.
         List<ParsedAbility> abilities = Parser.parse(

@@ -9,7 +9,6 @@ import engine.cards.abilities.CostSelector;
 import engine.cards.effects.ModalSelector;
 import engine.control.DecisionType;
 import engine.cards.effects.TargetSelector;
-import engine.cards.keywords.Keyword;
 import engine.player.Player;
 import engine.cards.DonCard;
 import engine.cards.Leader;
@@ -67,6 +66,23 @@ public class GameState {
             Math.min(count, candidates.size()));
 
     private engine.cards.abilities.CostConfirmer costConfirmer = (chooser, source, ability) -> true;
+
+    /** Whose turn it is, for [Your Turn] / [Opponent's Turn] always-on effects; set by TurnManager. */
+    private Player activePlayer;
+
+    public Player getActivePlayer() {
+        return activePlayer;
+    }
+
+    public void setActivePlayer(Player player) {
+        this.activePlayer = player;
+        refreshContinuous();
+    }
+
+    /** Reapplies every always-on effect ({@link ContinuousEffects}) from the current state. */
+    public void refreshContinuous() {
+        ContinuousEffects.refresh(this);
+    }
 
     /** Asks whether to pay the cost of an ability that fired on its own; the default always pays. */
     public engine.cards.abilities.CostConfirmer getCostConfirmer() {
@@ -187,6 +203,7 @@ public class GameState {
         }
         target.add(card);
         card.setZone(target);
+        refreshContinuous();
     }
 
     /**
@@ -206,6 +223,7 @@ public class GameState {
         }
         target.addBottom(card);
         card.setZone(target);
+        refreshContinuous();
     }
 
     /**
@@ -337,9 +355,7 @@ public class GameState {
                     return;
                 }
                 targetZone = player.getField();
-                if (!card.hasKeyword(Keyword.RUSH) && !card.hasKeyword(Keyword.RUSH_CHARACTER)) {
-                    card.setSummonSick(true);
-                }
+                card.setSummonSick(true); // played this turn; Rush is checked when it attacks
                 break;
             case EVENT:
                 targetZone = player.getTrash();
@@ -386,9 +402,7 @@ public class GameState {
                 if (player.getField().getCards().size() >= 5)
                     return;
                 targetZone = player.getField();
-                if (!card.hasKeyword(Keyword.RUSH) && !card.hasKeyword(Keyword.RUSH_CHARACTER)) {
-                    card.setSummonSick(true);
-                }
+                card.setSummonSick(true); // played this turn; Rush is checked when it attacks
                 break;
             case EVENT:
                 targetZone = player.getTrash();
@@ -609,6 +623,7 @@ public class GameState {
     public void attachDon(Card card, DonCard don) {
         card.attachDonCard(don);
         don.setAttached(true);
+        refreshContinuous();
     }
 
     /**
@@ -629,6 +644,7 @@ public class GameState {
         if (don != null) {
             don.setAttached(false);
         }
+        refreshContinuous();
     }
 
     /**

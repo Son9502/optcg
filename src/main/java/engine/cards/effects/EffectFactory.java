@@ -138,6 +138,19 @@ public class EffectFactory {
 
     // ── Condition gate ──────────────────────────────────────────────────────────
 
+    /**
+     * Whether an effect's own condition holds for {@code source}, the player who controls
+     * {@code sourceCard}. Turn conditions are left to the caller.
+     */
+    public static boolean conditionHolds(EffectData e, GameState gs, Player source, Card sourceCard) {
+        return evaluateCondition(e.condition(), e.conditionValue(), e.subtype(), gs, source, sourceCard);
+    }
+
+    /** Whether {@code card} passes every filter of {@code t} (type, cost, power, names, color …). */
+    public static boolean matches(Card card, Target t) {
+        return matchesFilters(card, t);
+    }
+
     private static boolean evaluateCondition(Condition condition, int conditionValue,
                                               String subtype,
                                               GameState gs, Player source, Card sourceCard) {

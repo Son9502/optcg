@@ -15,6 +15,7 @@ public class TurnManager {
         this.state = state;
         this.activePlayer = state.getPlayer1(); // Player 1 starts first
         this.currentPhase = Phase.DON; // Start with the DON phase for the first player on the first turn
+        state.setActivePlayer(activePlayer);
     }
 
     public Player getActivePlayer() {
@@ -78,6 +79,7 @@ public class TurnManager {
                 endTurn();
                 break;
         }
+        state.refreshContinuous(); // the new phase may switch [Your Turn] effects on or off
     }
 
     private void endTurn() {
@@ -94,6 +96,7 @@ public class TurnManager {
             other.getLeader().clearBonusCostOpponentTurn();
         }
         activePlayer = other;
+        state.setActivePlayer(other);
         turnCount++;
         currentPhase = Phase.REFRESH;
     }

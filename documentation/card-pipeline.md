@@ -53,6 +53,10 @@ Whose cards an effect takes gets a step too. The parser picks a target's player,
 
 The same step reads each target's filters, for rests, plays and "set … as active" as well: "rested", a color (not one inside a type or name, as in {Red-Haired Pirates}), "Character or Stage" (`CHARACTER_OR_STAGE`), "base cost" and "base power" (compare the printed number; without "base" the engine compares the number after changes), "no base effect" (a card with no effect text), an exact cost ("a cost of 3"), and a power or cost limit the parser lost. Filters stop at "and up to …", where a second target starts. A play keeps its player and zone. A Stage target is looked for in the Stage area.
 
+Always-on abilities (no timing bracket) get the last step, `PassiveClause`. The parser gave "this Character cannot attack" no effect, "can attack Characters on the turn in which it is played" a play effect, "gains [Double Attack] and +2000 power" only the keyword, "gains +4 cost" a cost change to every Character, and "give this card in your hand −3 cost" a cost change to every card in your hand; it also often read the "If" as another condition. When a passive ability's whole text is one statement about this card, this Leader or your Leader (cannot attack, can attack Characters the turn it's played, gains a keyword and/or ±N power or cost, give it ±N power, or this card in your hand costs ±N), with an optional "If …," in front, `PassiveClause` replaces its effects with what the text says. The "If" must be a count `ConditionClause` reads, or your Leader's type or name; otherwise the ability is left alone and the report flags it (`CONDITION_UNREAD`). An always-on ability in any other wording ("+1000 power for every 5 cards in your trash", "all of your {X} type Characters gain …") keeps the parser's effects, and the report flags it too (`ALWAYS_ON_UNREAD`).
+
+The engine applies always-on power, keyword and cost effects in `ContinuousEffects`: it clears them and applies them again from the current state whenever a card moves, DON!! is given or taken, the phase or turn changes, an ability resolves, and before any decision or battle. An effect holds while its card is in play (or, for "this card in your hand", while it's in the hand), its `[DON!! xN]` is met, its `[Your Turn]` / `[Opponent's Turn]` matches, and its condition holds, so it ends as soon as any of these stops being true. An always-on effect takes every card its target matches. Other effects on a passive ability fire on events, which the engine doesn't run yet (E5, E6, E7).
+
 ## CardDatabase
 
 `CardDatabase` loads compiled JSON at startup. Cards are indexed by `card_set_id` (primary) and by `name` (secondary, case-insensitive, multi-result).
@@ -137,8 +141,10 @@ mvn exec:java -Dexec.mainClass="tools.CardReadinessReport" -Dexec.args="--card O
 | DATA | `POWER_SIGN` | A power reduction stored as a boost |
 | DATA | `COST_MISSING` | "You may trash N cards from your hand:", "You may rest N of your DON!!" or "DON!! −N" with no cost in the data |
 | DATA | `COST_UNREAD` | A cost wording `CostClause` can't read, so the compiled ability leaves that part out |
+| DATA | `CONDITION_UNREAD` | An always-on ability `PassiveClause` would compile but for its "If", which it can't read, so the condition may be wrong |
+| DATA | `ALWAYS_ON_UNREAD` | An always-on power, keyword or cost ability in a wording `PassiveClause` doesn't read, so the parser's effects (often wrong) are applied |
 | DATA | `STRAY_ADD_DON` | An `ADD_DON` effect when the text never mentions the DON!! deck |
-| ENGINE | `NOT_DISPATCHED` | An ability whose trigger the engine never fires (`[Main]`, `[On Block]`, `[On Your Opponent's Attack]`, passives) |
+| ENGINE | `NOT_DISPATCHED` | An ability whose trigger the engine never fires (`[On Block]`, `[On Your Opponent's Attack]`), or a passive ability's effect that isn't always-on power, keyword or cost (the detail names its types) |
 | PLAY | `CRASHES` | Resolving the card threw an error |
 | PLAY | `CARDS_LOST` | Resolving the card changed the number of cards in the game |
 
@@ -146,19 +152,19 @@ A card with no findings is READY. **READY means no check failed, not that the ca
 
 ### Readiness baseline
 
-Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80), costs (#81), whose cards (#82) and target filters:
+Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80), costs (#81), whose cards (#82), target filters (#83) and always-on effects:
 
 | | Baseline | Now |
 |---|---|---|
 | Checked | 2851 | 2851 |
-| READY | 1197 (42.0%) | 1549 (54.3%), with `COST_UNREAD`, `TARGET_ZONE` and `FILTER_LOST` new (1415 before `CostClause`, 1483 before `TargetClause`, 1477 before filters) |
-| `NOT_DISPATCHED` | 804 | 528 |
-| `CONDITION_NUMBER` | 382 | 227 (two misreads the cost fix uncovered) |
+| READY | 1197 (42.0%) | 1612 (56.5%), with `COST_UNREAD`, `TARGET_ZONE`, `FILTER_LOST`, `CONDITION_UNREAD` and `ALWAYS_ON_UNREAD` new (1415 before `CostClause`, 1483 before `TargetClause`, 1477 before filters, 1549 before always-on effects) |
+| `NOT_DISPATCHED` | 804 | 310 (528 before always-on effects) |
+| `CONDITION_NUMBER` | 382 | 226 (two misreads the cost fix uncovered) |
 | `UNKNOWN_NAME_FILTER` | 245 | 88 |
 | `STRAY_ADD_DON` | 241 | 82 |
 | `SEARCH_COUNT` | 233 | 72 |
-| `LOAD_FAILED` | 203 (all have another entry with the same ID that loads) | 198 |
-| `EMPTY_ABILITY` | 199 | 199 |
+| `LOAD_FAILED` | 203 (all have another entry with the same ID that loads) | 190 |
+| `EMPTY_ABILITY` | 199 | 190 |
 | `CRASHES` | 183 (181 are a target with no player, #69) | 0 |
 | `COST_MISSING` | 147 | 5 (276 with the DON!! −N check, before `CostClause`) |
 | `SEARCH_FILTER` | 110 | 23 |
@@ -166,11 +172,13 @@ Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the 
 | `OTHER_THAN_INVERTED` | 61 | 41 |
 | `CARDS_LOST` | 8 (a `TRASH` with no zone can trash your Leader) | 0 |
 | `KEYWORD_MISSING` | (new) | 2 (165 before `KeywordClause`) |
-| `KEYWORD_AS_NAME` | (new) | 20 (184 before) |
+| `KEYWORD_AS_NAME` | (new) | 17 (184 before) |
 | `TARGET_COUNT` | (new) | 19 (60 before `PowerClause`) |
 | `COST_UNREAD` | (new) | 233 |
 | `TARGET_ZONE` | (new) | 10 (138 before `TargetClause`) |
 | `FILTER_LOST` | (new) | 86 (215 before filters) |
+| `CONDITION_UNREAD` | (new) | 82 |
+| `ALWAYS_ON_UNREAD` | (new) | 91 |
 
 A card can have several findings. Update this table after each compiler or engine fix.
 
@@ -228,7 +236,7 @@ Measured 2026-12-12, with `[Main]` counted as fired (#77):
 | Deck setup | 151 | 59.6% | 0 | |
 | Unique | 123 | 24.4% | 1 | 0% |
 
-Protection, Grant and Cost cut are low because they are mostly always-on effects and replacement effects, which the engine doesn't run yet (E3, E4, E6).
+Protection, Grant and Cost cut were low because they are mostly always-on effects and replacement effects. The engine now applies always-on effects (E3, E4): after that fix, Grant is 16.3% READY and Cost cut 25.0%. Most of the rest are always-on wordings `PassiveClause` doesn't read yet and replacement effects (E6), at 5.5% for Protection.
 
 ## CsvGenerator
 

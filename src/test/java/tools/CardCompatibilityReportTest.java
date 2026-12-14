@@ -216,7 +216,8 @@ public class CardCompatibilityReportTest {
 
         List<Row> op11Rows = CardCompatibilityReport.collectRows(db.getCardData("OP11-022"));
         assertTrue(hasFlag(op11Rows, Flag.COMPOUND_COST));
-        assertTrue(hasFlag(op11Rows, Flag.EMPTY_ABILITY));
-        assertEquals(Set.of("OP11-022"), CardCompatibilityReport.issueCardIds(op11Rows));
+        // Its always-on "cannot attack" used to compile to nothing; it's a keyword now
+        assertFalse(hasFlag(op11Rows, Flag.EMPTY_ABILITY), op11Rows.toString());
+        assertTrue(CardCompatibilityReport.issueCardIds(op11Rows).isEmpty(), op11Rows.toString());
     }
 }

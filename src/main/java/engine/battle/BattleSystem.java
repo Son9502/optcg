@@ -30,7 +30,8 @@ public class BattleSystem {
      * @return true if the card can attack, false otherwise.
      */
     public boolean canAttack(Card attacker) {
-        return !attacker.isRested() && !attacker.isSummonSick()
+        boolean rush = attacker.hasKeyword(Keyword.RUSH) || attacker.hasKeyword(Keyword.RUSH_CHARACTER);
+        return !attacker.isRested() && (!attacker.isSummonSick() || rush)
                 && !attacker.hasKeyword(Keyword.CANNOT_ATTACK);
     }
 
@@ -47,6 +48,7 @@ public class BattleSystem {
     }
 
     private int getEffectivePower(Card card) {
+        gameState.refreshContinuous();
         // DON!! boost applies only to the active player's cards.
         // Effect-based boosts (bonusPower, bonusBattlePower) apply to both sides.
         if (card.getOwner() == turnManager.getActivePlayer()) {
@@ -134,7 +136,10 @@ public class BattleSystem {
      */
     public List<Card> getValidTargets(Player opponent, Card attacker) {
         List<Card> targets = new ArrayList<>();
-        boolean rushCharOnly = attacker != null && attacker.hasKeyword(Keyword.RUSH_CHARACTER);
+        // Rush: Character lets a card played this turn attack Characters only; from its next turn
+        // (or with Rush) it can attack the Leader as well
+        boolean rushCharOnly = attacker != null && attacker.isSummonSick()
+                && attacker.hasKeyword(Keyword.RUSH_CHARACTER) && !attacker.hasKeyword(Keyword.RUSH);
         if (!rushCharOnly) {
             targets.add(opponent.getLeader());
         }

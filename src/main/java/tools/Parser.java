@@ -62,7 +62,7 @@ public class Parser {
     // Regex: parenthetical explanation "(text)" — used to skip Blocker/Rush descriptions
     private static final Pattern PAREN_BLOCK    = Pattern.compile("^\\(([^)]+)\\)");
     // Regex: DON!! xN inside a bracket token
-    private static final Pattern DON_REQ        = Pattern.compile("^DON!! x(\\d+)$");
+    private static final Pattern DON_REQ        = Pattern.compile("^DON!! x(\\d+)$", Pattern.CASE_INSENSITIVE);
     // Regex: activation cost "(N)" optionally followed by a description paren
     // (or a bare "N" where the scraped text lost the parentheses, if the rest reminder follows)
     private static final Pattern ACTIVATION_COST = Pattern.compile(
