@@ -153,6 +153,15 @@ public class CardCompiler {
         String triggerName = mapTrigger(pa.trigger());
         if (triggerName == null)
             return null;
+        String effectText = pa.effect();
+        if ("PASSIVE".equals(triggerName)) {
+            // "When this Character is K.O.'d by your opponent's effect, …": an event, not always-on
+            EventClause.Event event = EventClause.read(effectText);
+            if (event != null) {
+                triggerName = event.trigger();
+                effectText = event.rest();
+            }
+        }
 
         ObjectNode node = mapper.createObjectNode();
         node.put("triggerType", triggerName);
@@ -180,7 +189,6 @@ public class CardCompiler {
 
         ArrayNode effectsNode = mapper.createArrayNode();
         if (!"KEYWORD".equals(triggerName)) {
-            String effectText = pa.effect();
             if (effectText != null && !effectText.isBlank()) {
                 for (ParsedEffect pe : EffectParser.parse(effectText)) {
                     ObjectNode effectNode = toEffectJson(mapper, pe);

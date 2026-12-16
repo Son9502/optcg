@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Made-up cost wordings, in the shape {@link Parser} hands over; no real card text. */
 class CostClauseTest {
@@ -49,10 +50,29 @@ class CostClauseTest {
     }
 
     @Test
+    void revealingOrTrashingHandCards_keepsTheirFilter() {
+        ArrayNode reveal = CostClause.parse(MAPPER, "Optional: reveal 2 Character cards with 7000 power from your hand");
+        assertEquals("REVEAL", reveal.get(0).get("type").asText());
+        assertEquals(2, reveal.get(0).get("amount").asInt());
+        assertEquals("CHARACTER", reveal.get(0).at("/filter/cardType").asText());
+        assertEquals(7000, reveal.get(0).at("/filter/minPower").asInt());
+        assertEquals(7000, reveal.get(0).at("/filter/maxPower").asInt());
+
+        ArrayNode trash = CostClause.parse(MAPPER, "Optional: trash 1 {Test Crew} type Event from your hand");
+        assertEquals("TRASH", trash.get(0).get("type").asText());
+        assertEquals("EVENT", trash.get(0).at("/filter/cardType").asText());
+        assertEquals("test crew", trash.get(0).at("/filter/subtype").asText());
+        assertEquals(List.of(), CostClause.unread("Optional: trash 1 {Test Crew} type Event from your hand"));
+
+        assertEquals(List.of("TRASH 1"), costs("Optional: trash 1 card from your hand"));
+        assertTrue(CostClause.parse(MAPPER, "Optional: trash 1 card from your hand").get(0).path("filter").isMissingNode());
+    }
+
+    @Test
     void aFilteredOrUnknownCost_isLeftOut_andNamedAsUnread() {
-        String cost = "Optional: trash 1 Event from your hand and rest this Character";
+        String cost = "Optional: trash 1 card with a [Trigger] from your hand and rest this Character";
         assertEquals(List.of("REST_SELF 0"), costs(cost));
-        assertEquals(List.of("trash 1 event from your hand"), CostClause.unread(cost));
+        assertEquals(List.of("trash 1 card with a [trigger] from your hand"), CostClause.unread(cost));
         assertEquals(List.of("place 1 card from your hand at the bottom of your deck"),
                 CostClause.unread("Optional: place 1 card from your hand at the bottom of your deck"));
     }

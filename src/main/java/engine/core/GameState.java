@@ -195,6 +195,7 @@ public class GameState {
     public void moveCard(Card card, Zone target) {
         register(card); // a card created after the game started gets its id on first entry
         Zone origin = card.getZone();
+        boolean fromLife = origin != null && origin.getType() == ZoneType.LIFE && target.getType() != ZoneType.LIFE;
         if (origin != null) {
             origin.remove(card);
             if (origin.getType() == ZoneType.CHARACTER && target.getType() != ZoneType.CHARACTER) {
@@ -204,6 +205,7 @@ public class GameState {
         target.add(card);
         card.setZone(target);
         refreshContinuous();
+        if (fromLife && abilityManager != null) abilityManager.lifeRemoved(card.getOwner());
     }
 
     /**
@@ -310,6 +312,20 @@ public class GameState {
      *               zone
      *               and added to the trash zone.
      */
+    /**
+     * K.O.s {@code card} by an effect of {@code byPlayer}: it's trashed ({@link #trash}, which fires
+     * [On K.O.]), then "when this Character is K.O.'d by an effect" fires, and "by your opponent's
+     * effect" when {@code byPlayer} isn't its owner. A card not on the field is only trashed.
+     */
+    public void koByEffect(Card card, Player byPlayer) {
+        Player owner = card.getOwner();
+        boolean wasOnField = card.getZone() != null && card.getZone().getType() == ZoneType.CHARACTER;
+        trash(owner, card);
+        if (!wasOnField || abilityManager == null) return;
+        abilityManager.dispatch(Trigger.KO_BY_EFFECT, card, owner);
+        if (byPlayer != null && byPlayer != owner) abilityManager.dispatch(Trigger.KO_BY_OPPONENT_EFFECT, card, owner);
+    }
+
     public void trash(Player player, Card card) {
         boolean wasOnField = card.getZone() != null
                 && card.getZone().getType() == ZoneType.CHARACTER;
@@ -501,7 +517,7 @@ public class GameState {
             case DON, DON_REST -> activeDonInCostZone(player) >= cost.amount;
             case DON_MINUS -> player.getCost().getCards().stream()
                     .filter(c -> c instanceof DonCard).count() >= cost.amount;
-            case TRASH -> player.getHand().size() >= cost.amount;
+            case TRASH, REVEAL -> payingHandCards(player, cost, sourceCard).size() >= cost.amount;
             case TRASH_SELF, RETURN_SELF, PLACE_BOTTOM_SELF -> true;
             case REST_SELF -> sourceCard != null && !sourceCard.isRested();
             case REST_NAMED, REST_CHARACTER, REST_ANY ->
@@ -541,10 +557,16 @@ public class GameState {
                     toReturn.forEach(c -> moveCard(c, player.getDonDeck()));
                 }
                 case TRASH -> {
-                    List<Card> hand = new ArrayList<>(player.getHand().getCards());
-                    for (Card c : costCards(DecisionType.COST_TRASH, player, hand, cost.amount,
-                            "Pay the cost: choose a card from your hand to trash"))
+                    for (Card c : costCards(DecisionType.COST_TRASH, player, payingHandCards(player, cost, sourceCard),
+                            cost.amount, "Pay the cost: choose a card from your hand to trash"))
                         trash(player, c);
+                }
+                case REVEAL -> {
+                    List<Card> shown = costCards(DecisionType.COST_REVEAL, player, payingHandCards(player, cost, sourceCard),
+                            cost.amount, "Pay the cost: choose a card from your hand to reveal");
+                    // Revealed cards are shown to both players and stay in the hand
+                    System.out.println(player.getName() + " reveals " + String.join(", ",
+                            shown.stream().map(c -> c.getData() != null ? c.getData().name() : "a card").toList()));
                 }
                 case TRASH_SELF -> trash(player, sourceCard);
                 case REST_SELF -> sourceCard.rest();
@@ -572,6 +594,16 @@ public class GameState {
     }
 
     // ── Activation cost helpers ──────────────────────────────────────────────
+
+    /** The hand cards that can pay a TRASH or REVEAL: those matching its filter, never the source itself. */
+    private List<Card> payingHandCards(Player player, Cost cost, Card sourceCard) {
+        List<Card> out = new ArrayList<>();
+        for (Card c : player.getHand().getCards()) {
+            if (c == sourceCard) continue;
+            if (cost.filter == null || engine.cards.effects.EffectFactory.matches(c, cost.filter)) out.add(c);
+        }
+        return out;
+    }
 
     /** The cards that pay a cost of {@code count}: asked of {@code player} only when there's a choice. */
     private List<Card> costCards(DecisionType type, Player player, List<Card> candidates, int count, String prompt) {
@@ -699,11 +731,12 @@ public class GameState {
             winner = (player == player1) ? player2 : player1;
             return null;
         }
-        Card cardToRemove = player.getLife().draw();
+        Card cardToRemove = player.getLife().draw(); // draw() clears its zone, so moveCard can't tell it was Life
         moveCard(cardToRemove, player.getHand());
         Leader leader = player.getLeader();
         if (leader != null)
             leader.takeLife();
+        if (abilityManager != null) abilityManager.lifeRemoved(player);
         return cardToRemove;
     }
 
@@ -722,6 +755,7 @@ public class GameState {
         Leader leader = player.getLeader();
         if (leader != null)
             leader.takeLife();
+        if (abilityManager != null) abilityManager.lifeRemoved(player);
     }
 
     /**

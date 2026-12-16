@@ -47,7 +47,7 @@ Keyword grants get one more. The parser reads "gains [Rush]" as a card named "Ru
 
 Power limits get one too. The parser stored "with 2000 base power or less" as a count of 2000 targets with no power limit, so the effect took every Character. `PowerClause` looks at each target whose count is 100 or more, finds that number in a power phrase ("P power or less", "a power of P or more", "Q to P power", "with P power"), writes `maxPower` / `minPower`, and sets the count from the same sentence ("up to N", "N of", or 0 for all). A count it can't place, usually a "+P power" from another clause that landed in the wrong effect, is left for the report's `TARGET_COUNT`. "Base power" is marked by `TargetClause`, below, so the engine compares the printed power.
 
-Costs have their own reader, `CostClause`. `Parser` takes the cost off the front of the body: "(N)" or "[N]" (DON!! to rest), "DON!! −N" (DON!! to return), each with its reminder text, then "You may X:". `CostClause` splits that at commas and "and", gives a part with no verb the verb before it ("rest 1 of your DON!! cards and this Character" is two rests), and matches each part whole against one wording per cost type. A part that matches nothing, such as a filtered cost ("trash 1 Event from your hand") or one with no cost type ("reveal …", "rest 1 of your cards"), is left out, and the report's `COST_UNREAD` names it. "Turn a Life card face-up" stands in as trashing it until it has its own cost type.
+Costs have their own reader, `CostClause`. `Parser` takes the cost off the front of the body: "(N)" or "[N]" (DON!! to rest), "DON!! −N" (DON!! to return), each with its reminder text, then "You may X:". `CostClause` splits that at commas and "and", gives a part with no verb the verb before it ("rest 1 of your DON!! cards and this Character" is two rests), and matches each part whole against one wording per cost type. A part that matches nothing, such as a filtered cost ("trash 1 Event from your hand") or one with no cost type ("reveal …", "rest 1 of your cards"), is left out, and the report's `COST_UNREAD` names it. "Turn a Life card face-up" stands in as trashing it until it has its own cost type. Revealing or trashing hand cards with a filter ("reveal 2 Character cards with 8000 power from your hand", "trash 1 {Navy} type card from your hand") is a `REVEAL` or `TRASH` cost with a `filter`, read the way a search's filters are; only matching cards can pay, and revealed cards stay in the hand. A filter that doesn't fit one target ("a card with a [Trigger]", two kinds joined by "or") is left unread.
 
 Whose cards an effect takes gets a step too. The parser picks a target's player, zone and limits from anywhere near the effect: a return with no owner ("up to 1 Character") became the opponent's, a return's or place's destination ("to the owner's hand") became its zone, which the engine reads as where to take the card from, and an "if" clause's power or cost ended up on the target. `TargetClause` finds each K.O., return, place and power effect's own phrase, in order, and when an ability has as many phrases as effects of that kind it reads from each: the owner from the words before any "with …" ("your opponent's", "your", "this Character", or no owner, which is any player's: `ALL`), the zone from "from your trash" and the like (or the field), "Leader or Character", and the phrase's own power and cost limits in place of any that aren't in it. A phrase that points back ("it", "the rest") is left alone.
 
@@ -55,7 +55,9 @@ The same step reads each target's filters, for rests, plays and "set … as acti
 
 Always-on abilities (no timing bracket) get the last step, `PassiveClause`. The parser gave "this Character cannot attack" no effect, "can attack Characters on the turn in which it is played" a play effect, "gains [Double Attack] and +2000 power" only the keyword, "gains +4 cost" a cost change to every Character, and "give this card in your hand −3 cost" a cost change to every card in your hand; it also often read the "If" as another condition. When a passive ability's whole text is one statement about this card, this Leader or your Leader (cannot attack, can attack Characters the turn it's played, gains a keyword and/or ±N power or cost, give it ±N power, or this card in your hand costs ±N), with an optional "If …," in front, `PassiveClause` replaces its effects with what the text says. The "If" must be a count `ConditionClause` reads, or your Leader's type or name; otherwise the ability is left alone and the report flags it (`CONDITION_UNREAD`). An always-on ability in any other wording ("+1000 power for every 5 cards in your trash", "all of your {X} type Characters gain …") keeps the parser's effects, and the report flags it too (`ALWAYS_ON_UNREAD`).
 
-The engine applies always-on power, keyword and cost effects in `ContinuousEffects`: it clears them and applies them again from the current state whenever a card moves, DON!! is given or taken, the phase or turn changes, an ability resolves, and before any decision or battle. An effect holds while its card is in play (or, for "this card in your hand", while it's in the hand), its `[DON!! xN]` is met, its `[Your Turn]` / `[Opponent's Turn]` matches, and its condition holds, so it ends as soon as any of these stops being true. An always-on effect takes every card its target matches. Other effects on a passive ability fire on events, which the engine doesn't run yet (E5, E6, E7).
+The engine applies always-on power, keyword and cost effects in `ContinuousEffects`: it clears them and applies them again from the current state whenever a card moves, DON!! is given or taken, the phase or turn changes, an ability resolves, and before any decision or battle. An effect holds while its card is in play (or, for "this card in your hand", while it's in the hand), its `[DON!! xN]` is met, its `[Your Turn]` / `[Opponent's Turn]` matches, and its condition holds, so it ends as soon as any of these stops being true. An always-on effect takes every card its target matches. Other effects on a passive ability fire on events.
+
+Some abilities with no timing bracket start with an event instead: "When this Character is K.O.'d by your opponent's effect, …", "This effect can be activated when a card is removed from your or your opponent's Life cards. …". `EventClause` reads the event before the effects are parsed and gives the ability the trigger the engine fires for it (`KO_BY_EFFECT`, `KO_BY_OPPONENT_EFFECT`, `LIFE_REMOVED`, `OPPONENT_LIFE_REMOVED`, and `OPPONENTS_ATTACK` for "when your opponent attacks"); the text after the event is parsed as the effects. Other events stay passive, and the report flags their effects as `NOT_DISPATCHED`.
 
 ## CardDatabase
 
@@ -144,7 +146,7 @@ mvn exec:java -Dexec.mainClass="tools.CardReadinessReport" -Dexec.args="--card O
 | DATA | `CONDITION_UNREAD` | An always-on ability `PassiveClause` would compile but for its "If", which it can't read, so the condition may be wrong |
 | DATA | `ALWAYS_ON_UNREAD` | An always-on power, keyword or cost ability in a wording `PassiveClause` doesn't read, so the parser's effects (often wrong) are applied |
 | DATA | `STRAY_ADD_DON` | An `ADD_DON` effect when the text never mentions the DON!! deck |
-| ENGINE | `NOT_DISPATCHED` | An ability whose trigger the engine never fires (`[On Block]`, `[On Your Opponent's Attack]`), or a passive ability's effect that isn't always-on power, keyword or cost (the detail names its types) |
+| ENGINE | `NOT_DISPATCHED` | An ability whose trigger the engine never fires (`[On Block]`), or a passive ability's effect that isn't always-on power, keyword or cost (the detail names its types), usually an event `EventClause` doesn't read |
 | PLAY | `CRASHES` | Resolving the card threw an error |
 | PLAY | `CARDS_LOST` | Resolving the card changed the number of cards in the game |
 
@@ -152,14 +154,14 @@ A card with no findings is READY. **READY means no check failed, not that the ca
 
 ### Readiness baseline
 
-Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80), costs (#81), whose cards (#82), target filters (#83) and always-on effects:
+Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80), costs (#81), whose cards (#82), target filters (#83), always-on effects (#85) and event triggers with reveal costs:
 
 | | Baseline | Now |
 |---|---|---|
 | Checked | 2851 | 2851 |
-| READY | 1197 (42.0%) | 1612 (56.5%), with `COST_UNREAD`, `TARGET_ZONE`, `FILTER_LOST`, `CONDITION_UNREAD` and `ALWAYS_ON_UNREAD` new (1415 before `CostClause`, 1483 before `TargetClause`, 1477 before filters, 1549 before always-on effects) |
-| `NOT_DISPATCHED` | 804 | 310 (528 before always-on effects) |
-| `CONDITION_NUMBER` | 382 | 226 (two misreads the cost fix uncovered) |
+| READY | 1197 (42.0%) | 1700 (59.6%), with `COST_UNREAD`, `TARGET_ZONE`, `FILTER_LOST`, `CONDITION_UNREAD` and `ALWAYS_ON_UNREAD` new (1415 before `CostClause`, 1483 before `TargetClause`, 1477 before filters, 1549 before always-on effects, 1612 before event triggers) |
+| `NOT_DISPATCHED` | 804 | 251 (528 before always-on effects, 310 before event triggers) |
+| `CONDITION_NUMBER` | 382 | 217 (two misreads the cost fix uncovered) |
 | `UNKNOWN_NAME_FILTER` | 245 | 88 |
 | `STRAY_ADD_DON` | 241 | 82 |
 | `SEARCH_COUNT` | 233 | 72 |
@@ -173,12 +175,12 @@ Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the 
 | `CARDS_LOST` | 8 (a `TRASH` with no zone can trash your Leader) | 0 |
 | `KEYWORD_MISSING` | (new) | 2 (165 before `KeywordClause`) |
 | `KEYWORD_AS_NAME` | (new) | 17 (184 before) |
-| `TARGET_COUNT` | (new) | 19 (60 before `PowerClause`) |
-| `COST_UNREAD` | (new) | 233 |
+| `TARGET_COUNT` | (new) | 18 (60 before `PowerClause`) |
+| `COST_UNREAD` | (new) | 175 (233 before reveal and filtered trash costs) |
 | `TARGET_ZONE` | (new) | 10 (138 before `TargetClause`) |
 | `FILTER_LOST` | (new) | 86 (215 before filters) |
 | `CONDITION_UNREAD` | (new) | 82 |
-| `ALWAYS_ON_UNREAD` | (new) | 91 |
+| `ALWAYS_ON_UNREAD` | (new) | 90 |
 
 A card can have several findings. Update this table after each compiler or engine fix.
 

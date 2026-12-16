@@ -217,19 +217,12 @@ public class BattleSystem {
      * @param counterBoost Additional power added to the defender by counters.
      */
     public List<Card> resolve(Card attacker, Card target, int counterBoost) {
-        AbilityManager am = gameState.getAbilityManager();
         List<Card> lives = new ArrayList<>();
-
-        // CANNOT_ATTACK: abort before resting or firing any triggers
-        if (attacker.hasKeyword(Keyword.CANNOT_ATTACK)) {
+        if (declaredAttacker != attacker && !declareAttack(attacker, target.getOwner())) {
+            declaredAttacker = null;
             return lives;
         }
-
-        // Fire WHEN_ATTACKING before the attacker rests (effects happen on attack declaration)
-        if (am != null) {
-            am.dispatch(Trigger.WHEN_ATTACKING, attacker, attacker.getOwner());
-        }
-        attacker.rest();
+        declaredAttacker = null;
 
         // UNBLOCKABLE: if a Character intercepted, redirect the attack to the leader
         Card effectiveTarget = target;
@@ -275,6 +268,29 @@ public class BattleSystem {
         // Sweep remaining field cards (handles counter boosts on non-targeted cards).
         clearAllBattleBoosts();
         return lives;
+    }
+
+    /** The attacker whose attack {@link #declareAttack} declared and {@link #resolve} hasn't resolved yet. */
+    private Card declaredAttacker;
+
+    /**
+     * Declares an attack (the attack step): the attacker rests, its [When Attacking] fires, then
+     * the defender's [On Your Opponent's Attack]. Both happen before the block and counter steps.
+     * {@link #resolve} declares the attack itself when this wasn't called first.
+     *
+     * @return false if the attack doesn't go on: the attacker can't attack, or an effect took it
+     *         off the field
+     */
+    public boolean declareAttack(Card attacker, Player defender) {
+        if (attacker.hasKeyword(Keyword.CANNOT_ATTACK)) return false;
+        boolean onField = attacker.getOwner().getField().getCards().contains(attacker);
+        AbilityManager am = gameState.getAbilityManager();
+        // [When Attacking] fires before the attacker rests
+        if (am != null) am.dispatch(Trigger.WHEN_ATTACKING, attacker, attacker.getOwner());
+        attacker.rest();
+        if (am != null && defender != null) am.dispatchInPlay(Trigger.OPPONENTS_ATTACK, defender);
+        declaredAttacker = attacker;
+        return !onField || attacker.getOwner().getField().getCards().contains(attacker);
     }
 
     /** Clears battle-scoped power boosts from both players' leaders and field characters. */

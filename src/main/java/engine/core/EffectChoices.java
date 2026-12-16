@@ -28,7 +28,7 @@ import java.util.List;
  *       effect's limit, each question with a pass option. Every target choice is
  *       treated as "up to N", since the compiled data doesn't say which aren't.</li>
  *   <li><b>"Choose one"</b> ({@code MODAL}): one entry per branch.</li>
- *   <li><b>Costs</b> ({@code COST_TRASH}, {@code COST_REST}): one card per question,
+ *   <li><b>Costs</b> ({@code COST_TRASH}, {@code COST_REST}, {@code COST_REVEAL}): one card per question,
  *       no pass: a cost must be paid in full.</li>
  * </ul>
  *

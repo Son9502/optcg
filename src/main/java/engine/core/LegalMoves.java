@@ -231,7 +231,10 @@ public final class LegalMoves {
                 case DON               -> "(DON!! ×" + cost.amount + ")";
                 case DON_MINUS         -> "(DON!! −" + cost.amount + ")";
                 case DON_REST          -> "(rest " + cost.amount + " DON!!)";
-                case TRASH             -> "(trash " + cost.amount + " cards from hand)";
+                case TRASH             -> "(trash " + cost.amount + (cost.filter != null ? " matching" : "")
+                                          + " card" + (cost.amount == 1 ? "" : "s") + " from hand)";
+                case REVEAL            -> "(reveal " + cost.amount + (cost.filter != null ? " matching" : "")
+                                          + " card" + (cost.amount == 1 ? "" : "s") + " from hand)";
                 case TRASH_SELF        -> "(trash this card)";
                 case REST_SELF         -> "(rest this card)";
                 case REST_NAMED        -> "(rest 1 of your named cards)";

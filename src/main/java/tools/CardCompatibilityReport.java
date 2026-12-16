@@ -34,11 +34,10 @@ public class CardCompatibilityReport {
             Cost.CostType.TRASH, Cost.CostType.TRASH_SELF, Cost.CostType.REST_SELF,
             Cost.CostType.REST_NAMED, Cost.CostType.REST_CHARACTER, Cost.CostType.REST_ANY,
             Cost.CostType.RETURN_SELF, Cost.CostType.PLACE_BOTTOM_SELF,
-            Cost.CostType.LIFE_TO_HAND, Cost.CostType.LIFE_TO_TRASH);
+            Cost.CostType.LIFE_TO_HAND, Cost.CostType.LIFE_TO_TRASH, Cost.CostType.REVEAL);
 
     private static final Set<Trigger> UNIMPLEMENTED_TRIGGERS = Set.of(
-            Trigger.ON_BLOCK,
-            Trigger.OPPONENTS_ATTACK);
+            Trigger.ON_BLOCK);
 
     public enum Flag {
         UNIMPLEMENTED_TRIGGER,

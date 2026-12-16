@@ -75,6 +75,8 @@ public final class EffectText {
             case END_OF_YOUR_TURN -> "End of Your Turn";
             case END_OF_OPPONENTS_TURN -> "End of Your Opponent's Turn";
             case OPPONENTS_ATTACK -> "On Your Opponent's Attack";
+            case LIFE_REMOVED, OPPONENT_LIFE_REMOVED -> "When a Life card is removed";
+            case KO_BY_EFFECT, KO_BY_OPPONENT_EFFECT -> "When K.O.'d by an effect";
             case KEYWORD, PASSIVE -> "Effect";
         };
     }

@@ -55,9 +55,10 @@ Known mechanics the engine doesn't support yet. Item 3 fixes only the ones that 
 | Gap | Cards affected (all sets) | Where the fix goes |
 |---|---|---|
 | `[Main]` on Events | 298 | **Done** (#22): playing an Event fires its `[Main]`, and "activate this card's [Main]" runs it from a `[Trigger]`. |
-| `[On Your Opponent's Attack]` | 56 | `BattleSystem`: `am.dispatchAll(Trigger.OPPONENTS_ATTACK, defender, defender)` right after the attacker's `WHEN_ATTACKING` dispatch. |
+| `[On Your Opponent's Attack]` | 56 | **Done** (E5): fired on the defender's cards when an attack is declared, after the attacker's `[When Attacking]` and before the block step. |
 | `[On Block]` | 12 | `BattleSystem`: dispatch on the blocker once it is declared, before the battle resolves. |
-| Continuous effects ("while X is in play…") | flagged as `WHILE_IN_PLAY_DURATION` | `getPowerWithEffects()` recalculates from the active continuous abilities on the field at each query, instead of reading a stored bonus. |
+| Continuous effects ("while X is in play…") | flagged as `WHILE_IN_PLAY_DURATION` | **Done for always-on power, keywords and cost** (E3, E4): `ContinuousEffects` reapplies them from the current state whenever the game changes. Wordings the compiler doesn't read are flagged `ALWAYS_ON_UNREAD`. |
+| Abilities timed by an event, with no trigger bracket | 70 or so, in many wordings | **Started** (E7): a Life card removed, and "K.O.'d by an effect", are fired. Other events ("when a DON!! card is returned", "when this Character becomes rested") are still flagged `NOT_DISPATCHED`. |
 | Replacement effects ("if this would be K.O.'d… instead") | not counted by the report | An interrupt hook in `BattleSystem` and `GameState` that asks the field for an applicable replacement before applying the action. |
 | Global negation (e.g. OP09-081, OP13-064) | a handful | A check in `AbilityManager.dispatch()` for an active "negate all `[On Play]`" effect. |
 | Parser gaps | 213 empty abilities, 104 unknown words | `EffectParser` and the token tables; see [effect-grammar.md](documentation/effect-grammar.md). Fixed only for cards in the chosen decks. |
