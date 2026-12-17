@@ -537,6 +537,8 @@ public class GameState {
             case REST_NAMED, REST_CHARACTER, REST_ANY ->
                 player.getField().getCards().stream().anyMatch(c -> !c.isRested());
             case LIFE_TO_HAND, LIFE_TO_TRASH -> player.getLife().size() >= cost.amount;
+            case LIFE_FACE_UP -> player.getLife().size() >= cost.amount
+                    && player.getLife().getCards().subList(0, cost.amount).stream().noneMatch(Card::isFaceUp);
         };
     }
 
@@ -602,6 +604,8 @@ public class GameState {
                     for (int i = 0; i < cost.amount && i < life.size(); i++)
                         moveCard(life.get(i), player.getTrash());
                 }
+                // Index 0 is the top of the Life area.
+                case LIFE_FACE_UP -> player.getLife().getCards().subList(0, cost.amount).forEach(Card::flipFaceUp);
             }
         }
         return true;

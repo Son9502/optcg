@@ -47,6 +47,7 @@ class CostClauseTest {
     void lifeCards_fromTheTopOrBottom_takeTheirCount() {
         assertEquals(List.of("LIFE_TO_HAND 1"), costs("Optional: add 1 card from the top or bottom of your Life cards to your hand"));
         assertEquals(List.of("LIFE_TO_TRASH 2"), costs("Optional: trash 2 cards from the top of your Life cards"));
+        assertEquals(List.of("LIFE_FACE_UP 1"), costs("Optional: turn 1 card from the top of your Life cards face-up"));
     }
 
     @Test

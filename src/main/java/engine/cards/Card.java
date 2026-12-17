@@ -35,6 +35,14 @@ public class Card {
     protected int continuousPower;
     protected int continuousCost;
     protected final List<Keyword> continuousKeywords = new ArrayList<>();
+    // "Base power becomes N": -1 when unset. The turn-long one clears with the turn's power boosts,
+    // the other at the end of the opponent's next turn, and the always-on one is recomputed.
+    protected int basePowerThisTurn = -1;
+    protected int basePowerOpponentTurn = -1;
+    protected int continuousBasePower = -1;
+    // Turn-long battle facts and restrictions, cleared at the end of every turn
+    private boolean battledCharacter;
+    private int noAttackOnCharactersUpToBaseCost = -1;
 
     /** {@link #getInstanceId()} before the card has joined a game. */
     public static final int UNASSIGNED_INSTANCE_ID = -1;
@@ -272,8 +280,43 @@ public class Card {
      * @return The base power of this card.
      */
     public int getBasePower() {
+        if (basePowerThisTurn >= 0) return basePowerThisTurn;
+        if (basePowerOpponentTurn >= 0) return basePowerOpponentTurn;
+        if (continuousBasePower >= 0) return continuousBasePower;
         return data.power();
     }
+
+    /** "Base power becomes N" until the end of the turn, or of the opponent's next turn. */
+    public void setBasePower(int n, boolean untilOpponentsNextTurn) {
+        if (untilOpponentsNextTurn) basePowerOpponentTurn = n;
+        else basePowerThisTurn = n;
+    }
+
+    /** Whether this card battled an opponent's Character during this turn. */
+    public boolean battledCharacterThisTurn() { return battledCharacter; }
+
+    public void markBattledCharacter() { battledCharacter = true; }
+
+    /** "Cannot attack your opponent's Characters with a base cost of N or less during this turn". */
+    public void forbidAttackOnCharactersUpToBaseCost(int n) {
+        noAttackOnCharactersUpToBaseCost = Math.max(noAttackOnCharactersUpToBaseCost, n);
+    }
+
+    /** Whether a restriction this turn stops this card attacking {@code target}, a Character. */
+    public boolean mayNotAttackCharacter(Card target) {
+        if (noAttackOnCharactersUpToBaseCost < 0 || target.getData() == null || target.getData().cost() == null)
+            return false;
+        return target.getData().cost() <= noAttackOnCharactersUpToBaseCost;
+    }
+
+    /** Clears this turn's battle facts and restrictions. Called as every turn ends. */
+    public void clearTurnRestrictions() {
+        battledCharacter = false;
+        noAttackOnCharactersUpToBaseCost = -1;
+    }
+
+    /** "Base power becomes N" from an always-on effect. */
+    public void setContinuousBasePower(int n) { continuousBasePower = n; }
 
     /** Returns the play cost after all modifications (floor: 0). */
     public int getEffectiveCost() {
@@ -293,6 +336,7 @@ public class Card {
     /** Clears all temporary power boosts. Called at the start of each turn. */
     public void clearPowerBoosts() {
         this.bonusPower = 0;
+        this.basePowerThisTurn = -1;
     }
 
     /**
@@ -344,6 +388,7 @@ public class Card {
      */
     public void clearBonusPowerOpponentTurn() {
         this.bonusPowerOpponentTurn = 0;
+        this.basePowerOpponentTurn = -1;
     }
     /**
      * Clears temporary cost modifications that only apply during the opponent's turn. Called at the start of the player's turn.
@@ -364,6 +409,7 @@ public class Card {
     public void clearContinuous() {
         continuousPower = 0;
         continuousCost = 0;
+        continuousBasePower = -1;
         continuousKeywords.clear();
     }
 
@@ -385,6 +431,8 @@ public class Card {
     public void clearWhileInPlayBuffs() {
         this.bonusPowerWhileInPlay = 0;
         this.bonusCostWhileInPlay = 0;
+        this.basePowerThisTurn = -1;
+        this.basePowerOpponentTurn = -1;
     }
 
     /**
@@ -396,7 +444,7 @@ public class Card {
      * @return base power + all bonus buckets (excludes DON!! attachments)
      */
     public int getPowerWithEffects() {
-        return data.power() + bonusPower + bonusBattlePower + bonusPowerOpponentTurn + bonusPowerWhileInPlay
+        return getBasePower() + bonusPower + bonusBattlePower + bonusPowerOpponentTurn + bonusPowerWhileInPlay
                 + continuousPower;
     }
 
@@ -407,7 +455,7 @@ public class Card {
      * @return The total power of this card.
      */
     public int getTotalPower() {
-        int totalPower = data.power() + bonusPower + bonusBattlePower + bonusPowerOpponentTurn + bonusPowerWhileInPlay
+        int totalPower = getBasePower() + bonusPower + bonusBattlePower + bonusPowerOpponentTurn + bonusPowerWhileInPlay
                 + continuousPower;
         for (DonCard don : attachedDons) {
             totalPower += don.getBoost();

@@ -210,8 +210,14 @@ public class CardCompiler {
                 KeywordClause.patch(effectText, effectsNode);
                 PowerClause.patch(effectText, effectsNode);
                 TargetClause.patch(effectText, effectsNode);
+                CountBoundClause.patch(effectText, effectsNode);
                 if ("PASSIVE".equals(triggerName))
                     PassiveClause.patch(effectText, effectsNode, mapper);
+                BasePowerClause.patch(effectText, effectsNode, mapper);
+                RestrictionClause.patch(effectText, effectsNode, mapper);
+                // "Select … If the selected Character attacks …": the parser read "if" as a count condition
+                if (RestrictionClause.selectsUnblockable(effectText))
+                    node.putNull("condition");
             }
         }
         node.set("effects", effectsNode);

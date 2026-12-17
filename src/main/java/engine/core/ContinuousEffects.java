@@ -42,7 +42,8 @@ public final class ContinuousEffects {
 
     /** Effect types that hold continuously; the rest of a passive ability fires on events. */
     private static final Set<EffectType> ALWAYS_ON = EnumSet.of(
-            EffectType.POWER_BOOST, EffectType.POWER_REDUCE, EffectType.GRANT_KEYWORD, EffectType.COST_MODIFY);
+            EffectType.POWER_BOOST, EffectType.POWER_REDUCE, EffectType.GRANT_KEYWORD, EffectType.COST_MODIFY,
+            EffectType.SET_BASE_POWER);
 
     /**
      * Whether {@link #refresh} applies this effect of a passive ability: a power, keyword or
@@ -129,6 +130,7 @@ public final class ContinuousEffects {
             case POWER_BOOST -> target.addContinuousPower(e.value());
             case POWER_REDUCE -> target.addContinuousPower(-e.value());
             case COST_MODIFY -> target.addContinuousCost(e.value());
+            case SET_BASE_POWER -> target.setContinuousBasePower(e.value());
             case GRANT_KEYWORD -> { if (e.keyword() != null) target.addContinuousKeyword(e.keyword()); }
             default -> { }
         }

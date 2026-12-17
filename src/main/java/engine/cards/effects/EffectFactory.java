@@ -41,7 +41,20 @@ public class EffectFactory {
             switch (effectData.type()) {
                 case DRAW         -> gameState.draw(source, Math.max(effectData.value(), 1));
                 case ADD_DON      -> gameState.drawDon(source, Math.max(effectData.value(), 1));
-                case SET_DON_ACTIVE -> applySetDonActive(source, effectData.value());
+                case SET_DON_ACTIVE -> {
+                    boolean byCharacter = sourceCard != null && sourceCard.getData() != null
+                            && sourceCard.getData().cardType() == CardType.CHARACTER;
+                    if (!(byCharacter && source.noDonActiveByCharacters()))
+                        applySetDonActive(source, effectData.value());
+                }
+                case RESTRICT -> {
+                    if ("NO_DON_ACTIVE_BY_CHARACTERS".equals(effectData.subtype())) {
+                        source.setNoDonActiveByCharacters(true);
+                    } else if ("NO_ATTACK_ON_CHARACTERS".equals(effectData.subtype())) {
+                        resolveTargets(effectData, gameState, source, sourceCard)
+                                .forEach(c -> c.forbidAttackOnCharactersUpToBaseCost(effectData.value()));
+                    }
+                }
                 case REST         -> resolveTargets(effectData, gameState, source, sourceCard)
                                          .forEach(Card::rest);
                 case UNREST       -> resolveTargets(effectData, gameState, source, sourceCard)
@@ -62,6 +75,8 @@ public class EffectFactory {
                         else                                    c.addPowerBoost(val);
                     });
                 }
+                case SET_BASE_POWER -> resolveTargets(effectData, gameState, source, sourceCard).forEach(c ->
+                        c.setBasePower(effectData.value(), effectData.duration() == Duration.OPPONENTS_NEXT_TURN));
                 case POWER_REDUCE -> {
                     Duration dur = effectData.duration();
                     int val = effectData.value();
@@ -162,6 +177,7 @@ public class EffectFactory {
             case IF_YOU_DO -> true;
             // Precise: check whether the source card is currently rested
             case IF_RESTED -> sourceCard != null && sourceCard.isRested();
+            case IF_BATTLED_CHARACTER -> sourceCard != null && sourceCard.battledCharacterThisTurn();
             // Threshold conditions: check whether the relevant count meets the conditionValue
             case IF_LIFE_COUNT        -> meetsThreshold(source.getLife().size(), conditionValue);
             case IF_HAND_COUNT        -> meetsThreshold(source.getHand().size(), conditionValue);
@@ -349,8 +365,10 @@ public class EffectFactory {
             }
         }
 
+        int counted = countedBound(t.maxCostOf(), source, opponent);
         List<Card> filtered = pool.stream()
                 .filter(c -> matchesFilters(c, t))
+                .filter(c -> counted < 0 || (c.getData() != null && c.getEffectiveCost() <= counted))
                 .collect(Collectors.toList());
 
         // Determine how many to act on: max takes priority, else value; 0 = all
@@ -367,6 +385,19 @@ public class EffectFactory {
             }
         }
         return filtered.subList(0, Math.min(limit, filtered.size()));
+    }
+
+    /** The number a counted cost bound reads now, or -1 for no bound. */
+    private static int countedBound(Target.CostBound bound, Player source, Player opponent) {
+        if (bound == null) return -1;
+        Player whose = (bound == Target.CostBound.OPPONENT_LIFE || bound == Target.CostBound.OPPONENT_DON_FIELD)
+                ? opponent : source;
+        if (whose == null) return 0;
+        return switch (bound) {
+            case LIFE, OPPONENT_LIFE -> whose.getLife().size();
+            // Given DON!! stay in the cost area, so its size counts them too
+            case DON_FIELD, OPPONENT_DON_FIELD -> whose.getCost().getTotalCount();
+        };
     }
 
     private static void addZoneCards(List<Card> pool, Player p, ZoneType zone) {
@@ -657,7 +688,7 @@ public class EffectFactory {
         if (t == null || t.zone() != null) return e;
         Target fromHand = new Target(t.player(), ZoneType.HAND, t.cardType(), t.max(), t.maxCost(), t.minCost(),
                 t.maxPower(), t.minPower(), t.subtype(), t.nameFilter(), t.attribute(), t.colors(), t.excludeName(),
-                t.rested(), t.baseCost(), t.basePower(), t.noEffect());
+                t.rested(), t.baseCost(), t.basePower(), t.noEffect(), t.maxCostOf());
         return new EffectData(e.type(), e.value(), fromHand, e.subtype(), e.condition(), e.duration(), e.keyword(),
                 e.choices(), e.conditionValue());
     }

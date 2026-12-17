@@ -194,6 +194,23 @@ class CardReadinessReportTest {
     }
 
     @Test
+    void anUnreadBasePower_countedBound_orRestriction_isFlagged_andTheirEffectsClearIt() throws Exception {
+        String text = "[On Play] K.O. up to 1 of your opponent's Characters with a cost equal to or less than the number "
+                + "of your opponent's Life cards. Then, this Character's base power becomes 6000 during this turn, and "
+                + "you cannot set DON!! cards as active using Character effects during this turn.";
+        CardData unread = card(text, "[" + ability("ON_PLAY", "["
+                + effect("KO", 0, "{\"player\":\"OPPONENT\",\"zone\":\"LIFE\",\"max\":1}") + "]") + "]");
+        assertEquals(Set.of(BASE_POWER_UNREAD, COUNT_BOUND_UNREAD, RESTRICTION_UNREAD), checks(unread));
+
+        CardData read = card(text, "[" + ability("ON_PLAY", "["
+                + effect("KO", 0, "{\"player\":\"OPPONENT\",\"max\":1,\"maxCostOf\":\"OPPONENT_LIFE\"}") + ","
+                + effect("SET_BASE_POWER", 6000, "{\"player\":\"THIS_CARD\",\"max\":1}") + ","
+                + "{\"type\":\"RESTRICT\",\"value\":0,\"target\":null,\"subtype\":\"NO_DON_ACTIVE_BY_CHARACTERS\"}"
+                + "]") + "]");
+        assertEquals(Set.of(), checks(read));
+    }
+
+    @Test
     void status_isTheFirstKindAmongTheFindings() {
         var engine = new CardReadinessReport.Finding("X", "x", NOT_DISPATCHED, "");
         var data = new CardReadinessReport.Finding("X", "x", SEARCH_COUNT, "");

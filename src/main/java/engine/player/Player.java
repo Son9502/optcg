@@ -18,6 +18,8 @@ public class Player {
     private Zone trash;
     private DonZone cost_zone;
     private Zone stage;
+    /** "You cannot set DON!! cards as active using Character effects during this turn". */
+    private boolean noDonActiveByCharacters;
 
     private int activeDon;
     private int restedDon;
@@ -122,4 +124,8 @@ public class Player {
         this.leader = leader;
         this.lifePoints = leader != null ? leader.getLifePoints() : 0;
     }
+
+    public boolean noDonActiveByCharacters() { return noDonActiveByCharacters; }
+
+    public void setNoDonActiveByCharacters(boolean on) { noDonActiveByCharacters = on; }
 }

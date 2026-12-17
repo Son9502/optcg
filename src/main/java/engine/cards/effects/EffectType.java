@@ -14,7 +14,8 @@ public enum EffectType {
     // ── Power and cost modification ───────────────────────────────────────────
     POWER_BOOST,        // Give +N power to a Leader or Character (until end of turn or permanent)
     POWER_REDUCE,       // Give -N power to a Leader or Character (until end of turn or permanent)
-    COST_MODIFY,        // Change a Character's cost by ±N; negative = harder to target, positive = easier
+    COST_MODIFY,
+    SET_BASE_POWER,     // The target's base power becomes N (this turn, until the opponent's next turn ends, or always-on)        // Change a Character's cost by ±N; negative = harder to target, positive = easier
 
     // ── Card movement ─────────────────────────────────────────────────────────
     RETURN_TO_HAND,     // Return N card(s) to a player's hand
@@ -41,6 +42,9 @@ public enum EffectType {
     PREVENT_BLOCK,      // Opponent cannot activate a Blocker meeting a condition
     PREVENT_KO,         // Target cannot be K.O.'d (in battle, or by a specific attribute)
     NEGATE,             // Negate the effects of an opponent's card
+    RESTRICT,           // A restriction for the rest of the turn, named by subtype:
+                        //   NO_ATTACK_ON_CHARACTERS: the target can't attack Characters with base cost <= value
+                        //   NO_DON_ACTIVE_BY_CHARACTERS: you can't set DON!! active using Character effects
     REPLACE,            // The cards a replacement effect protects (its target); value 1 = other than the source.
                         //   Not applied: AbilityManager.replaceRemoval reads it
 

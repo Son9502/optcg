@@ -245,6 +245,7 @@ public final class LegalMoves {
                 case PLACE_BOTTOM_SELF -> "(place this card at the bottom of the deck)";
                 case LIFE_TO_HAND      -> "(put " + cost.amount + " Life into hand)";
                 case LIFE_TO_TRASH     -> "(trash " + cost.amount + " Life)";
+                case LIFE_FACE_UP      -> "(turn " + cost.amount + " Life face-up)";
             });
         }
         return String.join(" + ", parts);
