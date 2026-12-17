@@ -17,8 +17,11 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  *
  * <p>Parts are split at commas and at "and". A part with no verb takes the one before it, so
  * "rest 1 of your DON!! cards and this Character" is two rests. Each part must match one
- * wording whole: a part with a filter ("trash 1 Event from your hand") or a cost the engine has
- * no type for is left out, and {@link #unread} names it so the readiness report can flag it.
+ * wording whole. Revealing or trashing hand cards with a filter ("reveal 1 Character card with 8000
+ * power from your hand", "trash 1 Event from your hand") keeps the filter, read as a search's
+ * filters are ({@link SearchClause#filtersOf}). A filter that doesn't fit one target, or a cost
+ * the engine has no type for, is left out, and {@link #unread} names it so the readiness report
+ * can flag it.
  */
 final class CostClause {
     private CostClause() {
@@ -56,10 +59,50 @@ final class CostClause {
         return new Rule(Pattern.compile(regex), type, amount);
     }
 
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    /** "reveal 1 character card with 8000 power from your hand", "trash 1 event from your hand". */
+    private static final Pattern FROM_HAND = Pattern.compile("(reveal|trash) (\\d+) (.+?) from your hand");
+
+    /** A reveal or a filtered hand trash, or null if the part is neither or its filter doesn't fit one target. */
+    private static ObjectNode fromHand(ObjectMapper mapper, String part) {
+        Matcher m = FROM_HAND.matcher(part);
+        if (!m.matches()) return null;
+        String what = m.group(3);
+        // Phrases with another cost in them ("... and rest ...") were split before; a bare "card(s)" has no filter
+        if (what.matches("cards?") && m.group(1).equals("trash")) return null; // the plain TRASH rule
+        if (what.matches(".*\\bwith (?:a |an )?\\[.*")) return null; // "with a [Trigger]": an ability, not a name
+        SearchClause.Filters f = SearchClause.filtersOf(what, 0, 0);
+        if (f.open() || f.excludeName() != null) return null;
+        ObjectNode n = mapper.createObjectNode();
+        n.put("type", m.group(1).equals("reveal") ? "REVEAL" : "TRASH");
+        n.put("amount", Integer.parseInt(m.group(2)));
+        if (f.cardType() == null && f.subtype() == null && f.nameFilter() == null && f.color() == null
+                && f.minCost() + f.maxCost() + f.minPower() + f.maxPower() == 0) {
+            return what.matches("cards?") ? n : null; // a filter word this reader doesn't know
+        }
+        ObjectNode t = n.putObject("filter");
+        t.put("zone", "HAND");
+        if (f.cardType() != null) t.put("cardType", f.cardType());
+        if (f.subtype() != null) t.put("subtype", f.subtype());
+        if (f.nameFilter() != null) t.put("nameFilter", f.nameFilter());
+        if (f.color() != null) t.putArray("colors").add(f.color());
+        t.put("minCost", f.minCost());
+        t.put("maxCost", f.maxCost());
+        t.put("minPower", f.minPower());
+        t.put("maxPower", f.maxPower());
+        return n;
+    }
+
     /** The cost nodes for every part that matches a wording, in order. */
     static ArrayNode parse(ObjectMapper mapper, String cost) {
         ArrayNode costArray = mapper.createArrayNode();
         for (String part : parts(cost)) {
+            ObjectNode hand = fromHand(mapper, part);
+            if (hand != null) {
+                costArray.add(hand);
+                continue;
+            }
             for (Rule r : RULES) {
                 Matcher m = r.pattern().matcher(part);
                 if (m.matches()) {
@@ -78,7 +121,8 @@ final class CostClause {
     static List<String> unread(String cost) {
         List<String> out = new ArrayList<>();
         for (String part : parts(cost)) {
-            if (RULES.stream().noneMatch(r -> r.pattern().matcher(part).matches())) out.add(part);
+            if (fromHand(MAPPER, part) == null && RULES.stream().noneMatch(r -> r.pattern().matcher(part).matches()))
+                out.add(part);
         }
         return out;
     }

@@ -14,8 +14,9 @@ import engine.ui.cli.CliController;
 import java.util.List;
 
 /**
- * Runs one attack after it is declared: the defender's block window, their counter
- * window, the battle itself, and the trigger window for each life card taken. Every
+ * Runs one attack: its declaration ([When Attacking], then the defender's [On Your
+ * Opponent's Attack]), the defender's block window, their counter window, the battle
+ * itself, and the trigger window for each life card taken. Every
  * choice is asked through {@link Decider}, with the options from {@link LegalMoves}.
  * The CLI is only called to announce what happened.
  */
@@ -38,6 +39,9 @@ public final class Battle {
     /** Runs the attack of {@code attacker} on {@code target}, which belongs to the defending player. */
     public void run(Card attacker, Card target) {
         Player defender = target.getOwner();
+        // The attack step: [When Attacking], then [On Your Opponent's Attack]
+        if (!battle.declareAttack(attacker, defender) || state.isGameOver()) return;
+        if (!(target instanceof Leader) && !defender.getField().getCards().contains(target)) return; // target left
         target = blockStep(defender, attacker, target);
         int counterBoost = counterStep(defender, attacker, target);
 

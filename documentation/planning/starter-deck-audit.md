@@ -30,10 +30,10 @@ Each group is one fix that serves several cards:
 | E2 | **"[Trigger] Activate this card's [Main]"** compiles to a wrong effect | OP05-116, OP11-060, ST21-017 | Needs E1 |
 | E3 | **Always-on effects** (passives) are never applied: power, keywords, restrictions. *Fixed* (`ContinuousEffects`, and `PassiveClause` in the compiler): OP10-011, OP11-058 and EB02-019 play; OP16-003's and ST21-015's always-on halves work (OP16-003 waits for its reveal cost, E8; ST21-015 for C4). Left: OP12-036 ("can't be played by effects", and "can't be K.O.'d by (Slash) attribute cards" with power), per-card | OP10-011, OP16-003, ST21-015, OP11-058, OP12-036, EB02-019 | Power on the opponent's turn; a Leader gaining Double Attack and power; Rush with DON!! attached; can't attack with a big hand; can't be played by effects or K.O.'d by some attackers; can attack Characters the turn it's played |
 | E4 | **Cost reduction in hand**. *Engine done* with E3: "give this card in your hand −N cost" lowers what the card costs while it's in the hand. Left for all three: their "If" joins two conditions (a Character with a power and a type; a Leader's name and a DON!! count) and OP15-102's text lost its minus sign (C10), so per-card. `CONDITION_UNREAD` and `NOT_DISPATCHED` flag them | OP16-005, OP16-015, OP15-102 | Read when deciding what a player can afford |
-| E5 | **`[On Your Opponent's Attack]`** is never fired (#23) | OP11-041 (Leader), OP16-015 | |
+| E5 | **`[On Your Opponent's Attack]`** is never fired (#23). *Fixed*: fired on the defender's cards when an attack is declared, before the block step; `[When Attacking]` moved there too. OP11-041 plays. OP16-015's fires and pays its filtered trash cost, but its effect ("base power becomes 7000") waits for E11 | OP11-041 (Leader), OP16-015 | |
 | E6 | **Replacement effects** ("would be removed or K.O.'d … instead") | OP15-098 (Leader), OP16-014, OP12-027, OP11-051 | A check before removal or K.O. that asks the field for a replacement |
-| E7 | **Abilities timed by an event, with no trigger bracket** | OP11-041 (Leader: when a Life card is removed), ST15-003 (when K.O.'d by an effect on the opponent's turn) | New trigger points |
-| E8 | **Revealing cards from your hand as a cost** | OP16-002, OP16-003, OP16-007, OP16-010, OP16-011 | Red Ace's main engine. A new cost type |
+| E7 | **Abilities timed by an event, with no trigger bracket**. *Fixed* for both (`EventClause`, and new triggers for a Life card removed and a K.O. by an effect). Other events in the database ("when a DON!! card is returned", "when this Character becomes rested") stay `NOT_DISPATCHED` | OP11-041 (Leader: when a Life card is removed), ST15-003 (when K.O.'d by an effect on the opponent's turn) | New trigger points |
+| E8 | **Revealing cards from your hand as a cost**. *Fixed*: a `REVEAL` cost with a filter; all five play. The same filter reads C5's filtered hand trash | OP16-002, OP16-003, OP16-007, OP16-010, OP16-011 | Red Ace's main engine. A new cost type |
 | E9 | **Restrictions that last the turn** | OP12-020 (Leader), OP10-030, ST21-003 | Can't attack some Characters; no more DON!! from Character effects; the selected attacker can't be blocked. Checked by `LegalMoves` |
 | E10 | **A bound that comes from the game**: "a cost up to the opponent's Life count" | OP15-102, OP05-116 | Computed when the effect resolves |
 | E11 | **Base power becomes N** | OP16-015 | A new effect type |
@@ -48,7 +48,7 @@ Each group is one fix that serves several cards:
 | C2 | **Keyword grants stored as a name filter** ("Rush", "Double Attack"). *Fixed* (`KeywordClause`). OP16-001 plays; its "[Name] or a type" choice is read as any of your Characters with the power. OP16-003 and ST21-015 grant always-on, which E3 now applies | OP16-001 (Leader), OP16-003, ST21-015 |
 | C3 | **A power limit stored as a target count**: "2000 base power or less" became "up to 2000 targets". *Fixed* (`PowerClause`) for all three; OP16-010 and OP16-011 still need their reveal cost (E8). "Base power" is compared with the printed power since C8 | OP16-010, OP16-011, OP11-051 |
 | C4 | **"other than [Name]" outside searches** stored as a filter for only that name | ST21-015 |
-| C5 | **Costs dropped**: "you may trash 1 card from your hand:", "rest this Character". *Fixed* (`CostClause`) for all four: OP11-118 and OP15-113 play; OP11-041 waits for E5 and E7; OP12-028 for C9 and C13. Left: a hand trash with a filter, "trash 1 Character card with a power from your hand", which needs a cost type that carries a filter (OP16-014, OP16-015; 54 cards in the database). `COST_UNREAD` lists every cost wording still unread | OP11-041 (Leader), OP11-118, OP15-113, OP12-028 |
+| C5 | **Costs dropped**: "you may trash 1 card from your hand:", "rest this Character". *Fixed* (`CostClause`) for all four: OP11-118 and OP15-113 play; OP11-041 plays since E5 and E7; OP12-028 for C9 and C13. A hand trash with a filter ("trash 1 Character card with a power from your hand", OP16-014, OP16-015) is read since E8. `COST_UNREAD` lists every cost wording still unread | OP11-041 (Leader), OP11-118, OP15-113, OP12-028 |
 | C6 | **A second trigger lost** when a card has two | EB01-012 ([When Attacking]), OP06-036 ([On K.O.]; its K.O. also has a name filter that matches nothing, so it never hits) |
 | C7 | **Whose cards**: "your" read as the opponent's, or "any" read as one player's. *Fixed* (`TargetClause`) for all five. It also found that a return's or place's zone was its destination, so "return to hand" did nothing (`TARGET_ZONE`); OP11-056, P-056, OP11-118 and P-053 play now. Left: OP11-056's "base cost of 1" (C8), ST21-017's lost minus (C10), and the conditions of OP06-018 and ST21-017 ("if a player has a Character with N power", C1) | OP11-056, P-056, OP11-118, OP06-018, ST21-017 |
 | C8 | **Filters lost**: rested, base cost, color, "Character or Stage", "no base effect". *Fixed* (`TargetClause`, and new `Target` filters in the engine) for all seven; OP11-056, OP12-029, OP12-038, OP09-107 and OP15-106 play. Left: OP06-036's second trigger (C6), EB02-022's condition (C1). `FILTER_LOST` flags the rest of the database (86 cards), mostly filters inside costs, conditions and always-on effects | OP06-036, OP11-056, OP12-029, OP12-038, OP09-107, OP15-106, EB02-022 |
@@ -64,7 +64,7 @@ Five cards also have one compiled entry that fails to load (EB01-012, OP05-117, 
 
 | Leader | Deck | Needs |
 |---|---|---|
-| OP11-041 | Blue Yellow Nami | E5, E7, C5 (done) |
+| OP11-041 | Blue Yellow Nami | E5, E7, C5 (all done): plays |
 | OP12-020 | Green Zoro | E9, C1 |
 | OP16-001 | Red Ace | C2 (done) |
 | ST21-001 | Red Luffy | C12 |
@@ -84,7 +84,7 @@ Checks to add to `CardReadinessReport`, so that READY can be trusted for the sta
 1. **E1 + E2:** `[Main]` on Events. 8 cards, plus 3 triggers.
 2. **C1, C2, C3, C5, C7, C8:** compiler fixes that each touch several starter cards.
 3. ~~**E3 + E4:** always-on effects and cost reduction.~~ Done; OP12-036, OP16-005, OP16-015 and OP15-102 are left for per-card fixes.
-4. **E5, E7, E8:** new trigger points and the reveal cost.
+4. ~~**E5, E7, E8:** new trigger points and the reveal cost.~~ Done; OP16-015 is left for E11.
 5. **E6:** replacement effects.
 6. **E9–E13, C4, C6, C9–C13,** then per-card fixes for anything left.
 7. **Guards:** a test that fails if any starter card has a report finding, and a scripted test that plays each starter card at least once (the MVP's done-check).

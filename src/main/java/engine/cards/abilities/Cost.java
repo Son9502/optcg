@@ -1,11 +1,14 @@
 package engine.cards.abilities;
 
+import engine.cards.effects.Target;
+
 public class Cost {
     public enum CostType {
         DON,              // Rest N DON!! from cost area (§8-3-1-5: symbol ①②③...)
         DON_MINUS,        // Return N DON!! to DON!! deck from field/cost areas (§8-3-1-6: DON!! −X)
         DON_REST,         // Rest N active, unattached DON!! cards from the cost area
-        TRASH,            // Trash N cards from hand
+        TRASH,            // Trash N cards from hand (only cards that match filter, if it has one)
+        REVEAL,           // Reveal N cards from hand that match filter; they stay in hand
         TRASH_SELF,       // Trash this card (the card bearing the ability) — 64 cards
         REST_SELF,        // Rest this card (the card bearing the ability) — 128 cards
         REST_NAMED,       // Rest a field card with a specific name — e.g. "rest 1 of your [Uta] cards" — ~5 cards
@@ -18,4 +21,6 @@ public class Cost {
     }
     public CostType type;
     public int amount;
+    /** Which hand cards may pay a TRASH or REVEAL ("1 Character card with 8000 power"); null for any card. */
+    public Target filter;
 }

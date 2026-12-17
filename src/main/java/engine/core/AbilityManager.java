@@ -19,7 +19,10 @@ import java.util.List;
  * <p>Dispatch points:
  * <ul>
  *   <li>{@link Trigger#ON_PLAY}               — {@code GameState.playCard()}, after card enters zone</li>
- *   <li>{@link Trigger#WHEN_ATTACKING}         — {@code BattleSystem.resolve()}, before attacker rests</li>
+ *   <li>{@link Trigger#WHEN_ATTACKING}         — {@code BattleSystem.declareAttack()}, before attacker rests</li>
+ *   <li>{@link Trigger#OPPONENTS_ATTACK}       — {@code BattleSystem.declareAttack()}, the defender's cards, after WHEN_ATTACKING</li>
+ *   <li>{@link Trigger#KO_BY_EFFECT}, {@link Trigger#KO_BY_OPPONENT_EFFECT} — {@code GameState.koByEffect()}, after ON_KO</li>
+ *   <li>{@link Trigger#LIFE_REMOVED}, {@link Trigger#OPPONENT_LIFE_REMOVED} — {@link #lifeRemoved}, when a card leaves a Life area</li>
  *   <li>{@link Trigger#ON_KO}                  — {@code GameState.trash()}, when card was in CHARACTER zone</li>
  *   <li>{@link Trigger#END_OF_YOUR_TURN}       — {@code TurnManager.advancePhase(END)}, active player's cards</li>
  *   <li>{@link Trigger#END_OF_OPPONENTS_TURN}  — {@code TurnManager.advancePhase(END)}, opponent's cards</li>
@@ -54,6 +57,7 @@ public class AbilityManager {
         if (card == null || trigger == Trigger.KEYWORD) return;
         for (Ability ability : card.getAbilities()) {
             if (ability.getTriggerType() != trigger) continue;
+            if (!turnMatches(ability, card)) continue;               // [Your Turn] / [Opponent's Turn]
             if (!ability.canActivate()) continue;                    // once-per-turn gate
             if (!meetsDonRequirement(ability, card)) continue;       // [DON!! xX] passive check
             if (ability.isNegated()) continue;                       // effect negation check
@@ -85,6 +89,32 @@ public class AbilityManager {
     }
 
     /**
+     * Fires {@code trigger} for every card {@code player} has in play (Leader, Characters,
+     * Stage), each as its owner's: for events that any of their cards can respond to, such as
+     * the opponent's attack or a Life card being removed.
+     */
+    public void dispatchInPlay(Trigger trigger, Player player) {
+        for (Card card : ContinuousEffects.inPlay(player)) {
+            dispatch(trigger, card, player);
+        }
+    }
+
+    /**
+     * Fires the events a card leaving a Life area sets off: {@link Trigger#LIFE_REMOVED} on
+     * both players' cards, and {@link Trigger#OPPONENT_LIFE_REMOVED} on the other player's.
+     *
+     * @param lifeOwner whose Life card was removed
+     */
+    public void lifeRemoved(Player lifeOwner) {
+        Player other = lifeOwner == gameState.getPlayer1() ? gameState.getPlayer2() : gameState.getPlayer1();
+        dispatchInPlay(Trigger.LIFE_REMOVED, lifeOwner);
+        if (other != null) {
+            dispatchInPlay(Trigger.LIFE_REMOVED, other);
+            dispatchInPlay(Trigger.OPPONENT_LIFE_REMOVED, other);
+        }
+    }
+
+    /**
      * Whether {@code ability} on {@code card} would fire if activated now: not used up this
      * turn, its [DON!! xX] requirement met, and not negated. The same checks as
      * {@link #dispatch}, so the engine never offers an ability that would do nothing.
@@ -109,6 +139,17 @@ public class AbilityManager {
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    /** [Your Turn] / [Opponent's Turn] on the ability; true when nothing tracks whose turn it is. */
+    private boolean turnMatches(Ability ability, Card card) {
+        Player active = gameState.getActivePlayer();
+        if (active == null || ability.getCondition() == null) return true;
+        return switch (ability.getCondition()) {
+            case YOUR_TURN -> active == card.getOwner();
+            case OPPONENTS_TURN -> active != card.getOwner();
+            default -> true;
+        };
+    }
 
     /**
      * For an ability that fired on its own: true if it has no cost, or the player can

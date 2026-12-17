@@ -47,7 +47,7 @@ public class EffectFactory {
                 case UNREST       -> resolveTargets(effectData, gameState, source, sourceCard)
                                          .forEach(Card::activate);
                 case KO           -> resolveTargets(effectData, gameState, source, sourceCard)
-                                         .forEach(c -> gameState.trash(c.getOwner(), c));
+                                         .forEach(c -> gameState.koByEffect(c, source));
                 case TRASH        -> resolveTargets(effectData, gameState, source, sourceCard)
                                          .forEach(c -> gameState.trash(c.getOwner(), c));
                 case RETURN_TO_HAND -> resolveTargets(effectData, gameState, source, sourceCard)

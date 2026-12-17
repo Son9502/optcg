@@ -124,12 +124,12 @@ public class CardCompatibilityReportTest {
                 List.of(cost(Cost.CostType.DON_REST, 1), cost(Cost.CostType.TRASH_SELF, 1)),
                 false, null, null, List.of(draw));
         AbilityData compoundWithUnimplementedTrigger = new AbilityData(
-                Trigger.OPPONENTS_ATTACK, 0,
+                Trigger.ON_BLOCK, 0,
                 List.of(cost(Cost.CostType.DON_REST, 1), cost(Cost.CostType.TRASH_SELF, 1)),
                 false, null, null, List.of(draw));
 
         CardData cleanCompound = makeCard("CC-CLEAN", "[Activate: Main] Draw 1 card.", List.of(compoundClean));
-        CardData brokenCompound = makeCard("CC-FAIL", "[On Your Opponent's Attack] Draw 1 card.",
+        CardData brokenCompound = makeCard("CC-FAIL", "[On Block] Draw 1 card.",
                 List.of(compoundWithUnimplementedTrigger));
 
         List<Row> rows = new ArrayList<>();
@@ -211,8 +211,9 @@ public class CardCompatibilityReportTest {
 
         List<Row> eb05Rows = CardCompatibilityReport.collectRows(db.getCardData("EB05-017"));
         assertTrue(hasFlag(eb05Rows, Flag.COMPOUND_COST));
-        assertTrue(hasFlag(eb05Rows, Flag.UNIMPLEMENTED_TRIGGER));
-        assertEquals(Set.of("EB05-017"), CardCompatibilityReport.issueCardIds(eb05Rows));
+        // Its [On Your Opponent's Attack] is fired since E5
+        assertFalse(hasFlag(eb05Rows, Flag.UNIMPLEMENTED_TRIGGER), eb05Rows.toString());
+        assertTrue(CardCompatibilityReport.issueCardIds(eb05Rows).isEmpty(), eb05Rows.toString());
 
         List<Row> op11Rows = CardCompatibilityReport.collectRows(db.getCardData("OP11-022"));
         assertTrue(hasFlag(op11Rows, Flag.COMPOUND_COST));

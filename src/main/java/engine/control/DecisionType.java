@@ -27,5 +27,7 @@ public enum DecisionType {
     COST_TRASH,
     /** Which card pays a rest cost. */
     COST_REST,
+    /** Which hand card pays a reveal cost. */
+    COST_REVEAL,
     PAY_COST
 }

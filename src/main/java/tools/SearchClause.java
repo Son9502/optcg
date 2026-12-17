@@ -59,6 +59,8 @@ public final class SearchClause {
     private static final Pattern MAX_COST = Pattern.compile("cost of (\\d+) or less", Pattern.CASE_INSENSITIVE);
     private static final Pattern MIN_POWER = Pattern.compile("(\\d+) power or more", Pattern.CASE_INSENSITIVE);
     private static final Pattern MAX_POWER = Pattern.compile("(\\d+) power or less", Pattern.CASE_INSENSITIVE);
+    /** "with 8000 power": exactly that power. */
+    private static final Pattern EXACT_POWER = Pattern.compile("with (\\d+) power(?! or)", Pattern.CASE_INSENSITIVE);
     private static final Pattern COLOR = Pattern.compile("\\b(red|blue|green|yellow|purple|black)\\b", Pattern.CASE_INSENSITIVE);
 
     /**
@@ -82,7 +84,15 @@ public final class SearchClause {
         int look = Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(2));
         int max = Integer.parseInt(m.group(3) != null ? m.group(3) : m.group(5));
         String what = m.group(4) != null ? m.group(4) : "card";
+        return filtersOf(what, look, max);
+    }
 
+    /**
+     * The filters a card phrase states ("Character card with 8000 power", "{Navy} type card with a
+     * cost of 3 or less"), with {@code look} and {@code max} as given. Also read for costs
+     * ("reveal 1 … from your hand"), by {@code CostClause}.
+     */
+    static Filters filtersOf(String what, int look, int max) {
         String excludeName = null;
         Matcher other = OTHER_THAN.matcher(what);
         if (other.find()) excludeName = other.group(1).trim();
@@ -124,7 +134,9 @@ public final class SearchClause {
                 named.size() == 1 ? named.get(0) : null,
                 excludeName,
                 colors.size() == 1 ? colors.iterator().next() : null,
-                intOf(MIN_COST, rest), intOf(MAX_COST, rest), intOf(MIN_POWER, rest), intOf(MAX_POWER, rest), false);
+                intOf(MIN_COST, rest), intOf(MAX_COST, rest),
+                Math.max(intOf(MIN_POWER, rest), intOf(EXACT_POWER, rest)),
+                Math.max(intOf(MAX_POWER, rest), intOf(EXACT_POWER, rest)), false);
     }
 
     private static int intOf(Pattern p, String s) {

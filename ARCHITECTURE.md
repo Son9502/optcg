@@ -166,14 +166,18 @@ Main.java
 | Trigger | Dispatched from |
 |---|---|
 | `ON_PLAY` | `GameState`, after the card enters its zone (normal and free plays) |
-| `WHEN_ATTACKING` | `BattleSystem`, after the attacker is declared |
+| `WHEN_ATTACKING` | `BattleSystem.declareAttack`, when the attack is declared, before the block step |
+| `OPPONENTS_ATTACK` | `BattleSystem.declareAttack`, right after `WHEN_ATTACKING`, for the defender's Leader, Characters and Stage |
 | `COUNTER` | `BattleSystem`, when a counter Event is played |
 | `TRIGGER` | `BattleSystem.resolveTrigger`, after the life card's owner accepts it; the card is trashed afterwards |
 | `ON_KO` | `GameState.trash`, when the card left the field |
+| `KO_BY_EFFECT` / `KO_BY_OPPONENT_EFFECT` | `GameState.koByEffect`, after `ON_KO`, when a K.O. effect took the card (the second only when it was the other player's effect) |
+| `LIFE_REMOVED` / `OPPONENT_LIFE_REMOVED` | `GameState`, whenever a card leaves a Life area (damage, Banish, costs, effects), for both players' cards in play |
 | `OPPONENTS_TURN` | `TurnManager`, at the DON → MAIN boundary, for the non-active player's cards |
 | `END_OF_YOUR_TURN` / `END_OF_OPPONENTS_TURN` | `TurnManager`, at end of turn |
 | `ACTIVATED_MAIN` | `CliController.activateAbility`, after the cost is paid (moves to the engine with the controller layer) |
-| `MAIN`, `OPPONENTS_ATTACK`, `ON_BLOCK`, `PASSIVE` | Not dispatched yet; see [MVP.md engine gaps](MVP.md#engine-gaps) |
+| `PASSIVE` | Not dispatched: `ContinuousEffects` applies its power, keyword and cost effects while they hold |
+| `ON_BLOCK` | Not dispatched yet; see [MVP.md engine gaps](MVP.md#engine-gaps) |
 
 ### Card data lifecycle (compiled JSON → object you can call `.attack()` on)
 
