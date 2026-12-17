@@ -67,6 +67,10 @@ Three more steps read mechanics that came with audit E9–E11. `CountBoundClause
 
 `RestrictionClause` reads turn-long restrictions and battle facts: "If this Leader battles your opponent's Character during this turn" (the condition `IF_BATTLED_CHARACTER`), "cannot attack your opponent's Characters with a base cost of N or less during this turn" and "you cannot set DON!! cards as active using Character effects during this turn" (`RESTRICT` effects, named by subtype), and "select up to N of your {X} type Characters … If the selected Character attacks during this turn, your opponent cannot activate [Blocker]" (a turn-long `PREVENT_BLOCK` on the chosen Character). All of them end with the turn. Other wordings are flagged `RESTRICTION_UNREAD`.
 
+The last steps repair wordings the earlier ones get wrong. `OtherThanClause` makes "other than [Name]" an exclusion on any effect, not only a search's. `PowerSignClause` repairs power numbers: the scraped text dropped the minus from many reductions ("give up to 1 of your opponent's Characters 2000 power"), and a boost is always printed with "+", so an unsigned "give … N power" becomes a `POWER_REDUCE`; and "with 0 power or less" gets `maxPower` `Target.ZERO_OR_LESS`, because 0 means no limit. `PlayThisClause` gives "play this card" the target `THIS_CARD` (the parser wrote none, so it played nothing), with the count condition of its own sentence. `GiveDonClause` reads "give up to N rested DON!! cards to …": `value` is N and the target is who gets them (your Leader, your Leader or one of your Characters, N of your Characters, optionally named or typed), chosen by the player; before, the DON!! always went to your Leader. `SearchClause` also reads a search that plays the card ("look at N cards …; play up to M …") into a `SEARCH_PLAY`.
+
+`Parser` gives a card with two triggers ("[On Play] / [On K.O.]") one ability per trigger, with the same cost and effect; it used to keep only the first. Before any of this, `CardCompiler` repairs the scraped stats so every entry loads: "NULL" is no value; where the fields shifted (the power or cost holds the types and the types hold the counter), the types and counter go back and the power or cost comes from another entry with the same ID; a target's attribute must be a real attribute (the parser also picked up "(Note: …)"); and of a card's two attributes ("Slash Special") the first is kept, since `CardData` holds one.
+
 ## CardDatabase
 
 `CardDatabase` loads compiled JSON at startup. Cards are indexed by `card_set_id` (primary) and by `name` (secondary, case-insensitive, multi-result).
@@ -165,24 +169,24 @@ A card with no findings is READY. **READY means no check failed, not that the ca
 
 ### Readiness baseline
 
-Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80), costs (#81), whose cards (#82), target filters (#83), always-on effects (#85), event triggers with reveal costs (#86), replacement effects (#87) and the turn rules of E9–E12:
+Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80), costs (#81), whose cards (#82), target filters (#83), always-on effects (#85), event triggers with reveal costs (#86), replacement effects (#87) and the turn rules of E9–E12 (#88) and the compiler fixes C4, C6 and C9–C13:
 
 | | Baseline | Now |
 |---|---|---|
 | Checked | 2851 | 2851 |
-| READY | 1197 (42.0%) | 1744 (61.2%), with `COST_UNREAD`, `TARGET_ZONE`, `FILTER_LOST`, `CONDITION_UNREAD`, `ALWAYS_ON_UNREAD`, `BASE_POWER_UNREAD`, `COUNT_BOUND_UNREAD` and `RESTRICTION_UNREAD` new (1415 before `CostClause`, 1483 before `TargetClause`, 1477 before filters, 1549 before always-on effects, 1612 before event triggers, 1700 before replacements, 1739 before the turn rules; the three new checks took 11 cards off READY that they then fixed) |
-| `NOT_DISPATCHED` | 804 | 210 (528 before always-on effects, 310 before event triggers, 251 before replacements) |
+| READY | 1197 (42.0%) | 1897 (66.5%), with `COST_UNREAD`, `TARGET_ZONE`, `FILTER_LOST`, `CONDITION_UNREAD`, `ALWAYS_ON_UNREAD`, `BASE_POWER_UNREAD`, `COUNT_BOUND_UNREAD` and `RESTRICTION_UNREAD` new (1415 before `CostClause`, 1483 before `TargetClause`, 1477 before filters, 1549 before always-on effects, 1612 before event triggers, 1700 before replacements, 1739 before the turn rules, whose three new checks took 11 cards off READY that they then fixed, 1744 before the compiler fixes) |
+| `NOT_DISPATCHED` | 804 | 211 (528 before always-on effects, 310 before event triggers, 251 before replacements; a second trigger that is `[On Block]` now counts) |
 | `CONDITION_NUMBER` | 382 | 191 (two misreads the cost fix uncovered) |
-| `UNKNOWN_NAME_FILTER` | 245 | 88 |
+| `UNKNOWN_NAME_FILTER` | 245 | 87 |
 | `STRAY_ADD_DON` | 241 | 82 |
-| `SEARCH_COUNT` | 233 | 72 |
-| `LOAD_FAILED` | 203 (all have another entry with the same ID that loads) | 190 |
+| `SEARCH_COUNT` | 233 | 64 |
+| `LOAD_FAILED` | 203 (all have another entry with the same ID that loads) | 0 (190 before the stat repair) |
 | `EMPTY_ABILITY` | 199 | 183 |
 | `CRASHES` | 183 (181 are a target with no player, #69) | 0 |
 | `COST_MISSING` | 147 | 4 (276 with the DON!! −N check, before `CostClause`) |
 | `SEARCH_FILTER` | 110 | 23 |
-| `TRIGGER_MISSING` | 74 | 74 |
-| `OTHER_THAN_INVERTED` | 61 | 40 |
+| `TRIGGER_MISSING` | 74 | 32 (74 before a second trigger was kept) |
+| `OTHER_THAN_INVERTED` | 61 | 0 (40 before `OtherThanClause`) |
 | `CARDS_LOST` | 8 (a `TRASH` with no zone can trash your Leader) | 0 |
 | `KEYWORD_MISSING` | (new) | 2 (165 before `KeywordClause`) |
 | `KEYWORD_AS_NAME` | (new) | 17 (184 before) |

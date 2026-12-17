@@ -33,10 +33,14 @@ import java.util.regex.Pattern;
  * joined by "or" or an attribute, the count is still fixed but no filter is kept, so
  * any card can be taken (still far closer than the whole deck).
  *
+ * <p>A search that plays the card ("look at N cards …; play up to M &lt;filters&gt;. Then,
+ * place the rest at the bottom …", audit C9) is read the same way into a
+ * {@code SEARCH_PLAY}: the engine plays the chosen card instead of adding it to the hand.
+ * One played rested is left alone.
+ *
  * <p>It only touches text that matches the whole sentence with the rest going to the
- * bottom. Other searches (play the card, trash the rest, place them at the top or
- * bottom) are left as the parser wrote them, and {@code CardReadinessReport} still
- * flags them.
+ * bottom. Other searches (trash the rest, place them at the top) are left as the parser
+ * wrote them, and {@code CardReadinessReport} still flags them.
  */
 public final class SearchClause {
 
@@ -45,6 +49,12 @@ public final class SearchClause {
     static final Pattern SEARCH = Pattern.compile(
             "look at (?:(?:up to )?(\\d+) cards? from the top of your deck|the top (\\d+) cards? of your deck)[;,]? ?"
                     + "(?:reveal up to (\\d+) (.+?) and add (?:it|them) to your hand|(?:and )?add up to (\\d+) cards? to your hand)\\. ?"
+                    + "Then, place the rest at the bottom of your deck in any order",
+            Pattern.CASE_INSENSITIVE);
+
+    /** A search that plays the card: "look at N cards from the top of your deck; play up to M …". */
+    static final Pattern SEARCH_PLAY = Pattern.compile(
+            "look at (\\d+) cards? from the top of your deck(?:;| and) play up to (\\d+) (.+?)(?<! rested)\\. ?"
                     + "Then, place the rest at the bottom of your deck in any order",
             Pattern.CASE_INSENSITIVE);
 
@@ -77,6 +87,8 @@ public final class SearchClause {
      */
     static Filters read(String text) {
         if (text == null) return null;
+        Matcher play = SEARCH_PLAY.matcher(text);
+        if (play.find()) return filtersOf(play.group(3), Integer.parseInt(play.group(1)), Integer.parseInt(play.group(2)));
         Matcher m = SEARCH.matcher(text);
         if (!m.find()) return null;
         // Two wordings of the count ("N cards from the top", "the top N cards"), and
@@ -177,11 +189,14 @@ public final class SearchClause {
         }
         search.put("value", f.look());
         search.set("target", target(f, mapper));
+        boolean plays = SEARCH_PLAY.matcher(text).find();
+        if (plays) search.put("type", "SEARCH_PLAY");
 
-        // The parser's pieces of the same sentence: "add it to your hand" and "place the rest at the bottom"
+        // The parser's pieces of the same sentence: "add it to your hand" (or "play"), "place the rest at the bottom"
         for (int i = effects.size() - 1; i > at; i--) {
             String type = effects.get(i).path("type").asText();
-            if (type.equals("ADD_DON") || type.equals("MOVE_TO_BOTTOM_DECK")) effects.remove(i);
+            if (type.equals("ADD_DON") || type.equals("MOVE_TO_BOTTOM_DECK") || (plays && type.equals("PLAY_CARD")))
+                effects.remove(i);
         }
         return true;
     }

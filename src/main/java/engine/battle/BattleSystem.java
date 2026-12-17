@@ -201,7 +201,10 @@ public class BattleSystem {
     public void resolveTrigger(Player owner, Card triggerCard) {
         AbilityManager abilityManager = gameState.getAbilityManager();
         abilityManager.dispatch(Trigger.TRIGGER, triggerCard, owner);
-        gameState.trash(owner, triggerCard);
+        // "[Trigger] … play this card": a card its own trigger played stays in play
+        var zone = triggerCard.getZone() == null ? null : triggerCard.getZone().getType();
+        if (zone != engine.zones.ZoneType.CHARACTER && zone != engine.zones.ZoneType.STAGE)
+            gameState.trash(owner, triggerCard);
     }
 
     /**

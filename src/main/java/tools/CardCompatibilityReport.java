@@ -21,7 +21,7 @@ public class CardCompatibilityReport {
             EffectType.DRAW, EffectType.TRASH, EffectType.REST, EffectType.KO,
             EffectType.RETURN_TO_HAND, EffectType.POWER_BOOST, EffectType.COST_MODIFY,
             EffectType.GRANT_KEYWORD, EffectType.PLAY_CARD, EffectType.ADD_DON,
-            EffectType.SET_DON_ACTIVE, EffectType.ATTACH_DON, EffectType.SEARCH_DECK,
+            EffectType.SET_DON_ACTIVE, EffectType.ATTACH_DON, EffectType.SEARCH_DECK, EffectType.SEARCH_PLAY,
             EffectType.SHUFFLE_DECK, EffectType.MOVE_TO_TOP_DECK, EffectType.MOVE_TO_BOTTOM_DECK,
             EffectType.PREVENT_ATTACK, EffectType.PREVENT_KO, EffectType.PREVENT_BLOCK,
             EffectType.ADD_LIFE, EffectType.FLIP_LIFE, EffectType.NEGATE,

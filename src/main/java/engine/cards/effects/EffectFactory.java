@@ -112,7 +112,8 @@ public class EffectFactory {
                                              .forEach(c -> gameState.removeByEffect(c, source, () -> gameState.moveCard(c, c.getOwner().getDeck())));
                 case MOVE_TO_BOTTOM_DECK -> resolveTargets(effectData, gameState, source, sourceCard)
                                              .forEach(c -> gameState.removeByEffect(c, source, () -> gameState.moveCardtoBottom(c, c.getOwner().getDeck())));
-                case SEARCH_DECK -> applySearchDeck(effectData, gameState, source, sourceCard);
+                case SEARCH_DECK -> applySearchDeck(effectData, gameState, source, sourceCard, false);
+                case SEARCH_PLAY -> applySearchDeck(effectData, gameState, source, sourceCard, true);
                 case PREVENT_ATTACK -> {
                     boolean permanent = effectData.duration() == Duration.WHILE_IN_PLAY;
                     resolveTargets(effectData, gameState, source, sourceCard).forEach(c -> {
@@ -450,9 +451,10 @@ public class EffectFactory {
             if (t.maxCost() > 0 && cost > t.maxCost()) return false;
             if (t.minCost() > 0 && cost < t.minCost()) return false;
         }
-        // Power bounds (0 = unset)
-        if (t.maxPower() > 0 || t.minPower() > 0) {
+        // Power bounds (0 = unset; maxPower ZERO_OR_LESS = "0 power or less")
+        if (t.maxPower() != 0 || t.minPower() > 0) {
             int power = t.basePower() ? card.getBasePower() : card.getTotalPower();
+            if (t.maxPower() == Target.ZERO_OR_LESS && power > 0) return false;
             if (t.maxPower() > 0 && power > t.maxPower()) return false;
             if (t.minPower() > 0 && power < t.minPower()) return false;
         }
@@ -516,9 +518,29 @@ public class EffectFactory {
      * ACTIVE_DON) comes from {@code e.target().cardType()}; {@code null} means
      * no state check (any unattached DON qualifies — backward-compatible path).
      */
+    /** Recipient card types: an ATTACH_DON whose target is one of these names who gets the DON!!. */
+    private static final java.util.Set<CardType> RECIPIENTS =
+            java.util.EnumSet.of(CardType.LEADER, CardType.CHARACTER, CardType.LEADER_OR_CHARACTER);
+
     private static void applyAttachDon(EffectData e, GameState gs,
                                         Player source, Card sourceCard) {
         Target t = e.target();
+        // "Give up to 2 rested DON!! cards to your Leader or 1 of your Characters": the target is
+        // the recipient, chosen by the player, and value is how many rested DON!! it gets
+        if (t != null && t.cardType() != null && RECIPIENTS.contains(t.cardType())) {
+            List<Card> to = resolveTargets(e, gs, source, sourceCard);
+            if (to.isEmpty()) return;
+            Card recipient = to.get(0);
+            int given = 0;
+            for (Card c : new ArrayList<>(source.getCost().getCards())) {
+                if (given >= Math.max(e.value(), 1)) break;
+                if (c instanceof DonCard don && !don.isAttached() && don.isRested()) {
+                    gs.attachDon(recipient, don);
+                    given++;
+                }
+            }
+            return;
+        }
         int count = (t != null && t.max() > 0) ? t.max() : Math.max(e.value(), 1);
 
         // Resolve the recipient card.
@@ -562,7 +584,7 @@ public class EffectFactory {
      * MOVE_TO_TOP_DECK or MOVE_TO_BOTTOM_DECK effect in the effect chain.
      */
     private static void applySearchDeck(EffectData e, GameState gs,
-                                         Player source, Card sourceCard) {
+                                         Player source, Card sourceCard, boolean play) {
         Target t = e.target();
         if (t == null) return;
 
@@ -595,7 +617,7 @@ public class EffectFactory {
             selected = Collections.emptyList();
         } else if (selectable.size() > selectLimit) {
             TargetSelector selector = gs.getTargetSelector();
-            String prompt = effectOf(sourceCard) + ": choose a card to add to your hand";
+            String prompt = effectOf(sourceCard) + (play ? ": choose a card to play" : ": choose a card to add to your hand");
             selected = selector != null
                     ? new ArrayList<>(selector.select(source, selectable, selectLimit, prompt))
                     : new ArrayList<>(selectable.subList(0, selectLimit));
@@ -603,9 +625,10 @@ public class EffectFactory {
             selected = new ArrayList<>(selectable);
         }
 
-        // Selected → hand (card.getZone() is null so moveCard skips origin.remove)
+        // Selected → hand (card.getZone() is null so moveCard skips origin.remove), or played
         for (Card c : selected) {
-            gs.moveCard(c, targetPlayer.getHand());
+            if (play) gs.playCardFree(source, c);
+            else gs.moveCard(c, targetPlayer.getHand());
         }
 
         // Rest → bottom of the source zone, in the order they were looked at

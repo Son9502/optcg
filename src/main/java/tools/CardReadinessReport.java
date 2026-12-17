@@ -385,7 +385,8 @@ public final class CardReadinessReport {
         Matcher look = LOOK_AT.matcher(plain);
         if (!look.find()) return;
         int n = Integer.parseInt(look.group(1) != null ? look.group(1) : look.group(2));
-        List<EffectData> searches = effects.stream().filter(e -> e.type() == EffectType.SEARCH_DECK).toList();
+        List<EffectData> searches = effects.stream()
+                .filter(e -> e.type() == EffectType.SEARCH_DECK || e.type() == EffectType.SEARCH_PLAY).toList();
         if (searches.isEmpty()) {
             add(found, card, Check.SEARCH_COUNT, "no SEARCH_DECK effect for \"look at " + n + "\"");
             return;

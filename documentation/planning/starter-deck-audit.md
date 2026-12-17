@@ -47,18 +47,18 @@ Each group is one fix that serves several cards:
 | C1 | **Condition numbers missing**: "if you have N or less …" is stored with no N, so it's always true. *Plain counts fixed* (`ConditionClause`): EB02-019, OP09-107, P-053, OP15-103. Left: conditions of another kind, which need their own condition type: two conditions joined by "and", both players' Life added together, a count of Characters with a power or base power, "this Leader battled", and "would be removed / K.O.'d" (E6) | EB02-022, OP09-005, OP11-051, OP11-114, OP12-020, OP12-027, OP16-014, OP16-015 |
 | C2 | **Keyword grants stored as a name filter** ("Rush", "Double Attack"). *Fixed* (`KeywordClause`). OP16-001 plays; its "[Name] or a type" choice is read as any of your Characters with the power. OP16-003 and ST21-015 grant always-on, which E3 now applies | OP16-001 (Leader), OP16-003, ST21-015 |
 | C3 | **A power limit stored as a target count**: "2000 base power or less" became "up to 2000 targets". *Fixed* (`PowerClause`) for all three; OP16-010 and OP16-011 still need their reveal cost (E8). "Base power" is compared with the printed power since C8 | OP16-010, OP16-011, OP11-051 |
-| C4 | **"other than [Name]" outside searches** stored as a filter for only that name | ST21-015 |
+| C4 | **"other than [Name]" outside searches** stored as a filter for only that name. *Fixed* (`OtherThanClause`, every effect): ST21-015 plays; `OTHER_THAN_INVERTED` 40 → 0 | ST21-015 |
 | C5 | **Costs dropped**: "you may trash 1 card from your hand:", "rest this Character". *Fixed* (`CostClause`) for all four: OP11-118 and OP15-113 play; OP11-041 plays since E5 and E7; OP12-028 for C9 and C13. A hand trash with a filter ("trash 1 Character card with a power from your hand", OP16-014, OP16-015) is read since E8. `COST_UNREAD` lists every cost wording still unread | OP11-041 (Leader), OP11-118, OP15-113, OP12-028 |
-| C6 | **A second trigger lost** when a card has two | EB01-012 ([When Attacking]), OP06-036 ([On K.O.]; its K.O. also has a name filter that matches nothing, so it never hits) |
+| C6 | **A second trigger lost** when a card has two. *Fixed* (`Parser` gives each trigger its ability; `TRIGGER_MISSING` 74 → 32). OP06-036 plays. EB01-012's two abilities now exist, but its condition is per-card: the Leader's type is written like a name ("[Supernovas] type", read as the name) and is joined to "no other [Name] Characters" | EB01-012 ([When Attacking]), OP06-036 ([On K.O.]; its K.O. also has a name filter that matches nothing, so it never hits) |
 | C7 | **Whose cards**: "your" read as the opponent's, or "any" read as one player's. *Fixed* (`TargetClause`) for all five. It also found that a return's or place's zone was its destination, so "return to hand" did nothing (`TARGET_ZONE`); OP11-056, P-056, OP11-118 and P-053 play now. Left: OP11-056's "base cost of 1" (C8), ST21-017's lost minus (C10), and the conditions of OP06-018 and ST21-017 ("if a player has a Character with N power", C1) | OP11-056, P-056, OP11-118, OP06-018, ST21-017 |
 | C8 | **Filters lost**: rested, base cost, color, "Character or Stage", "no base effect". *Fixed* (`TargetClause`, and new `Target` filters in the engine) for all seven; OP11-056, OP12-029, OP12-038, OP09-107 and OP15-106 play. Left: OP06-036's second trigger (C6), EB02-022's condition (C1). `FILTER_LOST` flags the rest of the database (86 cards), mostly filters inside costs, conditions and always-on effects | OP06-036, OP11-056, OP12-029, OP12-038, OP09-107, OP15-106, EB02-022 |
-| C9 | **Searches in other wordings**: search and play, an attribute filter | OP11-051, OP12-028 |
-| C10 | **The minus sign lost in the scraped text** (a scraper problem, not the parser) | OP15-114 (gives the opponent's Characters +2000), ST21-017 (+5000) |
-| C11 | **Wrong zone or target** | OP15-103 ("play this card"), OP15-102 (rest), OP12-031 (DON!! to a named Leader) |
-| C12 | **Counts**: gives 1 DON!! instead of up to 2, and allows the Leader | ST21-001 (Leader) |
-| C13 | **Stats swapped in the data**: power holds a type | OP12-028 |
+| C9 | **Searches in other wordings**: search and play, an attribute filter. *Search and play fixed* (`SEARCH_PLAY`): OP11-051 plays. OP12-028's "an attribute card or a color Event" joins two kinds with "or", which one target can't hold: per-card | OP11-051, OP12-028 |
+| C10 | **The minus sign lost in the scraped text** (a scraper problem, not the parser). *Fixed* in the compiler (`PowerSignClause`): a "give … N power" with no sign is a reduction, since boosts always print "+" (82 cards). OP15-114's "K.O. … with 0 power or less" took every Character, since 0 meant no limit; now `Target.ZERO_OR_LESS`. Both play. ST21-017's condition ("if you have a Character with N power") is per-card (C1) | OP15-114 (gives the opponent's Characters +2000), ST21-017 (+5000) |
+| C11 | **Wrong zone or target**. *Fixed*: "play this card" targets the card (`PlayThisClause`, about 125 cards, which played nothing) and a [Trigger] that plays its card leaves it in play; DON!! goes to the recipient the text names (`GiveDonClause`). OP15-103 and OP12-031 play; OP15-102's rest was E10 | OP15-103 ("play this card"), OP15-102 (rest), OP12-031 (DON!! to a named Leader) |
+| C12 | **Counts**: gives 1 DON!! instead of up to 2, and allows the Leader. *Fixed* with C11's `GiveDonClause`: 2 DON!! to one of your Characters. ST21-001 plays | ST21-001 (Leader) |
+| C13 | **Stats swapped in the data**: power holds a type. *Fixed*: `CardCompiler` repairs the scraped stats and attributes, so every entry loads (`LOAD_FAILED` 190 → 0) | OP12-028 |
 
-Five cards also have one compiled entry that fails to load (EB01-012, OP05-117, OP09-005, OP12-028, OP12-036). Another printing with the same ID loads, so the game has each card. They're worth fixing with C13, but they don't change play.
+The five cards with one compiled entry that failed to load (EB01-012, OP05-117, OP09-005, OP12-028, OP12-036) all load since C13.
 
 ## Leaders
 
@@ -67,7 +67,7 @@ Five cards also have one compiled entry that fails to load (EB01-012, OP05-117, 
 | OP11-041 | Blue Yellow Nami | E5, E7, C5 (all done): plays |
 | OP12-020 | Green Zoro | E9, C1 (both done): plays |
 | OP16-001 | Red Ace | C2 (done) |
-| ST21-001 | Red Luffy | C12 |
+| ST21-001 | Red Luffy | C12 (done): plays |
 | OP15-098 | Yellow Luffy | E6 (done): plays |
 
 ## Report gaps
@@ -86,7 +86,7 @@ Checks to add to `CardReadinessReport`, so that READY can be trusted for the sta
 3. ~~**E3 + E4:** always-on effects and cost reduction.~~ Done; OP12-036, OP16-005, OP16-015 and OP15-102 are left for per-card fixes.
 4. ~~**E5, E7, E8:** new trigger points and the reveal cost.~~ Done; OP16-015 is left for E11.
 5. ~~**E6:** replacement effects.~~ Done; OP12-027 is left for a per-card fix.
-6. **E9–E13, C4, C6, C9–C13,** then per-card fixes for anything left. ~~E9–E13~~ done: 60 of 74 starter cards READY (58 before).
+6. **E9–E13, C4, C6, C9–C13,** then per-card fixes for anything left. ~~E9–E13~~ done: 60 of 74 starter cards READY (58 before). ~~C4, C6, C9–C13~~ done: 66 of 74. Left for per-card fixes: the eight cards the report still flags (EB02-022, OP09-005, OP11-114, OP12-027, OP12-036, OP15-102, OP16-005, OP16-015: joined or unusual conditions, and always-on wordings), and three it calls READY that are still wrong (EB01-012's condition, OP12-028's search filter, ST21-017's condition).
 7. **Guards:** a test that fails if any starter card has a report finding, and a scripted test that plays each starter card at least once (the MVP's done-check).
    - **Card details during effect choices.** When an effect asks you to pick cards (a search's revealed cards, targets, Life cards), the choices show only names, and `i N` works only on hand and field entries. So a player can't read a card before choosing it (seen with OP15-108's search). Fix it in the same PR as the scripted Search test: `i N` works on any decision's choices, showing only what the chooser may see. Give it its own test, since scripted tests don't check what's printed.
 

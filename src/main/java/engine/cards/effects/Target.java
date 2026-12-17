@@ -39,6 +39,9 @@ public record Target(
     boolean noEffect,
     CostBound maxCostOf){
 
+        /** {@code maxPower} for "0 power or less", since 0 means no bound. */
+        public static final int ZERO_OR_LESS = -1;
+
         /** What a cost bound counts, read when the effect resolves. */
         public enum CostBound {
             LIFE, OPPONENT_LIFE, DON_FIELD, OPPONENT_DON_FIELD
