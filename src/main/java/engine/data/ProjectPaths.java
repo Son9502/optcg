@@ -45,6 +45,14 @@ public final class ProjectPaths {
         return root().resolve("src/main/resources/compiled/data");
     }
 
+    /**
+     * Hand-written ability data, one file per card ID, used by the compiler in place of what
+     * it parsed: {@code src/main/resources/overrides}. Committed; it holds no card text.
+     */
+    public static Path overrides() {
+        return root().resolve("src/main/resources/overrides");
+    }
+
     /** The deck lists that ship with the game (card IDs only): {@code decks/preset}. */
     public static Path presetDecks() {
         return root().resolve("decks/preset");

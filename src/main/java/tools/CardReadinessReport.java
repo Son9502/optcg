@@ -507,7 +507,17 @@ public final class CardReadinessReport {
 
     /** Every check on one card: the data checks, then play with up to three seeds. */
     public static List<Finding> check(CardData card, Set<String> cardNames) {
+        return check(card, cardNames, false);
+    }
+
+    /**
+     * Every check on one card. A card with a hand-written override ({@link CardOverrides})
+     * skips the data checks, which compare the text's patterns with what the compiler wrote;
+     * the engine and play checks still run.
+     */
+    public static List<Finding> check(CardData card, Set<String> cardNames, boolean overridden) {
         List<Finding> found = new ArrayList<>(checkData(card, cardNames));
+        if (overridden) found.removeIf(f -> f.check().kind == Kind.DATA);
         for (long seed = 1; seed <= 3; seed++) {
             List<Finding> play = checkPlay(card, seed);
             if (!play.isEmpty()) {
@@ -574,7 +584,10 @@ public final class CardReadinessReport {
                         f.getValue() + (loaded != null ? "; another entry with this ID loaded, so the game has the card" : "")));
             }
         }
-        for (CardData card : cards) findings.addAll(check(card, names));
+        Set<String> overridden = CardOverrides.ids(ProjectPaths.overrides());
+        for (CardData card : cards) findings.addAll(check(card, names, overridden.contains(card.getId())));
+        long shown = cards.stream().filter(c -> overridden.contains(c.getId())).count();
+        if (shown > 0) System.out.println("Overridden: " + shown + " cards use hand-written abilities (data checks skipped)");
 
         writeCsv(findings, cards, ProjectPaths.csv().resolve("card_readiness_report.csv").toFile());
         printSummary(findings, cards, !only.isEmpty());

@@ -20,7 +20,7 @@ MVP step 3 asks for every starter deck card to be checked and each gap written d
 Each group is one fix that serves several cards:
 - **Engine:** the engine doesn't have the mechanic.
 - **Compiler:** `tools/` writes the wrong data. A compiler fix also fixes cards outside the starter decks.
-- **Per-card:** anything left after the groups, written as hand-written ability data keyed by card ID, which the compiler uses instead of what it parsed.
+- **Per-card:** anything left after the groups, written as hand-written ability data keyed by card ID, which the compiler uses instead of what it parsed ([`src/main/resources/overrides/`](../../src/main/resources/overrides/README.md)).
 
 ### Engine
 
@@ -86,7 +86,7 @@ Checks to add to `CardReadinessReport`, so that READY can be trusted for the sta
 3. ~~**E3 + E4:** always-on effects and cost reduction.~~ Done; OP12-036, OP16-005, OP16-015 and OP15-102 are left for per-card fixes.
 4. ~~**E5, E7, E8:** new trigger points and the reveal cost.~~ Done; OP16-015 is left for E11.
 5. ~~**E6:** replacement effects.~~ Done; OP12-027 is left for a per-card fix.
-6. **E9–E13, C4, C6, C9–C13,** then per-card fixes for anything left. ~~E9–E13~~ done: 60 of 74 starter cards READY (58 before). ~~C4, C6, C9–C13~~ done: 66 of 74. Left for per-card fixes: the eight cards the report still flags (EB02-022, OP09-005, OP11-114, OP12-027, OP12-036, OP15-102, OP16-005, OP16-015: joined or unusual conditions, and always-on wordings), and three it calls READY that are still wrong (EB01-012's condition, OP12-028's search filter, ST21-017's condition).
+6. **E9–E13, C4, C6, C9–C13,** then per-card fixes for anything left. ~~E9–E13~~ done: 60 of 74 starter cards READY (58 before). ~~C4, C6, C9–C13~~ done: 66 of 74. Left for per-card fixes: the eight cards the report still flags (EB02-022, OP09-005, OP11-114, OP12-027, OP12-036, OP15-102, OP16-005, OP16-015: joined or unusual conditions, and always-on wordings), and three it calls READY that are still wrong (EB01-012's condition, OP12-028's search filter, ST21-017's condition). The override mechanism for them is in place.
 7. **Guards:** a test that fails if any starter card has a report finding, and a scripted test that plays each starter card at least once (the MVP's done-check).
    - **Card details during effect choices.** When an effect asks you to pick cards (a search's revealed cards, targets, Life cards), the choices show only names, and `i N` works only on hand and field entries. So a player can't read a card before choosing it (seen with OP15-108's search). Fix it in the same PR as the scripted Search test: `i N` works on any decision's choices, showing only what the chooser may see. Give it its own test, since scripted tests don't check what's printed.
 

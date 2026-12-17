@@ -49,6 +49,10 @@ public class CardCompiler {
         // wins.
         Map<String, ObjectNode> allCards = new LinkedHashMap<>();
 
+        // Hand-written abilities for cards the compiler gets wrong; they replace the parsed ones
+        Map<String, CardOverrides.Override> overrides = CardOverrides.load(ProjectPaths.overrides());
+        Set<String> overridden = new TreeSet<>();
+
         // First pass: each card's numeric stats, to repair entries whose fields shifted
         for (String category : CATEGORIES) {
             File[] files = Path.of(RAW_DIR, category).toFile().listFiles((d, n) -> n.endsWith(".json"));
@@ -85,6 +89,7 @@ public class CardCompiler {
                         continue;
 
                     ObjectNode compiled = buildCompiledCard(mapper, node);
+                    if (CardOverrides.apply(compiled, overrides)) overridden.add(id);
                     if (!deduped.containsKey(id)) {
                         deduped.put(id, compiled);
                     } else {
@@ -117,6 +122,10 @@ public class CardCompiler {
 
         System.out.printf("%nDone. %d files, %d total cards written to %s%n",
                 totalFiles, totalCards, COMPILED_DIR);
+        System.out.printf("Overrides: %d cards use hand-written abilities%n", overridden.size());
+        for (String id : overrides.keySet())
+            if (!overridden.contains(id))
+                System.out.println("WARNING: override " + id + ".json names no card in the data");
 
         CardChecklistCsvGenerator.generate(allCards.values());
     }

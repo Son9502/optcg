@@ -211,6 +211,18 @@ class CardReadinessReportTest {
     }
 
     @Test
+    void anOverriddenCard_skipsTheDataChecks_butNotTheEngineChecks() throws Exception {
+        CardData c = card("[On Play] K.O. up to 1 of your opponent's Characters with 2000 power or less.",
+                "[" + ability("ON_PLAY", "[" + effect("KO", 0, "{\"player\":\"OPPONENT\",\"max\":2000}") + "]") + ","
+                        + ability("ON_BLOCK", "[" + effect("DRAW", 1, "{\"player\":\"SELF\"}") + "]") + "]");
+
+        assertTrue(CardReadinessReport.check(c, NAMES, false).stream().anyMatch(f -> f.check() == TARGET_COUNT));
+        var overridden = CardReadinessReport.check(c, NAMES, true);
+        assertTrue(overridden.stream().noneMatch(f -> f.check().kind == CardReadinessReport.Kind.DATA));
+        assertTrue(overridden.stream().anyMatch(f -> f.check() == NOT_DISPATCHED), "[On Block] still isn't fired");
+    }
+
+    @Test
     void status_isTheFirstKindAmongTheFindings() {
         var engine = new CardReadinessReport.Finding("X", "x", NOT_DISPATCHED, "");
         var data = new CardReadinessReport.Finding("X", "x", SEARCH_COUNT, "");
