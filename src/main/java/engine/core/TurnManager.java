@@ -1,7 +1,9 @@
 package engine.core;
 
+import engine.cards.Card;
 import engine.cards.abilities.Trigger;
 import engine.player.Player;
+
 
 public class TurnManager {
     private final GameState state;
@@ -94,6 +96,13 @@ public class TurnManager {
         if (other.getLeader() != null) {
             other.getLeader().clearBonusPowerOpponentTurn();
             other.getLeader().clearBonusCostOpponentTurn();
+        }
+        // Turn-long facts and restrictions ("during this turn") end with the turn, on both sides
+        for (Player p : java.util.Arrays.asList(state.getPlayer1(), state.getPlayer2())) {
+            if (p == null) continue;
+            p.setNoDonActiveByCharacters(false);
+            p.getField().getCards().forEach(Card::clearTurnRestrictions);
+            if (p.getLeader() != null) p.getLeader().clearTurnRestrictions();
         }
         activePlayer = other;
         state.setActivePlayer(other);

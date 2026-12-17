@@ -18,7 +18,8 @@ public class Cost {
         RETURN_SELF,      // Return this card to its owner's hand — 8 cards
         PLACE_BOTTOM_SELF,// Place this card at the bottom of the owner's deck — 8 cards
         LIFE_TO_HAND,     // Place N cards from the top of Life area into hand (Big Mom archetype)
-        LIFE_TO_TRASH     // Trash N cards from the top of Life area
+        LIFE_TO_TRASH,    // Trash N cards from the top of Life area
+        LIFE_FACE_UP      // Turn the top N Life cards face-up; payable only while they are face-down
     }
     public CostType type;
     public int amount;

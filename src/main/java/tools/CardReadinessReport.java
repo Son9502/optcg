@@ -114,6 +114,9 @@ public final class CardReadinessReport {
         COST_UNREAD(Kind.DATA, "a cost wording the compiler can't read, so the ability skips that part"),
         CONDITION_UNREAD(Kind.DATA, "an always-on ability's \"If\" the compiler can't read, so its condition may be wrong"),
         ALWAYS_ON_UNREAD(Kind.DATA, "an always-on power, keyword or cost wording the compiler doesn't read, so its effect may be wrong"),
+        BASE_POWER_UNREAD(Kind.DATA, "a \"base power becomes N\" the data has no effect for"),
+        COUNT_BOUND_UNREAD(Kind.DATA, "a \"cost equal to or less than the number of …\" bound missing from the data"),
+        RESTRICTION_UNREAD(Kind.DATA, "a turn-long restriction or \"battles … during this turn\" missing from the data"),
         STRAY_ADD_DON(Kind.DATA, "an ADD_DON effect the text doesn't ask for"),
         NOT_DISPATCHED(Kind.ENGINE, "the engine never fires this trigger"),
         CRASHES(Kind.PLAY, "resolving the card threw an error"),
@@ -192,6 +195,19 @@ public final class CardReadinessReport {
     /** A place that really takes from the deck: "place N cards from the top of your deck at the bottom". */
     private static final Pattern FROM_DECK = Pattern.compile("from the top of (?:your|their) deck", Pattern.CASE_INSENSITIVE);
     private static final Pattern DON_DECK = Pattern.compile("DON!! deck", Pattern.CASE_INSENSITIVE);
+    private static final Pattern BASE_POWER_BECOMES = Pattern.compile("base power becomes (\\d+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern COUNTED_BOUND = Pattern.compile(
+            "cost equal to or less than the number of", Pattern.CASE_INSENSITIVE);
+    /** Wordings audit E9 reads, each with the effect subtype or condition that stores it. */
+    private static final List<Map.Entry<Pattern, String>> RESTRICTIONS = List.of(
+            Map.entry(Pattern.compile("battles your opponent's Character during this turn", Pattern.CASE_INSENSITIVE),
+                    "IF_BATTLED_CHARACTER"),
+            Map.entry(Pattern.compile("cannot attack your opponent's Characters with a base cost", Pattern.CASE_INSENSITIVE),
+                    "NO_ATTACK_ON_CHARACTERS"),
+            Map.entry(Pattern.compile("cannot set DON!! cards as active using Character effects", Pattern.CASE_INSENSITIVE),
+                    "NO_DON_ACTIVE_BY_CHARACTERS"),
+            Map.entry(Pattern.compile("If the selected Character attacks during this turn", Pattern.CASE_INSENSITIVE),
+                    "PREVENT_BLOCK"));
 
     /** Stops a resolution whose effects ask without end. */
     static final int DECISION_CAP = 500;
@@ -267,7 +283,9 @@ public final class CardReadinessReport {
             if (!f.getValue().matcher(plain).find()) continue;
             boolean kept = switch (f.getKey()) {
                 case "rested" -> targets.stream().anyMatch(Target::rested);
-                case "base cost" -> targets.stream().anyMatch(Target::baseCost);
+                // "cannot attack … Characters with a base cost of N or less" compares the printed cost itself
+                case "base cost" -> targets.stream().anyMatch(Target::baseCost)
+                        || effects.stream().anyMatch(e -> "NO_ATTACK_ON_CHARACTERS".equals(e.subtype()));
                 case "base power" -> targets.stream().anyMatch(Target::basePower);
                 case "no base effect" -> targets.stream().anyMatch(Target::noEffect);
                 case "Character or Stage" -> targets.stream().anyMatch(t -> t.cardType() == CardType.CHARACTER_OR_STAGE);
@@ -305,6 +323,24 @@ public final class CardReadinessReport {
             if (!reduced && boosted) add(found, card, Check.POWER_SIGN, "-" + n + " stored as +" + n);
         }
 
+        Matcher becomes = BASE_POWER_BECOMES.matcher(text);
+        while (becomes.find()) {
+            int n = Integer.parseInt(becomes.group(1));
+            if (effects.stream().noneMatch(e -> e.type() == EffectType.SET_BASE_POWER && e.value() == n))
+                add(found, card, Check.BASE_POWER_UNREAD, "base power becomes " + n);
+        }
+        if (COUNTED_BOUND.matcher(text).find()
+                && effects.stream().noneMatch(e -> e.target() != null && e.target().maxCostOf() != null))
+            add(found, card, Check.COUNT_BOUND_UNREAD, "the bound is read as a fixed cost or a zone");
+        for (Map.Entry<Pattern, String> r : RESTRICTIONS) {
+            if (!r.getKey().matcher(text).find()) continue;
+            String want = r.getValue();
+            boolean stored = effects.stream().anyMatch(e -> want.equals(e.subtype())
+                    || (e.condition() != null && want.equals(e.condition().name()))
+                    || want.equals(e.type().name()));
+            if (!stored) add(found, card, Check.RESTRICTION_UNREAD, r.getKey().pattern());
+        }
+
         Set<Cost.CostType> costs = EnumSet.noneOf(Cost.CostType.class);
         for (AbilityData a : abilities) {
             if (a.costs() != null) a.costs().forEach(c -> { if (c.type != null) costs.add(c.type); });
@@ -333,7 +369,7 @@ public final class CardReadinessReport {
                 boolean alwaysOn = compiled != null && compiled.effects() != null
                         && compiled.effects().stream().anyMatch(ContinuousEffects::appliesAlways);
                 if (unread != null) add(found, card, Check.CONDITION_UNREAD, unread);
-                else if (alwaysOn && !PassiveClause.reads(pa.effect()))
+                else if (alwaysOn && !PassiveClause.reads(pa.effect()) && !BasePowerClause.readsWhole(pa.effect()))
                     add(found, card, Check.ALWAYS_ON_UNREAD, PassiveClause.plain(pa.effect()));
             }
         }

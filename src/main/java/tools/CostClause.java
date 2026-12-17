@@ -52,8 +52,7 @@ final class CostClause {
             rule("rest (\\d+) of your characters", "REST_CHARACTER", 0),
             rule("add (\\d+) cards? from " + LIFE + " to your hand", "LIFE_TO_HAND", 0),
             rule("trash (\\d+) cards? from " + LIFE, "LIFE_TO_TRASH", 0),
-            // A stand-in until turning a Life card face-up is its own cost (audit E12).
-            rule("turn (\\d+) cards? from " + LIFE + " face-up", "LIFE_TO_TRASH", 0));
+            rule("turn (\\d+) cards? from " + LIFE + " face-up", "LIFE_FACE_UP", 0));
 
     private static final Set<String> VERBS = Set.of(
             "rest", "trash", "return", "place", "add", "turn", "reveal", "give", "k.o.");

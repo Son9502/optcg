@@ -34,11 +34,11 @@ Each group is one fix that serves several cards:
 | E6 | **Replacement effects** ("would be removed or K.O.'d … instead"). *Fixed* (`AbilityManager.replaceRemoval`, `ReplacementClause`): OP15-098 and OP16-014 play. OP12-027's protected cards have an attribute whose name is missing from the scraped text ("your attribute Character"), so it's per-card. OP11-051 wasn't a replacement: its "when K.O.'d by your opponent's effect" fires since E7, and its search-and-play is C9 | OP15-098 (Leader), OP16-014, OP12-027, OP11-051 | A check before removal or K.O. that asks the field for a replacement |
 | E7 | **Abilities timed by an event, with no trigger bracket**. *Fixed* for both (`EventClause`, and new triggers for a Life card removed and a K.O. by an effect). Other events in the database ("when a DON!! card is returned", "when this Character becomes rested") stay `NOT_DISPATCHED` | OP11-041 (Leader: when a Life card is removed), ST15-003 (when K.O.'d by an effect on the opponent's turn) | New trigger points |
 | E8 | **Revealing cards from your hand as a cost**. *Fixed*: a `REVEAL` cost with a filter; all five play. The same filter reads C5's filtered hand trash | OP16-002, OP16-003, OP16-007, OP16-010, OP16-011 | Red Ace's main engine. A new cost type |
-| E9 | **Restrictions that last the turn** | OP12-020 (Leader), OP10-030, ST21-003 | Can't attack some Characters; no more DON!! from Character effects; the selected attacker can't be blocked. Checked by `LegalMoves` |
-| E10 | **A bound that comes from the game**: "a cost up to the opponent's Life count" | OP15-102, OP05-116 | Computed when the effect resolves |
-| E11 | **Base power becomes N** | OP16-015 | A new effect type |
-| E12 | **Turning a Life card face-up as a cost** | OP15-114 | Compiled as "trash a Life card" |
-| E13 | **A TRASH with no zone can trash your Leader** | none in the decks; 8 cards in the database | A bug found by the report's play check |
+| E9 | **Restrictions that last the turn**. *Fixed* (`RestrictionClause`): "if this Leader battled a Character this turn" is the condition `IF_BATTLED_CHARACTER`; "can't attack Characters up to a base cost" and "no setting DON!! active with Character effects" are `RESTRICT` effects; the selected Character can't be blocked this turn (`PREVENT_BLOCK`). All end with the turn. OP12-020, OP10-030 and ST21-003 play | OP12-020 (Leader), OP10-030, ST21-003 | Attack targets are checked by `BattleSystem.getValidTargets`, so `LegalMoves` offers only the allowed ones |
+| E10 | **A bound that comes from the game**: "a cost up to the opponent's Life count". *Fixed* (`Target.maxCostOf`, `CountBoundClause`): counted when the effect resolves. OP05-116 plays; OP15-102's [On Play] works, and its cost-in-hand half is per-card (E4) | OP15-102, OP05-116 | |
+| E11 | **Base power becomes N**. *Fixed*: a `SET_BASE_POWER` effect (`BasePowerClause`). OP16-015's [On Your Opponent's Attack] works; its cost-in-hand half is per-card (E4) | OP16-015 | |
+| E12 | **Turning a Life card face-up as a cost**. *Fixed*: its own cost, `LIFE_FACE_UP`. OP15-114's other problem is C10's lost minus sign | OP15-114 | |
+| E13 | **A TRASH with no zone can trash your Leader**. *Fixed* earlier: effects that move a card never take a Leader (`CARDS_LOST` 8 → 0) | none in the decks; 8 cards in the database | |
 
 ### Compiler
 
@@ -65,7 +65,7 @@ Five cards also have one compiled entry that fails to load (EB01-012, OP05-117, 
 | Leader | Deck | Needs |
 |---|---|---|
 | OP11-041 | Blue Yellow Nami | E5, E7, C5 (all done): plays |
-| OP12-020 | Green Zoro | E9, C1 |
+| OP12-020 | Green Zoro | E9, C1 (both done): plays |
 | OP16-001 | Red Ace | C2 (done) |
 | ST21-001 | Red Luffy | C12 |
 | OP15-098 | Yellow Luffy | E6 (done): plays |
@@ -86,7 +86,7 @@ Checks to add to `CardReadinessReport`, so that READY can be trusted for the sta
 3. ~~**E3 + E4:** always-on effects and cost reduction.~~ Done; OP12-036, OP16-005, OP16-015 and OP15-102 are left for per-card fixes.
 4. ~~**E5, E7, E8:** new trigger points and the reveal cost.~~ Done; OP16-015 is left for E11.
 5. ~~**E6:** replacement effects.~~ Done; OP12-027 is left for a per-card fix.
-6. **E9–E13, C4, C6, C9–C13,** then per-card fixes for anything left.
+6. **E9–E13, C4, C6, C9–C13,** then per-card fixes for anything left. ~~E9–E13~~ done: 60 of 74 starter cards READY (58 before).
 7. **Guards:** a test that fails if any starter card has a report finding, and a scripted test that plays each starter card at least once (the MVP's done-check).
    - **Card details during effect choices.** When an effect asks you to pick cards (a search's revealed cards, targets, Life cards), the choices show only names, and `i N` works only on hand and field entries. So a player can't read a card before choosing it (seen with OP15-108's search). Fix it in the same PR as the scripted Search test: `i N` works on any decision's choices, showing only what the chooser may see. Give it its own test, since scripted tests don't check what's printed.
 

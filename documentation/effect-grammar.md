@@ -265,10 +265,11 @@ DON!! -N (You may return the specified number of DON!! cards from your field to 
 rest this Character
 trash N card(s) from your hand
 return N DON!! card(s) to your DON!! deck
-N card(s) from the top of your Life area (→ LIFE_TO_HAND or LIFE_TO_TRASH)
+N card(s) from the top of your Life area (→ LIFE_TO_HAND, LIFE_TO_TRASH or LIFE_FACE_UP)
 ```
 `LIFE_TO_HAND`: places life cards into hand (Big Mom archetype — `"place … into your hand"`).
 `LIFE_TO_TRASH`: trashes life cards outright (`"trash … from your Life area"`).
+`LIFE_FACE_UP`: turns the top N Life cards face-up; they stay in Life (`"turn N cards from the top of your Life cards face-up"`).
 `CardCompiler` detects the destination via `"into your hand"` / `"to your hand"` / `"add"` patterns in the cost text.
 
 ---

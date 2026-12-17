@@ -10,6 +10,7 @@ public enum Condition {
     // ── Trigger gates ────────────────────────────────────────────────────────
     IF_YOU_DO,           // "if you do" — preceding effect must have resolved
     IF_RESTED,           // this Character is rested
+    IF_BATTLED_CHARACTER, // this card battled an opponent's Character during this turn
 
     // ── Self quantity thresholds ──────────────────────────────────────────────
     // conditionValue sign encodes direction: -N = "N or less" (≤N), +N = "N or more" (≥N)

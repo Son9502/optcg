@@ -144,7 +144,7 @@ public class BattleSystem {
             targets.add(opponent.getLeader());
         }
         for (Card card : opponent.getField().getCards()) {
-            if (card.isRested()) {
+            if (card.isRested() && !(attacker != null && attacker.mayNotAttackCharacter(card))) {
                 targets.add(card);
             }
         }
@@ -230,6 +230,9 @@ public class BattleSystem {
             effectiveTarget = target.getOwner().getLeader();
         }
         if (effectiveTarget == null) return lives;
+        // "If this Leader battles your opponent's Character during this turn"
+        if (!(effectiveTarget instanceof Leader)) attacker.markBattledCharacter();
+        if (!(attacker instanceof Leader)) effectiveTarget.markBattledCharacter();
 
         int attackerPower = getEffectivePower(attacker);
         int defenderPower = getEffectivePower(effectiveTarget) + counterBoost;

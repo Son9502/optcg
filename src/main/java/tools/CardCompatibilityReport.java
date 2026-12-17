@@ -26,7 +26,7 @@ public class CardCompatibilityReport {
             EffectType.PREVENT_ATTACK, EffectType.PREVENT_KO, EffectType.PREVENT_BLOCK,
             EffectType.ADD_LIFE, EffectType.FLIP_LIFE, EffectType.NEGATE,
             EffectType.UNREST, EffectType.MODAL, EffectType.POWER_REDUCE, EffectType.ACTIVATE_MAIN,
-            EffectType.REPLACE);
+            EffectType.REPLACE, EffectType.SET_BASE_POWER);
 
     private static final Set<Condition> IMPLEMENTED_CONDITIONS = EnumSet.allOf(Condition.class);
 
@@ -35,7 +35,7 @@ public class CardCompatibilityReport {
             Cost.CostType.TRASH, Cost.CostType.TRASH_SELF, Cost.CostType.REST_SELF,
             Cost.CostType.REST_NAMED, Cost.CostType.REST_CHARACTER, Cost.CostType.REST_ANY,
             Cost.CostType.RETURN_SELF, Cost.CostType.PLACE_BOTTOM_SELF,
-            Cost.CostType.LIFE_TO_HAND, Cost.CostType.LIFE_TO_TRASH, Cost.CostType.REVEAL, Cost.CostType.KO_SELF);
+            Cost.CostType.LIFE_TO_HAND, Cost.CostType.LIFE_TO_TRASH, Cost.CostType.LIFE_FACE_UP, Cost.CostType.REVEAL, Cost.CostType.KO_SELF);
 
     private static final Set<Trigger> UNIMPLEMENTED_TRIGGERS = Set.of(
             Trigger.ON_BLOCK);

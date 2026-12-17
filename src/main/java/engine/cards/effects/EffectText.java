@@ -46,6 +46,7 @@ public final class EffectText {
                                     + " to hand";
             case POWER_BOOST     -> (val >= 0 ? "+" : "") + val + " power this turn";
             case COST_MODIFY     -> (val >= 0 ? "+" : "") + val + " cost";
+            case SET_BASE_POWER  -> "Base power becomes " + val;
             case GRANT_KEYWORD   -> "Gain " + (e.keyword() != null ? keyword(e.keyword()) : "keyword");
             case ADD_DON         -> "Add " + val + " DON!!";
             case SET_DON_ACTIVE  -> "Set " + val + " DON!! active";
