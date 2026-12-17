@@ -71,6 +71,10 @@ The last steps repair wordings the earlier ones get wrong. `OtherThanClause` mak
 
 `Parser` gives a card with two triggers ("[On Play] / [On K.O.]") one ability per trigger, with the same cost and effect; it used to keep only the first. Before any of this, `CardCompiler` repairs the scraped stats so every entry loads: "NULL" is no value; where the fields shifted (the power or cost holds the types and the types hold the counter), the types and counter go back and the power or cost comes from another entry with the same ID; a target's attribute must be a real attribute (the parser also picked up "(Note: …)"); and of a card's two attributes ("Slash Special") the first is kept, since `CardData` holds one.
 
+### Per-card overrides
+
+Some cards the compiler can't get right in any general way. Their abilities are written by hand, one file per card ID, in [`src/main/resources/overrides/`](../src/main/resources/overrides/README.md), and `CardCompiler` uses them in place of what it parsed, for every entry with that ID. A file holds the card ID, a reason, and the abilities in compiled form; no card text. `mvn exec:java -Dexec.mainClass="tools.CardOverrides" -Dexec.args="<ID>"` starts one from the card's compiled abilities. The compiler refuses to run while any override is invalid, and `CardOverridesTest` checks every file. `CardReadinessReport` skips its data checks on overridden cards (they compare the text's patterns with the compiler's output) but still runs the engine and play checks.
+
 ## CardDatabase
 
 `CardDatabase` loads compiled JSON at startup. Cards are indexed by `card_set_id` (primary) and by `name` (secondary, case-insensitive, multi-result).
