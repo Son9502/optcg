@@ -154,12 +154,17 @@ public class CardCompiler {
         if (triggerName == null)
             return null;
         String effectText = pa.effect();
+        ReplacementClause.Replacement replacement = null;
         if ("PASSIVE".equals(triggerName)) {
             // "When this Character is K.O.'d by your opponent's effect, …": an event, not always-on
             EventClause.Event event = EventClause.read(effectText);
+            // "If … would be K.O.'d, you may … instead": a replacement, offered before the removal
+            replacement = event == null ? ReplacementClause.read(effectText) : null;
             if (event != null) {
                 triggerName = event.trigger();
                 effectText = event.rest();
+            } else if (replacement != null) {
+                triggerName = replacement.trigger();
             }
         }
 
@@ -168,10 +173,13 @@ public class CardCompiler {
         node.put("donRequired", parseDonRequired(pa.condition()));
         node.put("isOncePerTurn", isOncePerTurn(pa.condition()));
 
-        ArrayNode costArray = CostClause.parse(mapper, pa.cost());
+        ArrayNode costArray = replacement != null ? replacement.costs() : CostClause.parse(mapper, pa.cost());
         node.set("costs", costArray);
 
         String conditionName = mapCondition(pa.condition());
+        // A replacement's "If …" is its event, not a condition; only a turn condition stays
+        if (replacement != null && !"YOUR_TURN".equals(conditionName) && !"OPPONENTS_TURN".equals(conditionName))
+            conditionName = null;
         if (conditionName != null)
             node.put("condition", conditionName);
         else
@@ -188,7 +196,9 @@ public class CardCompiler {
         }
 
         ArrayNode effectsNode = mapper.createArrayNode();
-        if (!"KEYWORD".equals(triggerName)) {
+        if (replacement != null) {
+            effectsNode.add(replacement.effect());
+        } else if (!"KEYWORD".equals(triggerName)) {
             if (effectText != null && !effectText.isBlank()) {
                 for (ParsedEffect pe : EffectParser.parse(effectText)) {
                     ObjectNode effectNode = toEffectJson(mapper, pe);

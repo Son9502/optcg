@@ -23,6 +23,7 @@ import java.util.List;
  *   <li>{@link Trigger#OPPONENTS_ATTACK}       — {@code BattleSystem.declareAttack()}, the defender's cards, after WHEN_ATTACKING</li>
  *   <li>{@link Trigger#KO_BY_EFFECT}, {@link Trigger#KO_BY_OPPONENT_EFFECT} — {@code GameState.koByEffect()}, after ON_KO</li>
  *   <li>{@link Trigger#LIFE_REMOVED}, {@link Trigger#OPPONENT_LIFE_REMOVED} — {@link #lifeRemoved}, when a card leaves a Life area</li>
+ *   <li>Replacement effects ({@code WOULD_BE_…}) — not dispatched: {@link #replaceRemoval} offers them before a removal</li>
  *   <li>{@link Trigger#ON_KO}                  — {@code GameState.trash()}, when card was in CHARACTER zone</li>
  *   <li>{@link Trigger#END_OF_YOUR_TURN}       — {@code TurnManager.advancePhase(END)}, active player's cards</li>
  *   <li>{@link Trigger#END_OF_OPPONENTS_TURN}  — {@code TurnManager.advancePhase(END)}, opponent's cards</li>
@@ -136,6 +137,83 @@ public class AbilityManager {
         if (isUsable(ability, card)) {
             fireAbility(ability, card, actingPlayer);
         }
+    }
+
+    // ── Replacement effects ──────────────────────────────────────────────────
+
+    /** Triggers of replacement effects ("If … would be K.O.'d, you may … instead"). */
+    private static final java.util.Set<Trigger> REPLACEMENTS = java.util.EnumSet.of(
+            Trigger.WOULD_BE_KO, Trigger.WOULD_BE_KO_BY_EFFECT, Trigger.WOULD_BE_KO_BY_OPPONENT_EFFECT,
+            Trigger.WOULD_BE_KO_IN_BATTLE, Trigger.WOULD_BE_REMOVED, Trigger.WOULD_BE_REMOVED_BY_OPPONENT,
+            Trigger.WOULD_BE_REMOVED_BY_OPPONENT_EFFECT);
+
+    /** Cards whose removal is being replaced right now, so a replacement's cost can't set off another for them. */
+    private final java.util.Set<Card> replacing = new java.util.HashSet<>();
+
+    /** Whether a replacement with {@code trigger} covers this removal. */
+    static boolean covers(Trigger trigger, boolean ko, boolean battle, boolean byOpponent) {
+        return switch (trigger) {
+            case WOULD_BE_KO -> ko;
+            case WOULD_BE_KO_BY_EFFECT -> ko && !battle;
+            case WOULD_BE_KO_BY_OPPONENT_EFFECT -> ko && !battle && byOpponent;
+            case WOULD_BE_KO_IN_BATTLE -> ko && battle;
+            case WOULD_BE_REMOVED -> true;
+            case WOULD_BE_REMOVED_BY_OPPONENT -> byOpponent;
+            case WOULD_BE_REMOVED_BY_OPPONENT_EFFECT -> byOpponent && !battle;
+            default -> false;
+        };
+    }
+
+    /**
+     * Before {@code card}, a Character on the field, is removed: offers its owner each replacement
+     * effect on their cards in play that covers this removal and protects this card, and whose
+     * cost they can pay. The first one they accept is paid instead, and the removal doesn't happen.
+     *
+     * @param ko     a K.O. (in battle or by an effect); otherwise another removal by an effect
+     * @param battle K.O.'d in battle
+     * @param by     the player whose effect or attack removes it
+     * @return true if a replacement was paid, so the card stays
+     */
+    public boolean replaceRemoval(Card card, boolean ko, boolean battle, Player by) {
+        Player owner = card.getOwner();
+        if (owner == null || !replacing.add(card)) return false;
+        try {
+            boolean byOpponent = by != null && by != owner;
+            for (Card source : ContinuousEffects.inPlay(owner)) {
+                for (Ability ability : source.getAbilities()) {
+                    if (!REPLACEMENTS.contains(ability.getTriggerType())) continue;
+                    if (!covers(ability.getTriggerType(), ko, battle, byOpponent)) continue;
+                    if (!turnMatches(ability, source) || !isUsable(ability, source)) continue;
+                    if (!protects(ability, source, card)) continue;
+                    if (!gameState.canAffordActivation(owner, ability.getCosts(), source)) continue;
+                    if (!gameState.getCostConfirmer().pay(owner, source, ability)) continue;
+                    if (!gameState.payActivationCost(owner, ability.getCosts(), source)) continue;
+                    if (ability.isOncePerTurn()) ability.markUsed();
+                    gameState.refreshContinuous();
+                    return true;
+                }
+            }
+            return false;
+        } finally {
+            replacing.remove(card);
+        }
+    }
+
+    /** Whether the ability's REPLACE effect covers {@code card}: the source itself, or a card its target matches. */
+    private static boolean protects(Ability ability, Card source, Card card) {
+        for (EffectData e : ability.getEffects()) {
+            if (e.type() != engine.cards.effects.EffectType.REPLACE) continue;
+            engine.cards.effects.Target t = e.target();
+            if (t == null || t.player() == engine.cards.effects.Target.TargetPlayer.THIS_CARD) return card == source;
+            if (e.value() == 1 && card == source) return false; // "other than this Character"
+            if (card.getOwner() != source.getOwner()) return false;
+            if (t.cardType() == null || t.cardType() == engine.cards.types.CardType.CHARACTER) {
+                return card.getData() != null && card.getData().cardType() == engine.cards.types.CardType.CHARACTER
+                        && EffectFactory.matches(card, t);
+            }
+            return EffectFactory.matches(card, t);
+        }
+        return false;
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

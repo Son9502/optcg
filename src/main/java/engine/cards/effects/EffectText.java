@@ -77,6 +77,8 @@ public final class EffectText {
             case OPPONENTS_ATTACK -> "On Your Opponent's Attack";
             case LIFE_REMOVED, OPPONENT_LIFE_REMOVED -> "When a Life card is removed";
             case KO_BY_EFFECT, KO_BY_OPPONENT_EFFECT -> "When K.O.'d by an effect";
+            case WOULD_BE_KO, WOULD_BE_KO_BY_EFFECT, WOULD_BE_KO_BY_OPPONENT_EFFECT, WOULD_BE_KO_IN_BATTLE,
+                 WOULD_BE_REMOVED, WOULD_BE_REMOVED_BY_OPPONENT, WOULD_BE_REMOVED_BY_OPPONENT_EFFECT -> "Instead";
             case KEYWORD, PASSIVE -> "Effect";
         };
     }

@@ -176,6 +176,7 @@ Main.java
 | `OPPONENTS_TURN` | `TurnManager`, at the DON → MAIN boundary, for the non-active player's cards |
 | `END_OF_YOUR_TURN` / `END_OF_OPPONENTS_TURN` | `TurnManager`, at end of turn |
 | `ACTIVATED_MAIN` | `CliController.activateAbility`, after the cost is paid (moves to the engine with the controller layer) |
+| `WOULD_BE_KO…` / `WOULD_BE_REMOVED…` (replacement effects) | Not dispatched: `AbilityManager.replaceRemoval`, called by `GameState.koByEffect`, `GameState.removeByEffect` and `BattleSystem.resolve` before a Character leaves the field, offers them to its owner |
 | `PASSIVE` | Not dispatched: `ContinuousEffects` applies its power, keyword and cost effects while they hold |
 | `ON_BLOCK` | Not dispatched yet; see [MVP.md engine gaps](MVP.md#engine-gaps) |
 

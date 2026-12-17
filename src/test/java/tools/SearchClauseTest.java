@@ -53,6 +53,16 @@ class SearchClauseTest {
     }
 
     @Test
+    void aLimitsOrMore_isntAnOrBetweenFilters() {
+        SearchClause.Filters f = SearchClause.read(search(5, "{Test Crew} type Character card with 4000 power or more"));
+
+        assertFalse(f.open());
+        assertEquals("Test Crew", f.subtype());
+        assertEquals("CHARACTER", f.cardType());
+        assertEquals(4000, f.minPower());
+    }
+
+    @Test
     void otherThanAName_isAnExclusion_notANameFilter() {
         SearchClause.Filters f = SearchClause.read(search(5, "{Test Crew} type card other than [Test Navigator]"));
 

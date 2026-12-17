@@ -59,6 +59,8 @@ The engine applies always-on power, keyword and cost effects in `ContinuousEffec
 
 Some abilities with no timing bracket start with an event instead: "When this Character is K.O.'d by your opponent's effect, …", "This effect can be activated when a card is removed from your or your opponent's Life cards. …". `EventClause` reads the event before the effects are parsed and gives the ability the trigger the engine fires for it (`KO_BY_EFFECT`, `KO_BY_OPPONENT_EFFECT`, `LIFE_REMOVED`, `OPPONENT_LIFE_REMOVED`, and `OPPONENTS_ATTACK` for "when your opponent attacks"); the text after the event is parsed as the effects. Other events stay passive, and the report flags their effects as `NOT_DISPATCHED`.
 
+Replacement effects get one more: "If your {X} type Character would be removed from the field by your opponent's effect, you may trash 1 card from your hand instead." `ReplacementClause` reads the cards it protects (this Character, or your Characters with the phrase's filters, read as a search's are, "base" included, and "other than this Character"), the removal it replaces (K.O.'d, or removed from the field; by an effect, by your opponent's effect, by your opponent, in battle) and the action done instead, which must be a cost `CostClause` reads ("K.O. this Character" is the new `KO_SELF`). It gives the ability a `WOULD_BE_…` trigger, the action as its costs, and one `REPLACE` effect whose target is the protected cards. The engine offers it to the owner before the removal; if they pay, the card stays. An "instead" that isn't a cost ("give this Character −2000 power"), a protected phrase with a filter the reader doesn't keep ("rested", an attribute), or a removal joined to another stays passive and flagged.
+
 ## CardDatabase
 
 `CardDatabase` loads compiled JSON at startup. Cards are indexed by `card_set_id` (primary) and by `name` (secondary, case-insensitive, multi-result).
@@ -154,21 +156,21 @@ A card with no findings is READY. **READY means no check failed, not that the ca
 
 ### Readiness baseline
 
-Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80), costs (#81), whose cards (#82), target filters (#83), always-on effects (#85) and event triggers with reveal costs:
+Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80), costs (#81), whose cards (#82), target filters (#83), always-on effects (#85), event triggers with reveal costs (#86) and replacement effects:
 
 | | Baseline | Now |
 |---|---|---|
 | Checked | 2851 | 2851 |
-| READY | 1197 (42.0%) | 1700 (59.6%), with `COST_UNREAD`, `TARGET_ZONE`, `FILTER_LOST`, `CONDITION_UNREAD` and `ALWAYS_ON_UNREAD` new (1415 before `CostClause`, 1483 before `TargetClause`, 1477 before filters, 1549 before always-on effects, 1612 before event triggers) |
-| `NOT_DISPATCHED` | 804 | 251 (528 before always-on effects, 310 before event triggers) |
-| `CONDITION_NUMBER` | 382 | 217 (two misreads the cost fix uncovered) |
+| READY | 1197 (42.0%) | 1739 (61.0%), with `COST_UNREAD`, `TARGET_ZONE`, `FILTER_LOST`, `CONDITION_UNREAD` and `ALWAYS_ON_UNREAD` new (1415 before `CostClause`, 1483 before `TargetClause`, 1477 before filters, 1549 before always-on effects, 1612 before event triggers, 1700 before replacements) |
+| `NOT_DISPATCHED` | 804 | 210 (528 before always-on effects, 310 before event triggers, 251 before replacements) |
+| `CONDITION_NUMBER` | 382 | 192 (two misreads the cost fix uncovered) |
 | `UNKNOWN_NAME_FILTER` | 245 | 88 |
 | `STRAY_ADD_DON` | 241 | 82 |
 | `SEARCH_COUNT` | 233 | 72 |
 | `LOAD_FAILED` | 203 (all have another entry with the same ID that loads) | 190 |
-| `EMPTY_ABILITY` | 199 | 190 |
+| `EMPTY_ABILITY` | 199 | 189 |
 | `CRASHES` | 183 (181 are a target with no player, #69) | 0 |
-| `COST_MISSING` | 147 | 5 (276 with the DON!! −N check, before `CostClause`) |
+| `COST_MISSING` | 147 | 4 (276 with the DON!! −N check, before `CostClause`) |
 | `SEARCH_FILTER` | 110 | 23 |
 | `TRIGGER_MISSING` | 74 | 74 |
 | `OTHER_THAN_INVERTED` | 61 | 41 |
@@ -176,9 +178,9 @@ Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the 
 | `KEYWORD_MISSING` | (new) | 2 (165 before `KeywordClause`) |
 | `KEYWORD_AS_NAME` | (new) | 17 (184 before) |
 | `TARGET_COUNT` | (new) | 18 (60 before `PowerClause`) |
-| `COST_UNREAD` | (new) | 175 (233 before reveal and filtered trash costs) |
+| `COST_UNREAD` | (new) | 163 (233 before reveal and filtered trash costs) |
 | `TARGET_ZONE` | (new) | 10 (138 before `TargetClause`) |
-| `FILTER_LOST` | (new) | 86 (215 before filters) |
+| `FILTER_LOST` | (new) | 77 (215 before filters) |
 | `CONDITION_UNREAD` | (new) | 82 |
 | `ALWAYS_ON_UNREAD` | (new) | 90 |
 

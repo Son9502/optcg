@@ -120,7 +120,8 @@ public final class SearchClause {
 
         // An "or" between two types ("A" or "B" type) fits one target; any other "or" between filters doesn't
         boolean otherOr = QUOTED_TYPE.matcher(rest.replaceAll(TYPE_JOIN, "|")).replaceAll("")
-                .toLowerCase(Locale.ROOT).contains(" or ");
+                .toLowerCase(Locale.ROOT).replaceAll(" or (?:more|less|fewer)\\b", "")
+                .contains(" or ");
         int kinds = (types.isEmpty() ? 0 : 1) + (named.isEmpty() ? 0 : 1) + (cardTypes.isEmpty() ? 0 : 1)
                 + (colors.isEmpty() ? 0 : 1);
         boolean tooMany = named.size() > 1 || cardTypes.size() > 1 || colors.size() > 1;

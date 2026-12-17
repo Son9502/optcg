@@ -69,6 +69,14 @@ class CostClauseTest {
     }
 
     @Test
+    void koThisCharacter_restingYourCards_andReturningDon() {
+        assertEquals(List.of("KO_SELF 1"), costs("Optional: K.O. this Character"));
+        assertEquals(List.of("REST_ANY 2"), costs("Optional: rest 2 of your cards"));
+        assertEquals(List.of("DON_MINUS 1"), costs("Optional: return 1 DON!! card from your field to your DON!! deck"));
+        assertEquals(List.of("DON_REST 2"), costs("Optional: rest 2 of your active DON!! cards"));
+    }
+
+    @Test
     void aFilteredOrUnknownCost_isLeftOut_andNamedAsUnread() {
         String cost = "Optional: trash 1 card with a [Trigger] from your hand and rest this Character";
         assertEquals(List.of("REST_SELF 0"), costs(cost));

@@ -236,6 +236,7 @@ public final class LegalMoves {
                 case REVEAL            -> "(reveal " + cost.amount + (cost.filter != null ? " matching" : "")
                                           + " card" + (cost.amount == 1 ? "" : "s") + " from hand)";
                 case TRASH_SELF        -> "(trash this card)";
+                case KO_SELF           -> "(K.O. this card)";
                 case REST_SELF         -> "(rest this card)";
                 case REST_NAMED        -> "(rest 1 of your named cards)";
                 case REST_CHARACTER    -> "(rest " + cost.amount + " of your Characters)";

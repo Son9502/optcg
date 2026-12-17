@@ -10,6 +10,7 @@ public class Cost {
         TRASH,            // Trash N cards from hand (only cards that match filter, if it has one)
         REVEAL,           // Reveal N cards from hand that match filter; they stay in hand
         TRASH_SELF,       // Trash this card (the card bearing the ability) — 64 cards
+        KO_SELF,          // K.O. this card: trashed, and its [On K.O.] fires
         REST_SELF,        // Rest this card (the card bearing the ability) — 128 cards
         REST_NAMED,       // Rest a field card with a specific name — e.g. "rest 1 of your [Uta] cards" — ~5 cards
         REST_CHARACTER,   // Rest N unnamed Characters on your field — e.g. "rest 2 of your Characters"
