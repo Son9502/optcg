@@ -391,12 +391,18 @@ public class ParserTest {
     }
 
     @Test
-    void parse_twoTriggersJoinedByASlash_keepTheFirst_andReadTheCost() {
-        ParsedAbility a = Parser.parse("[On Play] / [When Attacking] (1) (You may rest the specified number of "
-                + "DON!! cards in your cost area.): Draw 1 card.").get(0);
+    void parse_twoTriggersJoinedByASlash_giveOneAbilityEach_withTheSameCost() {
+        var all = Parser.parse("[On Play] / [When Attacking] (1) (You may rest the specified number of "
+                + "DON!! cards in your cost area.): Draw 1 card.");
 
-        assertEquals("On Play", a.trigger());
-        assertEquals("(1) DON", a.cost());
-        assertEquals("Draw 1 card.", a.effect());
+        assertEquals(2, all.size());
+        assertEquals("On Play", all.get(0).trigger());
+        assertEquals("When Attacking", all.get(1).trigger());
+        for (ParsedAbility a : all) {
+            assertEquals("(1) DON", a.cost());
+            assertEquals("Draw 1 card.", a.effect());
+        }
+        assertEquals(List.of("On Play", "On K.O."), Parser.parse("[On Play]/[On K.O.] Draw 1 card.").stream()
+                .map(ParsedAbility::trigger).toList());
     }
 }

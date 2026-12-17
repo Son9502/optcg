@@ -49,6 +49,16 @@ public class CardCompiler {
         // wins.
         Map<String, ObjectNode> allCards = new LinkedHashMap<>();
 
+        // First pass: each card's numeric stats, to repair entries whose fields shifted
+        for (String category : CATEGORIES) {
+            File[] files = Path.of(RAW_DIR, category).toFile().listFiles((d, n) -> n.endsWith(".json"));
+            if (files == null) continue;
+            for (File file : files) {
+                JsonNode root = mapper.readTree(file);
+                if (root.isArray()) root.forEach(CardCompiler::learnStats);
+            }
+        }
+
         for (String category : CATEGORIES) {
             File rawDir = Path.of(RAW_DIR, category).toFile();
             File compiledDir = Path.of(COMPILED_DIR, category).toFile();
@@ -128,6 +138,8 @@ public class CardCompiler {
             }
         }
 
+        fixStats(out);
+
         String cardText = raw.path("card_text").textValue();
         List<ParsedAbility> parsed = Parser.parse(cardText);
         ArrayNode abilitiesNode = mapper.createArrayNode();
@@ -139,6 +151,70 @@ public class CardCompiler {
         out.set("abilities", abilitiesNode);
 
         return out;
+    }
+
+    /** {@code text} as an {@code Attribute} name ("slash" → "Slash"), or null if it isn't one. */
+    static String attribute(String text) {
+        if (text == null) return null;
+        for (engine.cards.types.Attribute a : engine.cards.types.Attribute.values())
+            if (a.name().equalsIgnoreCase(text.trim())) return a.name();
+        return null;
+    }
+
+    // ── Card stats ───────────────────────────────────────────────────────────
+
+    private static final Pattern NUMBER = Pattern.compile("-?\\d+");
+    private static final List<String> STATS = List.of("card_cost", "card_power", "life", "counter_amount");
+
+    /** Each card ID's stats from an entry where they're numbers, for entries where they aren't. */
+    private static final Map<String, Map<String, String>> KNOWN_STATS = new java.util.HashMap<>();
+
+    private static boolean isNumber(JsonNode v) {
+        return v != null && (v.isNumber() || (v.isTextual() && NUMBER.matcher(v.asText().trim()).matches()));
+    }
+
+    /** Reads every raw entry's numeric stats, so {@link #fixStats} can fill a shifted entry from another. */
+    static void learnStats(JsonNode raw) {
+        String id = raw.path("card_set_id").textValue();
+        if (id == null) return;
+        for (String f : STATS)
+            if (isNumber(raw.get(f)))
+                KNOWN_STATS.computeIfAbsent(id, k -> new java.util.HashMap<>()).putIfAbsent(f, raw.get(f).asText().trim());
+    }
+
+    /**
+     * Repairs the scraped stats and attribute (audit C13) so the entry loads. "NULL" means none. In some
+     * entries the fields shifted: the power or cost holds the card's types and the types hold
+     * the counter. The types and counter go back to their fields, and the power or cost comes
+     * from another entry with the same ID, or is left empty.
+     */
+    static void fixStats(ObjectNode out) {
+        String id = out.path("card_set_id").asText();
+        // One attribute: "NULL" or "?" is none, and of two ("Slash Special") the first is kept,
+        // since a card holds one. A value that isn't an Attribute stops the card loading.
+        JsonNode attr = out.get("attribute");
+        if (attr != null && !attr.isNull()) {
+            String kept = null;
+            for (String part : attr.asText().split("[\\s/]+"))
+                if (kept == null) kept = attribute(part);
+            if (kept != null) out.put("attribute", kept);
+            else out.putNull("attribute");
+        }
+        for (String f : STATS) {
+            JsonNode v = out.get(f);
+            if (v == null || v.isNull() || isNumber(v)) continue;
+            String text = v.asText().trim();
+            if (!text.isEmpty() && !text.equalsIgnoreCase("null")) {
+                JsonNode types = out.get("sub_types");
+                if (types == null || types.isNull() || isNumber(types)) {
+                    if (isNumber(types)) out.put("counter_amount", Integer.parseInt(types.asText().trim()));
+                    out.put("sub_types", text);
+                }
+            }
+            String known = KNOWN_STATS.getOrDefault(id, Map.of()).get(f);
+            if (known != null) out.put(f, known);
+            else out.putNull(f);
+        }
     }
 
     // ── ParsedAbility → AbilityData-format JSON ───────────────────────────────
@@ -211,6 +287,10 @@ public class CardCompiler {
                 PowerClause.patch(effectText, effectsNode);
                 TargetClause.patch(effectText, effectsNode);
                 CountBoundClause.patch(effectText, effectsNode);
+                OtherThanClause.patch(effectText, effectsNode);
+                PowerSignClause.patch(effectText, effectsNode);
+                PlayThisClause.patch(effectText, effectsNode, mapper);
+                GiveDonClause.patch(effectText, effectsNode, mapper);
                 if ("PASSIVE".equals(triggerName))
                     PassiveClause.patch(effectText, effectsNode, mapper);
                 BasePowerClause.patch(effectText, effectsNode, mapper);
@@ -355,8 +435,11 @@ public class CardCompiler {
             n.put("nameFilter", nameFilter);
         else
             n.putNull("nameFilter");
-        if (attribute != null)
-            n.put("attribute", attribute);
+        // Only a real attribute: the parser also picks up other parentheses ("(Note: …)"), and
+        // a value that isn't an Attribute stops the whole card from loading
+        String knownAttribute = attribute(attribute);
+        if (knownAttribute != null)
+            n.put("attribute", knownAttribute);
         else
             n.putNull("attribute");
         n.put("max", max);

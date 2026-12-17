@@ -105,10 +105,7 @@ public class Parser {
         List<String> blocks = splitIntoBlocks(cardText);
         List<ParsedAbility> abilities = new ArrayList<>();
         for (String block : blocks) {
-            ParsedAbility ability = parseBlock(block.trim());
-            if (ability != null) {
-                abilities.add(ability);
-            }
+            abilities.addAll(parseBlock(block.trim()));
         }
         return abilities;
     }
@@ -233,7 +230,22 @@ public class Parser {
     // Single block parsing
     // -------------------------------------------------------------------------
 
-    private static ParsedAbility parseBlock(String block) {
+    /**
+     * One ability per trigger: "[On Play] / [When Attacking] …" is the same ability under
+     * each trigger (audit C6), with the same condition, cost and effect.
+     */
+    private static List<ParsedAbility> parseBlock(String block) {
+        List<String> triggers = new ArrayList<>();
+        ParsedAbility first = parseBlock(block, triggers);
+        if (first == null) return List.of();
+        List<ParsedAbility> out = new ArrayList<>();
+        out.add(first);
+        for (String t : triggers.subList(Math.min(1, triggers.size()), triggers.size()))
+            out.add(new ParsedAbility(t, first.condition(), first.cost(), first.character(), first.effect()));
+        return out;
+    }
+
+    private static ParsedAbility parseBlock(String block, List<String> triggers) {
         // --- Step 1: Extract all leading [token] brackets ---
         List<String> tokens = new ArrayList<>();
         String rest = block;
@@ -243,8 +255,8 @@ public class Parser {
             if (!m.find()) break;
             tokens.add(m.group(1).trim());
             rest = rest.substring(m.end()).trim();
-            // "[On Play] / [When Attacking]": one ability with two triggers. The first is kept
-            // (a second trigger is audit C6); the slash mustn't end the brackets.
+            // "[On Play] / [When Attacking]": one ability with two triggers, each given its own
+            // ability by parseBlock(String); the slash mustn't end the brackets.
             rest = rest.replaceFirst("^/\\s*(?=\\[)", "");
             // Skip parenthetical explanation ONLY for keyword abilities.
             // e.g. [Blocker] (After your opponent declares an attack...)
@@ -267,6 +279,7 @@ public class Parser {
         for (String token : tokens) {
             if (TRIGGER_MAP.containsKey(token)) {
                 if (trigger == null) trigger = TRIGGER_MAP.get(token);
+                if (!triggers.contains(TRIGGER_MAP.get(token))) triggers.add(TRIGGER_MAP.get(token));
             } else if (TIMING_MAP.containsKey(token)) {
                 conditions.add(TIMING_MAP.get(token));
             } else {
