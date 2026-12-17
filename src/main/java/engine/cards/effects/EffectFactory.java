@@ -49,9 +49,9 @@ public class EffectFactory {
                 case KO           -> resolveTargets(effectData, gameState, source, sourceCard)
                                          .forEach(c -> gameState.koByEffect(c, source));
                 case TRASH        -> resolveTargets(effectData, gameState, source, sourceCard)
-                                         .forEach(c -> gameState.trash(c.getOwner(), c));
+                                         .forEach(c -> gameState.removeByEffect(c, source, () -> gameState.trash(c.getOwner(), c)));
                 case RETURN_TO_HAND -> resolveTargets(effectData, gameState, source, sourceCard)
-                                         .forEach(c -> gameState.moveCard(c, c.getOwner().getHand()));
+                                         .forEach(c -> gameState.removeByEffect(c, source, () -> gameState.moveCard(c, c.getOwner().getHand())));
                 case POWER_BOOST  -> {
                     Duration dur = effectData.duration();
                     int val = effectData.value();
@@ -94,9 +94,9 @@ public class EffectFactory {
                     }
                 }
                 case MOVE_TO_TOP_DECK -> resolveTargets(effectData, gameState, source, sourceCard)
-                                             .forEach(c -> gameState.moveCard(c, c.getOwner().getDeck()));
+                                             .forEach(c -> gameState.removeByEffect(c, source, () -> gameState.moveCard(c, c.getOwner().getDeck())));
                 case MOVE_TO_BOTTOM_DECK -> resolveTargets(effectData, gameState, source, sourceCard)
-                                             .forEach(c -> gameState.moveCardtoBottom(c, c.getOwner().getDeck()));
+                                             .forEach(c -> gameState.removeByEffect(c, source, () -> gameState.moveCardtoBottom(c, c.getOwner().getDeck())));
                 case SEARCH_DECK -> applySearchDeck(effectData, gameState, source, sourceCard);
                 case PREVENT_ATTACK -> {
                     boolean permanent = effectData.duration() == Duration.WHILE_IN_PLAY;

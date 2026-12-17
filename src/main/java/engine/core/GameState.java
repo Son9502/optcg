@@ -320,10 +320,22 @@ public class GameState {
     public void koByEffect(Card card, Player byPlayer) {
         Player owner = card.getOwner();
         boolean wasOnField = card.getZone() != null && card.getZone().getType() == ZoneType.CHARACTER;
+        if (wasOnField && abilityManager != null && abilityManager.replaceRemoval(card, true, false, byPlayer)) return;
         trash(owner, card);
         if (!wasOnField || abilityManager == null) return;
         abilityManager.dispatch(Trigger.KO_BY_EFFECT, card, owner);
         if (byPlayer != null && byPlayer != owner) abilityManager.dispatch(Trigger.KO_BY_OPPONENT_EFFECT, card, owner);
+    }
+
+    /**
+     * Takes a Character off the field by an effect of {@code byPlayer} that isn't a K.O. (return to
+     * hand, place in the deck, trash), unless a replacement effect applies instead. A card that
+     * isn't on the field is just moved.
+     */
+    public void removeByEffect(Card card, Player byPlayer, Runnable removal) {
+        boolean onField = card.getZone() != null && card.getZone().getType() == ZoneType.CHARACTER;
+        if (onField && abilityManager != null && abilityManager.replaceRemoval(card, false, false, byPlayer)) return;
+        removal.run();
     }
 
     public void trash(Player player, Card card) {
@@ -519,6 +531,8 @@ public class GameState {
                     .filter(c -> c instanceof DonCard).count() >= cost.amount;
             case TRASH, REVEAL -> payingHandCards(player, cost, sourceCard).size() >= cost.amount;
             case TRASH_SELF, RETURN_SELF, PLACE_BOTTOM_SELF -> true;
+            case KO_SELF -> sourceCard != null && sourceCard.getZone() != null
+                    && sourceCard.getZone().getType() == ZoneType.CHARACTER;
             case REST_SELF -> sourceCard != null && !sourceCard.isRested();
             case REST_NAMED, REST_CHARACTER, REST_ANY ->
                 player.getField().getCards().stream().anyMatch(c -> !c.isRested());
@@ -568,7 +582,7 @@ public class GameState {
                     System.out.println(player.getName() + " reveals " + String.join(", ",
                             shown.stream().map(c -> c.getData() != null ? c.getData().name() : "a card").toList()));
                 }
-                case TRASH_SELF -> trash(player, sourceCard);
+                case TRASH_SELF, KO_SELF -> trash(player, sourceCard); // trash() fires [On K.O.] for a Character
                 case REST_SELF -> sourceCard.rest();
                 case REST_NAMED, REST_CHARACTER, REST_ANY -> {
                     List<Card> active = player.getField().getCards().stream().filter(c -> !c.isRested()).toList();

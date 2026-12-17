@@ -19,6 +19,15 @@ public enum Trigger {
     OPPONENT_LIFE_REMOVED,   // "when a card is removed from your opponent's Life cards"
     KO_BY_EFFECT,            // "when this Character is K.O.'d by an effect"
     KO_BY_OPPONENT_EFFECT,   // "when this Character is K.O.'d by your opponent's effect"
+    // Replacement effects: "If <a Character> would be <removed>, you may <cost> instead." Never
+    // dispatched: AbilityManager.replaceRemoval asks for them before the removal happens.
+    WOULD_BE_KO,                        // "would be K.O.'d" (in battle or by any effect)
+    WOULD_BE_KO_BY_EFFECT,              // "would be K.O.'d by an effect"
+    WOULD_BE_KO_BY_OPPONENT_EFFECT,     // "would be K.O.'d by your opponent's effect"
+    WOULD_BE_KO_IN_BATTLE,              // "would be K.O.'d in battle"
+    WOULD_BE_REMOVED,                   // "would be removed from the field" (any way)
+    WOULD_BE_REMOVED_BY_OPPONENT,       // "… by your opponent" (their effect or a battle)
+    WOULD_BE_REMOVED_BY_OPPONENT_EFFECT, // "… by your opponent's effect"
     KEYWORD,                 // Rush, Blocker, Double Attack, Banish, Unblockable, Rush:Character
     PASSIVE,                 // [DON!! xX] passive with no further trigger bracket
 }

@@ -135,7 +135,11 @@ public final class CardReadinessReport {
             Trigger.ON_PLAY, Trigger.WHEN_ATTACKING, Trigger.ON_KO, Trigger.ACTIVATED_MAIN,
             Trigger.COUNTER, Trigger.TRIGGER, Trigger.END_OF_YOUR_TURN, Trigger.END_OF_OPPONENTS_TURN,
             Trigger.OPPONENTS_TURN, Trigger.KEYWORD, Trigger.MAIN, Trigger.OPPONENTS_ATTACK,
-            Trigger.LIFE_REMOVED, Trigger.OPPONENT_LIFE_REMOVED, Trigger.KO_BY_EFFECT, Trigger.KO_BY_OPPONENT_EFFECT);
+            Trigger.LIFE_REMOVED, Trigger.OPPONENT_LIFE_REMOVED, Trigger.KO_BY_EFFECT, Trigger.KO_BY_OPPONENT_EFFECT,
+            // Replacement effects: not dispatched, but asked for before every removal
+            Trigger.WOULD_BE_KO, Trigger.WOULD_BE_KO_BY_EFFECT, Trigger.WOULD_BE_KO_BY_OPPONENT_EFFECT,
+            Trigger.WOULD_BE_KO_IN_BATTLE, Trigger.WOULD_BE_REMOVED, Trigger.WOULD_BE_REMOVED_BY_OPPONENT,
+            Trigger.WOULD_BE_REMOVED_BY_OPPONENT_EFFECT);
 
     /** Conditions that compare a count with {@code conditionValue}. */
     static final Set<Condition> COUNT_CONDITIONS = EnumSet.of(
@@ -321,7 +325,8 @@ public final class CardReadinessReport {
         for (ParsedAbility pa : Parser.parse(text)) {
             for (String part : CostClause.unread(pa.cost())) add(found, card, Check.COST_UNREAD, part);
             // An event ("When this Character is K.O.'d by …") compiles to its own trigger, not PASSIVE
-            if ("Passive".equals(pa.trigger()) && EventClause.read(pa.effect()) == null) {
+            if ("Passive".equals(pa.trigger()) && EventClause.read(pa.effect()) == null
+                    && ReplacementClause.read(pa.effect()) == null) {
                 AbilityData compiled = passive < passives.size() ? passives.get(passive) : null;
                 passive++;
                 String unread = PassiveClause.unreadIf(pa.effect());

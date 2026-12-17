@@ -253,7 +253,10 @@ public class BattleSystem {
                 }
             } else {
                 // CANNOT_KO: character survives a battle it would otherwise lose
-                if (!effectiveTarget.hasKeyword(Keyword.CANNOT_KO)) {
+                // A replacement ("… would be K.O.'d, you may … instead") is offered only if it would be K.O.'d
+                AbilityManager am = gameState.getAbilityManager();
+                if (!effectiveTarget.hasKeyword(Keyword.CANNOT_KO)
+                        && !(am != null && am.replaceRemoval(effectiveTarget, true, true, attacker.getOwner()))) {
                     gameState.trash(targetOwner, effectiveTarget);
                     effectiveTarget.detachDonCards();
                 }

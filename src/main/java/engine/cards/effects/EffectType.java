@@ -41,6 +41,8 @@ public enum EffectType {
     PREVENT_BLOCK,      // Opponent cannot activate a Blocker meeting a condition
     PREVENT_KO,         // Target cannot be K.O.'d (in battle, or by a specific attribute)
     NEGATE,             // Negate the effects of an opponent's card
+    REPLACE,            // The cards a replacement effect protects (its target); value 1 = other than the source.
+                        //   Not applied: AbilityManager.replaceRemoval reads it
 
     // ── Modal ─────────────────────────────────────────────────────────────────
     MODAL,              // "Choose one:" — player selects one of two or more effect lists
