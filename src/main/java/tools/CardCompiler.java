@@ -199,6 +199,8 @@ public class CardCompiler {
      */
     static void fixStats(ObjectNode out) {
         String id = out.path("card_set_id").asText();
+        JsonNode name = out.get("card_name");
+        if (name != null && name.isTextual()) out.put("card_name", baseName(name.asText()));
         // One attribute: "NULL" or "?" is none, and of two ("Slash Special") the first is kept,
         // since a card holds one. A value that isn't an Attribute stops the card loading.
         JsonNode attr = out.get("attribute");
@@ -224,6 +226,40 @@ public class CardCompiler {
             if (known != null) out.put(f, known);
             else out.putNull(f);
         }
+    }
+
+    /** Words that mark a bracket as a printing's label (a promo, a foil, an event), not part of the name. */
+    private static final java.util.regex.Pattern PRINTING_LABEL = java.util.regex.Pattern.compile(
+            "\\b(?:Reprint|SPR?|Foil|Art|Parallel|Pack|Collection|Set|Judge|Version|Anniversary|Tournament"
+            + "|Championship|Cup|Deck|Event|Promo|Manga|Film|Leader|Topper|TR|Edition|Binder|Campaign|Season"
+            + "|Regionals?|Magazine|Playmat|Sealed|Battle|Gift|Release|Fest|Treasure|Box|Prize|Celebration"
+            + "|Bundle|Kit|Store|Standard|Exclusive|Serial|Premium|Super|Special|Illustration|Alt|Golden|Gold"
+            + "|Signature|Winner|Participation|Finalist|Top|Stamp|Stamped|Pre-Release|Prerelease|Launch|Demo"
+            + "|Starter|Booster|Ultra|Double|Heroine|Wanted|Limited|Official|Textured|Full|Jolly|Red|Blue"
+            + "|Green|Yellow|Purple|Black|Vol\\.?|PSA|CS|Arc|ONE PIECE|ST\\d+|OP\\d+|EB\\d+|PRB\\d+)\\b"
+            + "|^[A-Z]+\\d*-\\d+$|^\\d{3,4}$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern ID_TAIL =
+            java.util.regex.Pattern.compile("\\s+-\\s+(?:[A-Z]+\\d*-\\d+\\b.*|\\(.*)$");
+    private static final java.util.regex.Pattern LAST_BRACKET =
+            java.util.regex.Pattern.compile("\\s*(\\[[^\\]]*\\]|\\((?:[^()]|\\([^()]*\\))*\\))$");
+
+    /**
+     * A card's name without its printing's label: "Nami (001)", "Nami (Alternate Art)",
+     * "Nami - OP01-016 (Reprint)" and "Nami [Serial Number]" are all "Nami". A bracket that is part
+     * of the name ("Mr.3 (Galdino)") stays, with a space before it. Every printing of a card then
+     * has the same name, so a name in an effect or condition matches all of them.
+     */
+    static String baseName(String name) {
+        String n = ID_TAIL.matcher(name.trim()).replaceFirst("");
+        while (true) {
+            java.util.regex.Matcher m = LAST_BRACKET.matcher(n);
+            if (!m.find()) break;
+            String bracket = m.group(1);
+            String inner = bracket.substring(1, bracket.length() - 1).trim();
+            if (!bracket.startsWith("[") && !PRINTING_LABEL.matcher(inner).find()) break;
+            n = n.substring(0, m.start()).stripTrailing();
+        }
+        return n.replaceAll("(?<=\\S)\\(", " (");
     }
 
     // ── ParsedAbility → AbilityData-format JSON ───────────────────────────────
