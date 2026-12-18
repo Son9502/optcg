@@ -86,14 +86,13 @@ public final class ContinuousEffects {
             if (!turnMatches(ability.getCondition(), gs, owner)) continue;
             for (EffectData e : ability.getEffects()) {
                 if (!appliesAlways(e)) continue;
-                if (!turnMatches(e.condition(), gs, owner)) continue;
-                if (!EffectFactory.conditionHolds(e, gs, owner, source)) continue;
+                if (!EffectFactory.conditionHolds(e, gs, owner, source)) continue; // its turn too
                 for (Card target : targets(gs, owner, source, e, inHand)) apply(e, target);
             }
         }
     }
 
-    /** [Your Turn] and [Opponent's Turn]; any other condition is checked with the effect. */
+    /** An ability's [Your Turn] or [Opponent's Turn]; an effect's are among its requirements. */
     private static boolean turnMatches(Condition c, GameState gs, Player owner) {
         if (c == Condition.YOUR_TURN) return gs.getActivePlayer() == owner;
         if (c == Condition.OPPONENTS_TURN) return gs.getActivePlayer() != null && gs.getActivePlayer() != owner;

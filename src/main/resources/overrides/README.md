@@ -24,10 +24,29 @@ One file per card, named by its ID:
    mvn exec:java -Dexec.mainClass="tools.CardOverrides" -Dexec.args="ST21-017"
    ```
    This writes `ST21-017.json` here with an empty reason.
-2. Fill in `reason` and edit `abilities`. The names you can use are the engine's enums: `Trigger`, `Condition`, `EffectType`, `Cost.CostType`, `Duration`, `Keyword`, and `Target`'s fields.
+2. Fill in `reason` and edit `abilities`. The names you can use are the engine's enums: `Trigger`, `Condition`, `EffectType`, `Cost.CostType`, `Duration`, `Keyword`, `Requirement.Kind` and `Requirement.Compare`, and `Target`'s fields. Write an effect's conditions as `requirements` (below).
 3. Recompile with `CardCompiler`. It prints how many cards use overrides, and warns if a file names no card.
 4. Check the card with `mvn exec:java -Dexec.mainClass="tools.CardReadinessReport" -Dexec.args="--card ST21-017"`. Overridden cards skip the report's data checks, which compare the text with what the compiler wrote. The engine and play checks still run.
 
 The compiler refuses to run while any override is invalid: a reason left empty, an ID that doesn't match the file name, an unknown field, or abilities that don't load. `CardOverridesTest` checks every file here the same way.
 
-An override can only use what the engine supports. If a card needs something the engine can't express (two conditions on one ability, a filter of "this attribute or that color"), the engine needs that first.
+## Requirements
+
+What must be true for an effect to happen goes in the effect's `requirements`. All of them must hold:
+
+```json
+"requirements": [
+  {"kind": "LIFE", "compare": "AT_MOST", "value": 2},
+  {"kind": "CARDS", "compare": "AT_LEAST", "value": 2, "filter": {"minPower": 5000, "basePower": true}},
+  {"kind": "LEADER", "filter": {"subtype": "Example Crew"}}
+]
+```
+
+- `kind`: what is counted. `LIFE`, `HAND`, `TRASH`, `DECK`, `DON` (on the field) count cards. `CARDS` counts cards that pass `filter`, in the filter's `zone` (your Characters if left out; `"zone": "TRASH"` counts your trash). `LEADER` is 1 if the Leader passes `filter`. `LEADER_COLORS` is how many colors the Leader has. `RESTED` (this card), `BATTLED_CHARACTER` (this card, this turn) and `TURN` are 1 when true.
+- `whose`: `SELF` (the default), `OPPONENT`, or `ALL` for both players added up. For `TURN`, whose turn it is.
+- `compare` and `value`: `AT_LEAST`, `AT_MOST` or `EXACTLY` that number. Leave both out for "at least 1", which reads as "is" for `LEADER`, `RESTED` and `TURN`; "is not" is `"compare": "EXACTLY", "value": 0`.
+- `filter`: `Target`'s fields. In a requirement, `nameFilter` is a whole card name, or names joined with `|` for any of them.
+
+An effect written with `requirements` ignores its `condition`, `conditionValue` and `subtype` for this; an effect without them gets requirements built from those fields, as the compiler writes them. An ability's own `condition` is still only read for `YOUR_TURN` and `OPPONENTS_TURN`: put any other condition on its effects.
+
+An override can only use what the engine supports. If a card needs something the engine can't express (a filter of "this attribute or that color"), the engine needs that first.

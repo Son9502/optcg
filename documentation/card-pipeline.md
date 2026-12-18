@@ -86,6 +86,8 @@ Some cards the compiler can't get right in any general way. Their abilities are 
 | `getBySubtype(subtype)` | `List<CardData>` | O(n) `contains()` scan (multi-word subtype names cannot be tokenised on whitespace) |
 | `getAllCards()` | `Collection<CardData>` | Unmodifiable view of the full index |
 
+Each effect's conditions become **requirements** when it loads (`Requirement`, on `EffectData.requirements`): what is counted (Life, hand, trash, deck or DON!! cards, cards that pass a filter, the Leader, this card rested, the turn), whose, and a comparison with a number. The effect happens only if all of them hold. The compiler still writes the old `condition`, `conditionValue` and `subtype`, and loading turns them into requirements with the same meaning: −N becomes "at most N", a Leader name is the whole name. Overrides can write requirements directly, and two or more on one effect mean "and". An ability's own condition is still read only for [Your Turn] and [Opponent's Turn].
+
 Multi-color cards (e.g., `"Green Yellow"` in the API) are fully supported: `ColorDeserializer` parses all space-separated color tokens into a `List<Color>` on `CardData.colors`. The CLI alternates ANSI color codes per character when displaying multi-color card names.
 
 ## CardCompatibilityReport
