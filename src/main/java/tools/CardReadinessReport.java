@@ -14,6 +14,7 @@ import engine.cards.effects.EffectData;
 import engine.cards.effects.EffectFactory;
 import engine.cards.effects.EffectType;
 import engine.cards.effects.Target;
+import engine.cards.keywords.Keyword;
 import engine.cards.types.CardType;
 import engine.control.Decider;
 import engine.control.Decision;
@@ -117,6 +118,7 @@ public final class CardReadinessReport {
         BASE_POWER_UNREAD(Kind.DATA, "a \"base power becomes N\" the data has no effect for"),
         COUNT_BOUND_UNREAD(Kind.DATA, "a \"cost equal to or less than the number of …\" bound missing from the data"),
         RESTRICTION_UNREAD(Kind.DATA, "a turn-long restriction or \"battles … during this turn\" missing from the data"),
+        CATEGORY_UNREAD(Kind.DATA, "the text does something (a category) that no compiled effect does"),
         STRAY_ADD_DON(Kind.DATA, "an ADD_DON effect the text doesn't ask for"),
         NOT_DISPATCHED(Kind.ENGINE, "the engine never fires this trigger"),
         CRASHES(Kind.PLAY, "resolving the card threw an error"),
@@ -377,7 +379,94 @@ public final class CardReadinessReport {
         if (effects.stream().anyMatch(e -> e.type() == EffectType.ADD_DON) && !DON_DECK.matcher(text).find()) {
             add(found, card, Check.STRAY_ADD_DON, "the text never mentions the DON!! deck");
         }
+        checkCategories(card, text, abilities, found);
         return found;
+    }
+
+    // ── Categories against the compiled effects ─────────────────────────────
+
+    /**
+     * {@link Check#CATEGORY_UNREAD}: each category the text puts the card in ({@link CardCategories},
+     * read from the text) needs at least one compiled effect that does that. A Removal card with
+     * no effect that takes an opponent's card, or a Vanilla card with effects, compiled wrong.
+     * Unique has no check.
+     */
+    static void checkCategories(CardData card, String text, List<AbilityData> abilities, List<Finding> found) {
+        List<EffectData> effects = new ArrayList<>();
+        List<Cost> costs = new ArrayList<>();
+        for (AbilityData a : abilities) {
+            if (a.effects() != null) a.effects().forEach(e -> flatten(e, effects));
+            if (a.costs() != null) costs.addAll(a.costs());
+        }
+        for (CardCategories.Category c : CardCategories.categories(text)) {
+            String missing = categoryMissing(c, effects, costs);
+            if (missing != null) add(found, card, Check.CATEGORY_UNREAD, c.label + ": " + missing);
+        }
+    }
+
+    /** An effect and, for "Choose one", the effects of every choice. */
+    private static void flatten(EffectData e, List<EffectData> out) {
+        out.add(e);
+        if (e.choices() != null) e.choices().forEach(list -> list.forEach(sub -> flatten(sub, out)));
+    }
+
+    private static boolean opponents(EffectData e) {
+        return e.target() != null && (e.target().player() == Target.TargetPlayer.OPPONENT
+                || e.target().player() == Target.TargetPlayer.ALL);
+    }
+
+    private static boolean zone(EffectData e, ZoneType z) {
+        return e.target() != null && e.target().zone() == z;
+    }
+
+    private static boolean any(List<EffectData> effects, java.util.function.Predicate<EffectData> p) {
+        return effects.stream().anyMatch(p);
+    }
+
+    private static boolean type(EffectData e, EffectType... types) {
+        for (EffectType t : types) if (e.type() == t) return true;
+        return false;
+    }
+
+    /** What's missing for category {@code c}, or null if a compiled effect (or cost) does it. */
+    static String categoryMissing(CardCategories.Category c, List<EffectData> effects, List<Cost> costs) {
+        boolean ok = switch (c) {
+            case VANILLA -> effects.isEmpty();
+            case REMOVAL -> any(effects, e -> opponents(e) && type(e, EffectType.KO, EffectType.TRASH,
+                    EffectType.RETURN_TO_HAND, EffectType.MOVE_TO_BOTTOM_DECK, EffectType.MOVE_TO_TOP_DECK));
+            case DISRUPTION -> any(effects, e -> type(e, EffectType.NEGATE, EffectType.PREVENT_BLOCK, EffectType.RESTRICT)
+                    // a reduction is also stored as a POWER_BOOST below 0
+                    || (opponents(e) && type(e, EffectType.POWER_BOOST) && e.value() < 0)
+                    || (opponents(e) && type(e, EffectType.REST, EffectType.POWER_REDUCE, EffectType.COST_MODIFY,
+                            EffectType.PREVENT_ATTACK, EffectType.SET_BASE_POWER, EffectType.KO, EffectType.TRASH,
+                            EffectType.RETURN_TO_HAND, EffectType.MOVE_TO_BOTTOM_DECK)));
+            case BOOST -> any(effects, e -> (type(e, EffectType.POWER_BOOST) && e.value() > 0)
+                    || type(e, EffectType.SET_BASE_POWER));
+            case DRAW -> any(effects, e -> type(e, EffectType.DRAW));
+            case SEARCH -> any(effects, e -> type(e, EffectType.SEARCH_DECK, EffectType.SEARCH_PLAY));
+            case DEPLOY -> any(effects, e -> type(e, EffectType.PLAY_CARD, EffectType.SEARCH_PLAY));
+            case RAMP -> any(effects, e -> type(e, EffectType.ADD_DON, EffectType.SET_DON_ACTIVE));
+            case GIVE_DON -> any(effects, e -> type(e, EffectType.ATTACH_DON));
+            case REACTIVATE -> any(effects, e -> type(e, EffectType.UNREST));
+            case LIFE -> any(effects, e -> type(e, EffectType.ADD_LIFE, EffectType.FLIP_LIFE) || zone(e, ZoneType.LIFE))
+                    || costs.stream().anyMatch(k -> k.type == Cost.CostType.LIFE_TO_HAND
+                            || k.type == Cost.CostType.LIFE_TO_TRASH || k.type == Cost.CostType.LIFE_FACE_UP);
+            case PROTECTION -> any(effects, e -> type(e, EffectType.PREVENT_KO, EffectType.REPLACE)
+                    || (type(e, EffectType.GRANT_KEYWORD) && e.keyword() == Keyword.CANNOT_KO));
+            case GRANT -> any(effects, e -> type(e, EffectType.GRANT_KEYWORD, EffectType.PREVENT_BLOCK, EffectType.PREVENT_KO));
+            case RECURSION -> any(effects, e -> zone(e, ZoneType.TRASH) && type(e, EffectType.PLAY_CARD,
+                    EffectType.RETURN_TO_HAND, EffectType.MOVE_TO_TOP_DECK, EffectType.MOVE_TO_BOTTOM_DECK, EffectType.ADD_LIFE)
+                    || (type(e, EffectType.RETURN_TO_HAND) && e.target() != null
+                            && e.target().player() == Target.TargetPlayer.THIS_CARD));
+            case COST_CUT -> any(effects, e -> type(e, EffectType.COST_MODIFY) && (e.value() < 0 || !opponents(e)));
+            case HAND_ATTACK -> any(effects, e -> opponents(e) && zone(e, ZoneType.HAND)
+                    && type(e, EffectType.TRASH, EffectType.MOVE_TO_BOTTOM_DECK, EffectType.MOVE_TO_TOP_DECK));
+            case DECK_SETUP -> any(effects, e -> type(e, EffectType.MOVE_TO_TOP_DECK, EffectType.MOVE_TO_BOTTOM_DECK,
+                    EffectType.SHUFFLE_DECK) || (type(e, EffectType.TRASH) && zone(e, ZoneType.DECK)));
+            case UNIQUE -> true;
+        };
+        if (ok) return null;
+        return c == CardCategories.Category.VANILLA ? "has effects but the text has none" : "no compiled effect does it";
     }
 
     /** "Look at N cards from the top": a SEARCH_DECK effect with value N and the reveal's filters. */

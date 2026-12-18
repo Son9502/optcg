@@ -114,7 +114,7 @@ class CardReadinessReportTest {
         CardData c = card("[On Play] You may trash 1 card from your hand: Draw 2 cards. [Trigger] Draw 1 card.",
                 "[" + ability("ON_PLAY", "[]") + "]");
 
-        assertEquals(Set.of(TRIGGER_MISSING, EMPTY_ABILITY, COST_MISSING), checks(c));
+        assertEquals(Set.of(TRIGGER_MISSING, EMPTY_ABILITY, COST_MISSING, CATEGORY_UNREAD), checks(c));
     }
 
     @Test
@@ -125,7 +125,7 @@ class CardReadinessReportTest {
                         + ability("WHEN_ATTACKING", "[" + effect("DRAW", 1, "null") + "]") + "]");
 
         List<CardReadinessReport.Finding> found = CardReadinessReport.checkData(c, NAMES);
-        assertEquals(Set.of(COST_MISSING, COST_UNREAD), checks(c));
+        assertEquals(Set.of(COST_MISSING, COST_UNREAD, CATEGORY_UNREAD), checks(c));
         assertTrue(found.stream().anyMatch(f -> f.check() == COST_UNREAD
                 && f.detail().equals("place 2 cards from your trash at the bottom of your deck")));
     }
@@ -220,6 +220,41 @@ class CardReadinessReportTest {
         var overridden = CardReadinessReport.check(c, NAMES, true);
         assertTrue(overridden.stream().noneMatch(f -> f.check().kind == CardReadinessReport.Kind.DATA));
         assertTrue(overridden.stream().anyMatch(f -> f.check() == NOT_DISPATCHED), "[On Block] still isn't fired");
+    }
+
+    @Test
+    void aCategoryNoCompiledEffectDoes_isFlagged_andAnEquivalentEffectClearsIt() throws Exception {
+        String text = "[On Play] Draw 1 card. Then, play this Character card from your trash.";
+        CardData drawOnly = card(text,
+                "[" + ability("ON_PLAY", "[" + effect("DRAW", 1, "{\"player\":\"SELF\"}") + "]") + "]");
+        var findings = CardReadinessReport.checkData(drawOnly, NAMES);
+        assertEquals(Set.of(CATEGORY_UNREAD), checks(drawOnly));
+        assertTrue(findings.stream().allMatch(f -> f.detail().startsWith("Recursion") || f.detail().startsWith("Deploy")),
+                findings.toString());
+
+        CardData both = card(text, "[" + ability("ON_PLAY", "["
+                + effect("DRAW", 1, "{\"player\":\"SELF\"}") + ","
+                + effect("PLAY_CARD", 0, "{\"player\":\"THIS_CARD\",\"zone\":\"TRASH\"}") + "]") + "]");
+        assertEquals(Set.of(), checks(both));
+    }
+
+    @Test
+    void aReductionStoredAsANegativeBoost_isDisruption_notBoost() throws Exception {
+        String text = "[On Play] Give up to 1 of your opponent's Characters -2000 power during this turn.";
+        CardData c = card(text, "[" + ability("ON_PLAY", "["
+                + effect("POWER_BOOST", -2000, "{\"player\":\"OPPONENT\",\"max\":1}") + "]") + "]");
+        assertEquals(Set.of(), checks(c));
+
+        CardData boost = card("[On Play] This Character gains +2000 power during this turn.", "[" + ability("ON_PLAY", "["
+                + effect("POWER_BOOST", -2000, "{\"player\":\"THIS_CARD\",\"max\":1}") + "]") + "]");
+        assertEquals(Set.of(CATEGORY_UNREAD), checks(boost), "a gain stored below 0 isn't a boost");
+    }
+
+    @Test
+    void aCardWithNoText_mustHaveNoEffects() throws Exception {
+        assertEquals(Set.of(), checks(card("", "[]")));
+        CardData stray = card("", "[" + ability("ON_PLAY", "[" + effect("DRAW", 1, "{\"player\":\"SELF\"}") + "]") + "]");
+        assertTrue(checks(stray).contains(CATEGORY_UNREAD));
     }
 
     @Test

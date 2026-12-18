@@ -164,6 +164,7 @@ mvn exec:java -Dexec.mainClass="tools.CardReadinessReport" -Dexec.args="--card O
 | DATA | `BASE_POWER_UNREAD` | "base power becomes N" with no `SET_BASE_POWER` of N in the data |
 | DATA | `COUNT_BOUND_UNREAD` | "a cost equal to or less than the number of …" with no counted bound (`maxCostOf`) on any target |
 | DATA | `RESTRICTION_UNREAD` | A turn-long restriction or "battles your opponent's Character during this turn" that `RestrictionClause` reads, missing from the data |
+| DATA | `CATEGORY_UNREAD` | The text is in a [category](#categories) that no compiled effect, cost or target does (the detail names it): a Removal card with no `KO`, `TRASH`, `RETURN_TO_HAND` or deck move on the opponent's cards, a Draw card with no `DRAW`, a Recursion card with nothing from the trash. A Vanilla card must have no effects. Unique is never flagged |
 | DATA | `STRAY_ADD_DON` | An `ADD_DON` effect when the text never mentions the DON!! deck |
 | ENGINE | `NOT_DISPATCHED` | An ability whose trigger the engine never fires (`[On Block]`), or a passive ability's effect that isn't always-on power, keyword or cost (the detail names its types), usually an event `EventClause` doesn't read |
 | PLAY | `CRASHES` | Resolving the card threw an error |
@@ -173,12 +174,12 @@ A card with no findings is READY. **READY means no check failed, not that the ca
 
 ### Readiness baseline
 
-Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80), costs (#81), whose cards (#82), target filters (#83), always-on effects (#85), event triggers with reveal costs (#86), replacement effects (#87) and the turn rules of E9–E12 (#88) and the compiler fixes C4, C6 and C9–C13:
+Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the search fix (#73), `[Main]` on Events (#76), condition numbers (#77), keyword grants (#79), power limits (#80), costs (#81), whose cards (#82), target filters (#83), always-on effects (#85), event triggers with reveal costs (#86), replacement effects (#87) and the turn rules of E9–E12 (#88) the compiler fixes C4, C6 and C9–C13, and the category check:
 
 | | Baseline | Now |
 |---|---|---|
 | Checked | 2851 | 2851 |
-| READY | 1197 (42.0%) | 1897 (66.5%), with `COST_UNREAD`, `TARGET_ZONE`, `FILTER_LOST`, `CONDITION_UNREAD`, `ALWAYS_ON_UNREAD`, `BASE_POWER_UNREAD`, `COUNT_BOUND_UNREAD` and `RESTRICTION_UNREAD` new (1415 before `CostClause`, 1483 before `TargetClause`, 1477 before filters, 1549 before always-on effects, 1612 before event triggers, 1700 before replacements, 1739 before the turn rules, whose three new checks took 11 cards off READY that they then fixed, 1744 before the compiler fixes) |
+| READY | 1197 (42.0%) | 1762 (61.8%), with `COST_UNREAD`, `TARGET_ZONE`, `FILTER_LOST`, `CONDITION_UNREAD`, `ALWAYS_ON_UNREAD`, `BASE_POWER_UNREAD`, `COUNT_BOUND_UNREAD` `RESTRICTION_UNREAD` and `CATEGORY_UNREAD` new (1415 before `CostClause`, 1483 before `TargetClause`, 1477 before filters, 1549 before always-on effects, 1612 before event triggers, 1700 before replacements, 1739 before the turn rules, whose three new checks took 11 cards off READY that they then fixed, 1744 before the compiler fixes, 1897 before the category check, which took 135 cards off READY) |
 | `NOT_DISPATCHED` | 804 | 211 (528 before always-on effects, 310 before event triggers, 251 before replacements; a second trigger that is `[On Block]` now counts) |
 | `CONDITION_NUMBER` | 382 | 191 (two misreads the cost fix uncovered) |
 | `UNKNOWN_NAME_FILTER` | 245 | 87 |
@@ -203,6 +204,7 @@ Baseline measured 2026-12-12 on `main`, before any compiler fix. Now: after the 
 | `BASE_POWER_UNREAD` | (new) | 6 (16 before `BasePowerClause`) |
 | `COUNT_BOUND_UNREAD` | (new) | 0 (12 before `CountBoundClause`) |
 | `RESTRICTION_UNREAD` | (new) | 0 (4 before `RestrictionClause`) |
+| `CATEGORY_UNREAD` | (new) | 394: Recursion 101, Deck setup 60, Disruption 47, Boost 45, Protection 37, Removal 36, Life 25, Give DON!! 21, others under 20 |
 
 A card can have several findings. Update this table after each compiler or engine fix.
 
@@ -235,7 +237,9 @@ Two more columns describe each card: **keywords** it has itself (Blocker, Rush, 
 
 `csv/card_readiness_report.csv` has the set, categories, keywords and timing of every card. `csv/card_categories_by_set.csv` has the cards and READY cards in each category, for each set and for all sets (`ALL`). The summary prints the overall table.
 
-The patterns cover common wordings. Text that lost its minus sign (C10 in the [starter deck audit](planning/starter-deck-audit.md)) is still read as Disruption when it targets the opponent's cards.
+The categories are also a check. `CATEGORY_UNREAD` flags a card whose text is in a category when nothing in its compiled data does that kind of thing. It's a coarse check: it asks only whether some effect of the right kind is there, not whether it's the right one, so a card can pass with a wrong effect. What it catches is an effect that's missing or compiled as something else ("draw" compiled as `SET_DON_ACTIVE`, "add to your hand" as `ADD_DON`, "−3 cost" as `TRASH`, "play this card from your trash" as a play from the hand). A power reduction stored as a `POWER_BOOST` below 0 on the opponent's cards counts as Disruption, not Boost.
+
+The patterns cover common wordings. A restriction ("you cannot add Life cards to your hand", "you cannot set DON!! cards as active") and a battle K.O. ("K.O.'s your opponent's Character") aren't the effects they name. Text that lost its minus sign (C10 in the [starter deck audit](planning/starter-deck-audit.md)) is still read as Disruption when it targets the opponent's cards.
 
 Measured 2026-12-12, with `[Main]` counted as fired (#77):
 
