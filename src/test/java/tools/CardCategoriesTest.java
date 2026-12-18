@@ -36,6 +36,13 @@ class CardCategoriesTest {
     }
 
     @Test
+    void aBattleKo_andARestriction_areNotTheEffectsTheyName() {
+        assertEquals(EnumSet.of(DRAW), of("[Your Turn] When this Character battles and K.O.'s your opponent's Character, draw 1 card."));
+        assertEquals(EnumSet.of(UNIQUE), of("[On Play] You cannot add Life cards to your hand using your own effects during this turn."));
+        assertEquals(EnumSet.of(UNIQUE), of("[On Play] You cannot set DON!! cards as active using Character effects during this turn."));
+    }
+
+    @Test
     void aCardCanBeInSeveralCategories() {
         assertEquals(EnumSet.of(BOOST, DRAW), of("[Counter] Up to 1 of your Characters gains +2000 power during this battle. Then, draw 1 card."));
     }

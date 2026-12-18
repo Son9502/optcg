@@ -77,7 +77,8 @@ public final class CardCategories {
     private record Rule(Category category, Pattern pattern) {}
 
     private static final List<Rule> RULES = List.of(
-            rule(Category.REMOVAL, "K\\.O\\." + S + "opponent's"
+            // "K.O." the verb, not "K.O.'s" (a battle) or "K.O.'d" (protection or an event)
+            rule(Category.REMOVAL, "K\\.O\\.(?!['\u2019])" + S + "opponent's"
                     + "|(?:return|place) up to \\d+ (?:of your opponent's )?Characters?" + S + "owner's (?:hand|deck)|opponent's" + S + "will be K\\.O\\.'d"
                     + "|(?:return|place|add)" + S + "opponent's" + S + "(?:hand|deck)"
                     + "|trash" + S + "opponent's (?:Characters?|Stage|Leader)"),
@@ -90,10 +91,11 @@ public final class CardCategories {
             rule(Category.SEARCH, "look at (?:up to )?\\d+ cards? from the top of|look at the top \\d+"
                     + "|search your deck"),
             rule(Category.DEPLOY, "\\bplay (?:up to|this card|that card|it\\b|them\\b)"),
-            rule(Category.RAMP, "from your DON!! deck|set" + S + "DON!! cards? as active"),
+            // "cannot set ... as active" is a restriction, not ramp
+            rule(Category.RAMP, "from your DON!! deck|(?<!cannot )set" + S + "DON!! cards? as active"),
             rule(Category.GIVE_DON, "give" + S + "DON!! cards?"),
             rule(Category.LIFE, "to (?:the top of )?(?:your|their|the owner's) Life"
-                    + "|Life (?:cards?|area)" + S + "(?:to|into) (?:your|their|the owner's) hand"
+                    + "|(?<!cannot add )Life (?:cards?|area)" + S + "(?:to|into) (?:your|their|the owner's) hand"
                     + "|from (?:your|the top of your|their) Life|turn" + S + "Life cards?" + S + "face-up"
                     + "|trash" + S + "Life cards?"),
             rule(Category.PROTECTION, "(?:cannot|can't) be (?:K\\.O\\.?'d|removed|rested)"
