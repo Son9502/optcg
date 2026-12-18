@@ -218,7 +218,7 @@ Implemented conditions are marked ✓. Unimplemented are deferred to later phase
 | `IF_THIS_POWER` | `If this Character has [POWER] power or more` | pending |
 | `IF_REVEALED_COST` | `If the revealed card has a cost of N or more` — follows a SEARCH_DECK clause | pending |
 
-> **Parser extraction note:** All conditions above marked ✓ are implemented in `EffectFactory.evaluateCondition()`. `EffectParser.classifyConditionClause()` extracts `IF_LEADER_NAME`, `IF_LEADER_TYPE`, `IF_LEADER_ATTRIBUTE`, `IF_LEADER_MULTICOLORED`, and `IF_FIELD_CHARACTER_TYPE` from raw card text via bracket token types. The remaining conditions (count-based and opponent-facing) still require hand-compiled JSON — the parser does not yet extract numeric threshold conditions from text.
+> **Parser extraction note:** All conditions above marked ✓ become `Requirement`s when the card loads (`Requirement.fromCondition`), and the engine checks those. `EffectParser.classifyConditionClause()` extracts `IF_LEADER_NAME`, `IF_LEADER_TYPE`, `IF_LEADER_ATTRIBUTE`, `IF_LEADER_MULTICOLORED`, and `IF_FIELD_CHARACTER_TYPE` from raw card text via bracket token types. The remaining conditions (count-based and opponent-facing) still require hand-compiled JSON — the parser does not yet extract numeric threshold conditions from text.
 
 ---
 

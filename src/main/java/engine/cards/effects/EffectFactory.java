@@ -4,7 +4,7 @@ import engine.cards.Card;
 import engine.cards.DonCard;
 import engine.cards.abilities.Ability;
 import engine.cards.abilities.AbilityData;
-import engine.cards.abilities.Condition;
+import engine.cards.abilities.Requirement;
 import engine.cards.abilities.Trigger;
 import engine.cards.keywords.Keyword;
 //import engine.cards.types.Attribute;
@@ -16,11 +16,9 @@ import engine.zones.ZoneType;
 import engine.cards.types.Color; 
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 public class EffectFactory {
 
@@ -36,7 +34,7 @@ public class EffectFactory {
     public static Effect build(EffectData effectData, Card sourceCard) {
         return (gameState, source) -> {
             if (effectData == null || effectData.type() == null) return;
-            if (!evaluateCondition(effectData.condition(), effectData.conditionValue(), effectData.subtype(), gameState, source, sourceCard)) return;
+            if (!Requirement.allHold(effectData.requirements(), gameState, source, sourceCard)) return;
 
             switch (effectData.type()) {
                 case DRAW         -> gameState.draw(source, Math.max(effectData.value(), 1));
@@ -152,14 +150,14 @@ public class EffectFactory {
         };
     }
 
-    // ── Condition gate ──────────────────────────────────────────────────────────
+    // ── Requirements ────────────────────────────────────────────────────────────
 
     /**
-     * Whether an effect's own condition holds for {@code source}, the player who controls
-     * {@code sourceCard}. Turn conditions are left to the caller.
+     * Whether an effect's requirements all hold for {@code source}, the player who controls
+     * {@code sourceCard}.
      */
     public static boolean conditionHolds(EffectData e, GameState gs, Player source, Card sourceCard) {
-        return evaluateCondition(e.condition(), e.conditionValue(), e.subtype(), gs, source, sourceCard);
+        return Requirement.allHold(e.requirements(), gs, source, sourceCard);
     }
 
     /** Whether {@code card} passes every filter of {@code t} (type, cost, power, names, color …). */
@@ -167,122 +165,6 @@ public class EffectFactory {
         return matchesFilters(card, t);
     }
 
-    private static boolean evaluateCondition(Condition condition, int conditionValue,
-                                              String subtype,
-                                              GameState gs, Player source, Card sourceCard) {
-        if (condition == null) return true;
-        return switch (condition) {
-            // Enforced externally by TurnManager / Ability.canActivate()
-            case YOUR_TURN, OPPONENTS_TURN, ONCE_PER_TURN -> true;
-            // Permissive stub: caller's chain guarantees the prior effect resolved
-            case IF_YOU_DO -> true;
-            // Precise: check whether the source card is currently rested
-            case IF_RESTED -> sourceCard != null && sourceCard.isRested();
-            case IF_BATTLED_CHARACTER -> sourceCard != null && sourceCard.battledCharacterThisTurn();
-            // Threshold conditions: check whether the relevant count meets the conditionValue
-            case IF_LIFE_COUNT        -> meetsThreshold(source.getLife().size(), conditionValue);
-            case IF_HAND_COUNT        -> meetsThreshold(source.getHand().size(), conditionValue);
-            case IF_DON_COUNT         -> meetsThreshold(source.getCost().getTotalCount(), conditionValue); // "DON!! cards on your field": active, rested and given
-            case IF_CHARACTER_COUNT   -> meetsThreshold(source.getField().size(), conditionValue);
-            case IF_TRASH_COUNT       -> meetsThreshold(source.getTrash().size(), conditionValue);
-            case IF_DECK_COUNT        -> meetsThreshold(source.getDeck().size(), conditionValue);
-            case IF_FIELD_CHARACTER_COST -> source.getField().getCards().stream()
-                    .anyMatch(c -> c.getData() != null && meetsThreshold(c.getEffectiveCost(), conditionValue));
-            case IF_OPPONENT_LIFE_COUNT -> meetsThreshold(getOpponent(gs, source).getLife().size(), conditionValue);
-            case IF_OPPONENT_HAND_COUNT -> meetsThreshold(getOpponent(gs, source).getHand().size(), conditionValue);
-            // Leader is multicolored (has more than one color)
-            case IF_LEADER_MULTICOLORED -> source.getLeader() != null
-                    && source.getLeader().getData() != null
-                    && source.getLeader().getData().colors() != null
-                    && source.getLeader().getData().colors().size() > 1;
-            // Leader has the required named card (e.g. "if your Leader is [Sanji]")
-            case IF_LEADER_NAME -> source.getLeader() != null
-                    && source.getLeader().getData() != null
-                    && subtype != null
-                    && source.getLeader().getData().name().equalsIgnoreCase(subtype);
-            // Leader has the required subtype (e.g. "if your Leader has the {Straw Hat} type")
-            case IF_LEADER_TYPE -> source.getLeader() != null
-                    && source.getLeader().getData() != null
-                    && (subtype == null || containsSubtype(source.getLeader().getData().subTypes(), subtype));
-            // Leader has the required attribute (e.g. "if your Leader has the (Slash) attribute")
-            case IF_LEADER_ATTRIBUTE -> source.getLeader() != null
-                    && source.getLeader().getData() != null
-                    && (subtype == null || attributeMatches(source.getLeader(), subtype));
-            // Any Character on your field has the required subtype
-            case IF_FIELD_CHARACTER_TYPE -> subtype == null || source.getField().getCards().stream()
-                    .filter(c -> c.getData() != null)
-                    .anyMatch(c -> containsSubtype(c.getData().subTypes(), subtype));
-            // Any field Character has base power >= conditionValue
-            case IF_FIELD_CHARACTER_POWER -> source.getField().getCards().stream()
-                    .anyMatch(c -> c.getBasePower() >= conditionValue);
-            // Any field Character matches one of the pipe-joined names;
-            // if conditionValue > 0, also requires base power >= conditionValue
-            case IF_FIELD_CHARACTER_NAME -> {
-                String[] names = (subtype != null) ? subtype.split("\\|") : new String[0];
-                yield source.getField().getCards().stream()
-                        .filter(c -> c.getData() != null)
-                        .filter(c -> Arrays.stream(names)
-                                .anyMatch(n -> c.getData().name().equalsIgnoreCase(n.trim())))
-                        .anyMatch(c -> conditionValue <= 0 || c.getBasePower() >= conditionValue);
-            }
-            case IF_NOT_FIELD_CHARACTER_NAME -> {
-                // "there is a [Name] character" scans both fields — Luffy will be on the opponent's side
-                String[] names = (subtype != null) ? subtype.split("\\|") : new String[0];
-                Player opp = getOpponent(gs, source);
-                yield Stream.concat(
-                        source.getField().getCards().stream(),
-                        opp.getField().getCards().stream())
-                    .filter(c -> c.getData() != null)
-                    .noneMatch(c -> Arrays.stream(names)
-                            .anyMatch(n -> c.getData().name().equalsIgnoreCase(n.trim())));
-            }
-            // Any rested field Character matches the given name
-            case IF_FIELD_CHARACTER_NAME_RESTED -> subtype != null
-                    && source.getField().getCards().stream()
-                    .filter(c -> c.getData() != null && c.isRested())
-                    .anyMatch(c -> c.getData().name().equalsIgnoreCase(subtype));
-            // At least conditionValue Characters on field have cost >= the int in subtype
-            case IF_FIELD_CHARACTER_COST_COUNT -> {
-                int minCost = 0;
-                try { if (subtype != null && !subtype.isBlank()) minCost = Integer.parseInt(subtype.trim()); }
-                catch (NumberFormatException ignored) {}
-                final int costFloor = minCost;
-                long count = source.getField().getCards().stream()
-                        .filter(c -> c.getData() != null && c.getEffectiveCost() >= costFloor)
-                        .count();
-                yield count >= conditionValue;
-            }
-            // Opponent field conditions
-            case IF_OPPONENT_RESTED_CHARACTER_COUNT -> {
-                Player opp = getOpponent(gs, source);
-                long rested = opp.getField().getCards().stream().filter(Card::isRested).count();
-                yield meetsThreshold((int) rested, conditionValue);
-            }
-            case IF_OPPONENT_FIELD_CHARACTER_POWER ->
-                getOpponent(gs, source).getField().getCards().stream()
-                        .anyMatch(c -> c.getBasePower() >= conditionValue);
-            case IF_OPPONENT_CHARACTER_COUNT ->
-                meetsThreshold(getOpponent(gs, source).getField().size(), conditionValue);
-            case IF_OPPONENT_DON_COUNT ->
-                meetsThreshold(getOpponent(gs, source).getCost().size(), conditionValue);
-            case IF_OPPONENT_FIELD_CHARACTER_COST ->
-                getOpponent(gs, source).getField().getCards().stream()
-                        .anyMatch(c -> c.getData() != null && meetsThreshold(c.getEffectiveCost(), conditionValue));
-            case IF_OPPONENT_ATTRIBUTE -> {
-                Player opp = getOpponent(gs, source);
-                yield opp.getLeader() != null
-                        && opp.getLeader().getData() != null
-                        && attributeMatches(opp.getLeader(), subtype);
-            }
-            // Self rested-character count
-            case IF_RESTED_CHARACTER_COUNT -> {
-                long rested = source.getField().getCards().stream().filter(Card::isRested).count();
-                yield meetsThreshold((int) rested, conditionValue);
-            }
-        };
-    }
-
-    /** True if the space-separated subTypes string contains the given token (case-insensitive). */
     /**
      * Whether a card's types include {@code subtype}. Types can have several words
      * ("Straw Hat Crew"), and the data separates them with spaces or slashes, so this
@@ -298,12 +180,6 @@ public class EffectFactory {
             if (!wanted.isEmpty() && types.contains(" " + wanted + " ")) return true;
         }
         return false;
-    }
-
-    /** True if the card's attribute enum name matches the given string (case-insensitive). */
-    private static boolean attributeMatches(Card card, String subtype) {
-        if (card.getData() == null || card.getData().attribute() == null || subtype == null) return false;
-        return card.getData().attribute().name().equalsIgnoreCase(subtype);
     }
 
     // ── Target resolution ───────────────────────────────────────────────────────
@@ -713,22 +589,12 @@ public class EffectFactory {
                 t.maxPower(), t.minPower(), t.subtype(), t.nameFilter(), t.attribute(), t.colors(), t.excludeName(),
                 t.rested(), t.baseCost(), t.basePower(), t.noEffect(), t.maxCostOf());
         return new EffectData(e.type(), e.value(), fromHand, e.subtype(), e.condition(), e.duration(), e.keyword(),
-                e.choices(), e.conditionValue());
+                e.choices(), e.conditionValue(), e.requirements());
     }
 
     /** "Nami's effect", or "The effect" when the source card isn't known. */
     private static String effectOf(Card sourceCard) {
         return sourceCard != null && sourceCard.getData() != null
                 ? sourceCard.getData().name() + "'s effect" : "The effect";
-    }
-
-    /**
-     * Helper for threshold-based conditions: checks whether the count meets the conditionValue threshold.
-     * @param count the actual count to compare against the threshold
-     * @param threshold the conditionValue from EffectData; negative means "less than or equal to -threshold", positive means "greater than or equal to threshold"
-     * @return true if the count meets the threshold condition, false otherwise
-     */
-    private static boolean meetsThreshold(int count, int threshold){
-        return threshold < 0 ? count <= -threshold : count >= threshold;
     }
 }
