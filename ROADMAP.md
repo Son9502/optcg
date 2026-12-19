@@ -4,7 +4,7 @@ Phases 0–2 built the engine (see [CHANGELOG.md](CHANGELOG.md)). From here the 
 
 | Version | What a player gets | ML steps | Status |
 |---|---|---|---|
-| **v1 — MVP** | Learn and practice in the terminal: real starter decks or your own legal deck list, an AI opponent with difficulty levels, a move advisor, a short walkthrough and a guide for each starter-deck leader | Step 0 (card text → effects) can run alongside; it isn't part of the MVP | Not started; see [MVP.md](MVP.md) |
+| **v1 — MVP** | Learn and practice in the terminal: real starter decks or your own legal deck list, an AI opponent with difficulty levels, a move advisor, a short walkthrough and a guide for each starter-deck leader | Step 0 (card text → effects) and the LLM parser assistant can run alongside; neither is part of the MVP | Not started; see [MVP.md](MVP.md) |
 | **v1.1 — Smarter opponent** | A stronger top difficulty and better-ranked advice, from models trained on AI-vs-AI games and measured on a bot ladder | 1 (deck strength), 3 (win probability) | Planned; needs v1's AI |
 | **v1.5 — Find your playstyle** | A short beginner quiz, concept-focused teaching decks, a playstyle profile that recommends colors, starter decks and matchups, with reasons, and a deck editor in the terminal | — (rule-based) | Planned; needs v1's advisor and decision log |
 | **More leader guides** | Guides for leaders beyond the starter decks, added one by one | — | Planned; each leader added once its deck is fully supported |
@@ -21,7 +21,7 @@ The full definition, build order, design rules and a checkable definition of don
 
 1. **Player controller layer**: a `PlayerController` interface (human CLI, AI, scripted), an engine-generated legal-move list, and one stdin reader
 2. **Full-game test**: plays a whole game through the real engine entry points to a declared winner
-3. **Engine completion, scoped to the starter decks**: every card in the MVP decks passes `CardCompatibilityReport` *and* is played by a scripted test
+3. **Engine completion, scoped to the starter decks**: `CardReadinessReport` finds nothing in the MVP decks *and* every card is played by a scripted test
 4. **Real-card decks**: 4–6 real starter decks shipped as card-ID lists only, covering the basic concepts between them
 5. **Heuristic AI opponent**: greedy selection over the legal-move list
 6. **Difficulty levels**
@@ -32,9 +32,15 @@ The full definition, build order, design rules and a checkable definition of don
 11. **Custom decks**: your own deck list, checked against the deck construction rules by one `DeckValidator` (also a `deck-check` command), and playable once legal, with a warning for cards the engine doesn't fully support. Stretch: a `deck` command to build a list one change at a time
 12. **Game screen**: the board, a log of what happened and the advisor's answers, redrawn at every decision in 80 columns
 
-**After v1, not yet scheduled:** asking the advisor in your own words, with an LLM. It would only map a question onto the advisor's fixed questions (or say it can't answer) and reword the evaluator's reasons, never invent them. Opt-in, since it needs network access and an API key; the game stays fully playable offline.
+**After v1 (v1.x), opt-in LLM features.** Each needs a model (a local one, or a hosted one with an API key), so each is opt-in and the game stays fully playable offline without it. The engine decides the rules; an LLM only explains.
 
-**Alongside v1:** ML step 0, a model that turns card text into structured effects. It only needs the existing card pipeline, so it can start at any time without touching the MVP's critical path.
+- **Rules Q&A**, an upgrade to the advisor's `explain`: answers a rules question by retrieving the matching sections of the Comprehensive Rules and citing their § numbers, and says it doesn't know when the retrieved text doesn't support an answer. The rules document is fetched at runtime, never stored in this repo. It ships only after its retrieval and grounding scores are measured on a set of rules questions with known answers.
+- **Asking the advisor in your own words** (not yet scheduled): an LLM maps a question onto the advisor's fixed questions (or says it can't answer) and rewords the evaluator's reasons, never inventing them.
+
+**Alongside v1**, without touching the MVP's critical path:
+
+- **ML step 0:** a model that turns card text into structured effects. It only needs the existing card pipeline, so it can start at any time.
+- **LLM parser assistant:** for cards that `CardReadinessReport` flags, an LLM proposes the effect JSON, checked against a schema, the compiler, the report and a play test. A failed proposal is retried once with the error, then rejected. Accepted proposals go to a review file, and nothing reaches card data without a person approving it. It is a developer tool, not a player feature, and it becomes step 0's LLM baseline. The starter-deck overrides, written by hand, are part of its eval set.
 
 ## v1.1 — Smarter opponent
 
@@ -72,7 +78,7 @@ v1 ships a guide for each starter-deck leader. The rest follow the same format, 
 - **One guide per leader:** what the leader's ability does, its win plan, the key cards and lines in a sample deck, and common mistakes. Drafted from the engine's own data (the leader's ability, its deck archetype, AI-vs-AI games) and checked by hand.
 - **Practice:** play the leader against the AI with the advisor explaining moves, then a few positions that test the leader's key decisions.
 - **What to try next**, from the v1.5 playstyle profile: for example, "you liked a Red aggro leader; try a Red/Green leader next."
-- **Honest coverage:** a leader is added only when every card in its sample deck passes `CardCompatibilityReport` and is played by a scripted test. Most, ideally all, leaders are the target.
+- **Honest coverage:** a leader is added only when `CardReadinessReport` finds nothing in its sample deck and every card is played by a scripted test. Most, ideally all, leaders are the target.
 - Card names and stats are shown as text only, with no card art.
 
 ## v2 — Play in the browser
