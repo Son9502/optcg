@@ -28,9 +28,9 @@ It only uses the card pipeline that exists today (scraper → lexer → parser �
 
 Steps 1 and 3 need only v1's AI and Python with scikit-learn: no OpenSpiel, no GPU. AI-vs-AI games generate unlimited training data, so they don't wait for real players. Models are trained offline and exported to Java (e.g. ONNX), so the game never depends on Python at runtime.
 
-## Optional LLM features (ideas, not scheduled)
+## Optional LLM features
 
-Same rule throughout: the engine decides the rules, and an LLM only explains.
+Same rule throughout: the engine decides the rules, and an LLM only explains. When each is planned is in [ROADMAP.md](../ROADMAP.md#v1--mvp-learn-and-practice-in-the-terminal): the parser assistant alongside v1, Rules Q&A in v1.x.
 
 - **Rules Q&A (RAG):** answer "can I block with a rested character?" by retrieving the matching sections of Bandai's Comprehensive Rules and citing § numbers. The rules document is fetched at runtime, not stored in this repo.
 - **Parser assistant:** for card text `EffectParser` can't handle yet, an LLM proposes the structured effect; it's only accepted once tests and `CardReadinessReport` (which also plays the card) confirm it.
