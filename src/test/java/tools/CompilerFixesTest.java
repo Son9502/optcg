@@ -176,4 +176,26 @@ class CompilerFixesTest {
         assertTrue(noAttribute.get("attribute").isNull());
         assertNull(CardCompiler.attribute("note: a reprint"));
     }
+
+    // ── Printing labels in names ─────────────────────────────────────────────
+
+    @Test
+    void aPrintingsLabel_isTakenOffTheName_butABracketInTheNameStays() {
+        for (String printing : new String[]{"Test Captain", "Test Captain (001)", "Test Captain (Alternate Art)",
+                "Test Captain - TST-001 (Reprint)", "Test Captain - TST-001", "Test Captain [Serial Number]",
+                "Test Captain (Offline Regional 2024)", "Test Captain (TST-009)", "Test Captain (0070)",
+                "Test Captain (010) (Example x ONE PIECE)", "Test Captain (SP)", "Test Captain - (Example Season 1)",
+                "Test Captain (Example Event Pack (Vol. 2))"}) {
+            assertEquals("Test Captain", CardCompiler.baseName(printing), printing);
+        }
+        assertEquals("Agent.9 (Codename)", CardCompiler.baseName("Agent.9(Codename)"), "an alias is part of the name");
+        assertEquals("Agent.9 (Codename)", CardCompiler.baseName("Agent.9 (Codename) (Parallel)"));
+        assertEquals("Test-Crew Cook", CardCompiler.baseName("Test-Crew Cook"));
+
+        ObjectNode entry = MAPPER.createObjectNode();
+        entry.put("card_set_id", "TST-779");
+        entry.put("card_name", "Test Captain (Alternate Art)");
+        CardCompiler.fixStats(entry);
+        assertEquals("Test Captain", entry.get("card_name").asText());
+    }
 }
