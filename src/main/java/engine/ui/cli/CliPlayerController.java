@@ -2,6 +2,7 @@ package engine.ui.cli;
 
 import engine.cards.Card;
 import engine.cards.CardData;
+import engine.cards.effects.CardText;
 import engine.control.Decision;
 import engine.control.Move;
 import engine.control.Option;
@@ -39,7 +40,8 @@ import java.util.stream.Stream;
  *   <li>{@code ?}: the list of commands</li>
  * </ul>
  * {@code l}, {@code t} and {@code i} read only the {@link PlayerView}, so they can't show
- * hidden cards.
+ * hidden cards. {@code i N} also works on a card the decision offers that no zone shows, such
+ * as one a search revealed, and prints what the card plays as ({@link CardText}) under its text.
  */
 public class CliPlayerController implements PlayerController {
 
@@ -303,11 +305,17 @@ public class CliPlayerController implements PlayerController {
         if (don > 0) state.add(don + " DON!! attached");
         if (!state.isEmpty()) out.println("  " + String.join(", ", state));
         if (!d.description().isBlank()) out.println("  " + d.description());
+        // What the engine will do with it, from its data: where this differs from the text, the data wins
+        List<String> plays = CardText.abilities(d);
+        if (!plays.isEmpty()) {
+            out.println("  Plays as:");
+            for (String ability : plays) out.println("    " + ability);
+        }
     }
 
     /** The card with this instance id, if the view shows it. */
     private static Card find(PlayerView view, int id) {
-        return Stream.of(view.hand(), sideCards(view.self()), sideCards(view.opponent()))
+        return Stream.of(view.hand(), sideCards(view.self()), sideCards(view.opponent()), view.offered())
                 .flatMap(List::stream)
                 .filter(c -> c.getInstanceId() == id)
                 .findFirst().orElse(null);

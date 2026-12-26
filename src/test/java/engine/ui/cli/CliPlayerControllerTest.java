@@ -173,6 +173,36 @@ class CliPlayerControllerTest {
     }
 
     @Test
+    void details_workOnACardADecisionOffers_andSayWhatItPlaysAs_butNotOnAHiddenOne() {
+        engine.core.GameState game = engine.setup.GameFactory.createGame(0, 1, 3L);
+        engine.setup.GameSetup setup = new engine.setup.GameSetup(game);
+        setup.initializeGame();
+        Player me = game.getPlayer1();
+        setup.setUpLife(me);
+        // A card a search revealed from the deck, one with an ability
+        engine.cards.Card revealed = me.getDeck().getCards().stream()
+                .filter(c -> !engine.cards.effects.CardText.abilities(c.getData()).isEmpty()).findFirst().orElseThrow();
+        engine.cards.Card faceDown = me.getLife().getCards().get(0);
+        Decision pick = new Decision(DecisionType.EFFECT_TARGET, me, "Choose a card to add to your hand", List.of(
+                new Option(new Move.PickCard(revealed.getInstanceId()), revealed.getData().name()),
+                new Option(new Move.PickCard(faceDown.getInstanceId()), "Life card 1 (face down)"),
+                new Option(new Move.Pass(), "Choose none")));
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        PrintStream print = new PrintStream(out);
+        InputHandler in = new InputHandler(new ByteArrayInputStream("i 1\ni 2\n3\n".getBytes()), print);
+
+        int chosen = new CliPlayerController(in, print, new RecordingViewer())
+                .choose(pick, engine.control.PlayerView.of(game, pick));
+
+        assertEquals(2, chosen);
+        String printed = out.toString();
+        assertTrue(printed.contains(revealed.getData().name() + " [" + revealed.getData().cardType() + "]"), printed);
+        assertTrue(printed.contains("Plays as:\n    " + engine.cards.effects.CardText.abilities(revealed.getData()).get(0)),
+                printed);
+        assertTrue(printed.contains("Entry 2 doesn't name a card."), printed);
+    }
+
+    @Test
     void leaders_showBothLeadersWithLife_withoutOpeningTheField() {
         engine.core.GameState game = engine.setup.GameFactory.createGame(0, 1, 3L);
         new engine.setup.GameSetup(game).initializeGame();
