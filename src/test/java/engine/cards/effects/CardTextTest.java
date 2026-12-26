@@ -34,7 +34,7 @@ class CardTextTest {
     @Test
     void anActivatedAbility_listsItsBracketsAndCosts() throws Exception {
         assertEquals("[Activate: Main] [DON!! x1] [Once Per Turn] Rest 1 of your active DON!! and rest this card:"
-                        + " Draw 1 card. Then, trash up to 1 of your cards in hand.",
+                        + " Draw 1 card. Then, trash up to 1 card from your hand.",
                 render("{'triggerType':'ACTIVATED_MAIN','donRequired':1,'isOncePerTurn':true,"
                         + "'costs':[{'type':'DON_REST','amount':1},{'type':'REST_SELF'}],"
                         + "'effects':[{'type':'DRAW','value':1},"
@@ -65,7 +65,7 @@ class CardTextTest {
 
     @Test
     void aPassiveInTheHand_withATypeAndPowerCount() throws Exception {
-        assertEquals("If you have 1 or more Characters with the {Crew} type and with 7000 power or more,"
+        assertEquals("If you have a Character with the {Crew} type and with 7000 power or more,"
                         + " this card in your hand gets −3 cost.",
                 render("{'triggerType':'PASSIVE','effects':[{'type':'COST_MODIFY','value':-3,"
                         + "'target':{'player':'THIS_CARD','zone':'HAND'},"
@@ -106,6 +106,16 @@ class CardTextTest {
                 render("{'triggerType':'ON_PLAY','costs':[{'type':'REVEAL','amount':1,"
                         + "'filter':{'cardType':'CHARACTER','zone':'HAND','minPower':8000,'maxPower':8000}}],"
                         + "'effects':[{'type':'DRAW','value':1}]}"));
+    }
+
+    @Test
+    void cardWordings_forMulticoloredAndBlockersAndCannotAttack() throws Exception {
+        assertEquals("[On Play] If your Leader is multicolored, up to 1 of your Characters cannot attack during this turn."
+                        + " Then, your opponent cannot activate [Blocker] when your Leader attacks during this turn.",
+                render("{'triggerType':'ON_PLAY','effects':["
+                        + "{'type':'GRANT_KEYWORD','keyword':'CANNOT_ATTACK','target':{'player':'SELF','cardType':'CHARACTER','max':1},"
+                        + "'requirements':[{'kind':'LEADER_COLORS','value':2}]},"
+                        + "{'type':'PREVENT_BLOCK','target':{'player':'SELF','cardType':'LEADER'}}]}"));
     }
 
     @Test
