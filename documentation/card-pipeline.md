@@ -25,6 +25,7 @@ Optional tools:
 mvn exec:java -Dexec.mainClass="tools.CsvGenerator"               # rebuild csv/card_names_subtypes.csv
 mvn exec:java -Dexec.mainClass="tools.EffectTemplateCsvGenerator" # rebuild effect_templates_{generic,unique}.csv
 mvn exec:java -Dexec.mainClass="tools.LexerCoverageReport"        # lexer coverage + manual_overrides_*.csv
+mvn exec:java -Dexec.mainClass="tools.CardRoundTrip"              # the data written back as card text, compared with the text (below)
 ```
 
 `LexerCoverageReport` writes two versions of each override file. `manual_overrides_{generic,unique}.csv` hold only the effect type, trigger and unknown tokens, and are committed. `manual_overrides_{generic,unique}_examples.csv` add the example ability text and stay on your machine.
@@ -267,6 +268,27 @@ Measured 2026-12-12, with `[Main]` counted as fired (#77):
 | Unique | 123 | 24.4% | 1 | 0% |
 
 Protection, Grant and Cost cut were low because they are mostly always-on effects and replacement effects. The engine now applies always-on effects (E3, E4): after that fix, Grant is 16.3% READY and Cost cut 25.0%. Most of the rest are always-on wordings `PassiveClause` doesn't read yet and replacement effects (E6), at 5.5% for Protection.
+
+## CardRoundTrip
+
+`CardRoundTrip` writes each card's compiled abilities back as card text (`CardText`, the same text `i N` shows under "Plays as:") and compares it with the printed text. Wordings never match, so it compares facts each text mentions:
+
+- **numbers:** costs, powers, counts;
+- **names:** `[Name]`, tags left out;
+- **types:** `{Type}`, `"Type"` or `[Type] type`;
+- **attributes:** `(Slash)`;
+- **timing**, **own keywords** and **categories:** `CardCategories` run on both texts, so the categories say whether the data does what the text does.
+
+A card whose facts all agree is MATCH; otherwise each missing or extra fact is listed. It's a lead, not a finding: some differences are only wording ("no other [Name]" against "1 or less"), and some are the printed text's ("3 cost" where the scrape lost a minus sign). It finds what the readiness checks don't look for, such as a lost condition, a lost alternative or a count that became "all".
+
+```bash
+mvn exec:java -Dexec.mainClass="tools.CardRoundTrip"                                   # every card
+mvn exec:java -Dexec.mainClass="tools.CardRoundTrip" -Dexec.args="--starters"          # the preset decks
+mvn exec:java -Dexec.mainClass="tools.CardRoundTrip" -Dexec.args="--sample 25 --seed 7" # 25 at random, the same 25 each time
+mvn exec:java -Dexec.mainClass="tools.CardRoundTrip" -Dexec.args="--card OP11-048"     # one card; --deck works too
+```
+
+It writes `csv/card_round_trip.csv`, which holds both texts, so it stays on your machine like the card data. With 20 cards or fewer it also prints each card's two texts and differences.
 
 ## CsvGenerator
 

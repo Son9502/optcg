@@ -8,6 +8,7 @@ import engine.cards.abilities.Requirement;
 import engine.cards.abilities.Requirement.Compare;
 import engine.cards.abilities.Trigger;
 import engine.cards.effects.Target.TargetPlayer;
+import engine.cards.keywords.Keyword;
 import engine.cards.types.CardType;
 import engine.cards.types.Color;
 import engine.zones.ZoneType;
@@ -98,8 +99,8 @@ public final class CardText {
         String during = passive ? "" : duration(e.duration());
         return switch (e.type()) {
             case DRAW -> "draw " + plural(Math.max(v, 1), "card");
-            case ADD_DON -> "add " + Math.max(v, 1) + " DON!! from your DON!! deck";
-            case SET_DON_ACTIVE -> "set " + (v > 0 ? "up to " + v + " of your" : "all your") + " rested DON!! as active";
+            case ADD_DON -> "add " + plural(Math.max(v, 1), "DON!! card") + " from your DON!! deck";
+            case SET_DON_ACTIVE -> "set " + (v > 0 ? "up to " + v + " of your" : "all of your") + " rested DON!! cards as active";
             case REST -> "rest " + target(e);
             case UNREST -> "set " + target(e) + " as active";
             case KO -> "K.O. " + target(e);
@@ -111,10 +112,13 @@ public final class CardText {
             case POWER_REDUCE -> target(e) + verb(e, " gets ", " get ") + signed(-v) + " power" + during;
             case COST_MODIFY -> target(e) + verb(e, " gets ", " get ") + signed(v) + " cost" + during;
             case SET_BASE_POWER -> "the base power of " + target(e) + verb(e, " becomes ", " become ") + v + during;
-            case GRANT_KEYWORD -> target(e) + verb(e, " gains ", " gain ")
-                    + (e.keyword() == null ? "(no keyword)" : EffectText.keyword(e.keyword())) + during;
+            case GRANT_KEYWORD -> e.keyword() == Keyword.CANNOT_ATTACK ? target(e) + " cannot attack" + during
+                    : e.keyword() == Keyword.CANNOT_BLOCK ? target(e) + " cannot block" + during
+                    : e.keyword() == Keyword.CANNOT_KO ? target(e) + " cannot be K.O.'d" + during
+                    : target(e) + verb(e, " gains ", " gain ")
+                            + (e.keyword() == null ? "(no keyword)" : EffectText.keyword(e.keyword())) + during;
             case PREVENT_ATTACK -> target(e) + " cannot attack" + during;
-            case PREVENT_BLOCK -> target(e) + " cannot be blocked" + during;
+            case PREVENT_BLOCK -> "your opponent cannot activate [Blocker] when " + target(e) + " attacks" + during;
             case PREVENT_KO -> target(e) + " cannot be K.O.'d"
                     + ("IN_BATTLE".equals(e.subtype()) ? " in battle" : "") + during;
             case NEGATE -> "negate the effects of " + target(e);
@@ -124,7 +128,7 @@ public final class CardText {
             case ADD_LIFE -> "add " + plural(Math.max(v, 1), "card") + " from the top of your "
                     + zoneName(t == null || t.zone() == null ? ZoneType.DECK : t.zone()) + " to the top of your Life cards";
             case FLIP_LIFE -> "turn " + Math.max(v, 1) + " of " + whose(t == null ? null : t.player())
-                    + " Life cards face up or face down";
+                    + " Life cards face-up or face-down";
             case SHUFFLE_DECK -> "shuffle your deck";
             case MODAL -> modal(e);
             case ACTIVATE_MAIN -> "activate this card's [Main] effect";
@@ -158,14 +162,14 @@ public final class CardText {
         int n = Math.max(e.value(), 1);
         if (t != null && t.cardType() != null && Set.of(CardType.LEADER, CardType.CHARACTER,
                 CardType.LEADER_OR_CHARACTER).contains(t.cardType())) {
-            return "give " + n + " rested DON!! to " + target(e);
+            return "give " + plural(n, "rested DON!! card") + " to " + target(e);
         }
         int count = t != null && t.max() > 0 ? t.max() : n;
         String state = t == null || t.cardType() == null ? ""
                 : t.cardType() == CardType.ACTIVE_DON ? " active" : t.cardType() == CardType.RESTED_DON ? " rested" : "";
         String to = t != null && t.player() == TargetPlayer.THIS_CARD ? "this card"
                 : t != null && t.player() == TargetPlayer.OPPONENT ? "your opponent's Leader" : "your Leader";
-        return "give " + count + state + " DON!! to " + to;
+        return "give " + count + state + " DON!! card" + (count == 1 ? "" : "s") + " to " + to;
     }
 
     private static String modal(EffectData e) {
@@ -256,10 +260,17 @@ public final class CardText {
         int limit = t.max() > 0 ? t.max() : e.value();
         boolean all = actsOnAll(e);
         String filters = filters(t);
-        String zone = zoneSuffix(t.zone());
         TargetPlayer p = t.player() == null ? TargetPlayer.SELF : t.player();
         boolean leaderOnly = t.cardType() == CardType.LEADER && t.zone() == null;
         if (leaderOnly) return whose(p) + " Leader" + filters;
+        if (t.zone() != null && t.zone() != ZoneType.CHARACTER) {
+            // A zone other than the field: "up to 1 Character card with … from your hand"
+            String from = (MOVES_A_CARD.contains(e.type()) ? " from " : " in ")
+                    + (p == TargetPlayer.ALL ? "either player's" : whose(p)) + " " + zoneWord(t.zone());
+            String noun = noun(t, !all && limit == 1, MOVES_A_CARD.contains(e.type()));
+            return (all ? "all " : "up to " + limit + " ") + noun + filters + from;
+        }
+        String zone = zoneSuffix(t.zone());
         String owner = p == TargetPlayer.ALL ? "" : whose(p) + " ";
         // "up to 1 of your Characters", but "up to 1 Character" with no owner
         String noun = noun(t, owner.isEmpty() && !all && limit == 1, MOVES_A_CARD.contains(e.type()));
@@ -283,7 +294,8 @@ public final class CardText {
 
     private static EffectData withZone(EffectData e, ZoneType zone) {
         Target t = e.target();
-        if (t == null || t.zone() != null) return e;
+        // "Play this card" plays the card itself, wherever it is: no zone to add
+        if (t == null || t.zone() != null || t.player() == TargetPlayer.THIS_CARD) return e;
         Target z = new Target(t.player(), zone, t.cardType(), t.max(), t.maxCost(), t.minCost(), t.maxPower(),
                 t.minPower(), t.subtype(), t.nameFilter(), t.attribute(), t.colors(), t.excludeName(), t.rested(),
                 t.baseCost(), t.basePower(), t.noEffect(), t.maxCostOf(), t.anyOf());
@@ -379,6 +391,20 @@ public final class CardText {
         };
     }
 
+    /** A zone after "your": "hand", "trash", "Life cards". */
+    private static String zoneWord(ZoneType zone) {
+        return switch (zone) {
+            case HAND -> "hand";
+            case TRASH -> "trash";
+            case DECK -> "deck";
+            case LIFE -> "Life cards";
+            case STAGE -> "Stage area";
+            case COST -> "cost area";
+            case DON_DECK -> "DON!! deck";
+            default -> "field";
+        };
+    }
+
     private static String zoneName(ZoneType zone) {
         return switch (zone) {
             case LIFE -> "Life cards";
@@ -417,6 +443,11 @@ public final class CardText {
                 String what = f == null ? "Characters" : noun(f, false, true) + filters(f) + zoneSuffix(f.zone());
                 if (r.compare() == Compare.EXACTLY && r.value() == 0) yield has.replace("have", "have no")
                         .replace(" has ", " has no ") + what;
+                if (r.compare() == Compare.AT_LEAST && r.value() == 1) {
+                    // "you have a Character with 7000 power or more"
+                    String one = f == null ? "Character" : noun(f, true, true) + filters(f) + zoneSuffix(f.zone());
+                    yield has + (one.matches("(?i)[aeiou].*") ? "an " : "a ") + one;
+                }
                 yield has + count(r) + " " + what;
             }
             case LEADER -> {
@@ -424,7 +455,8 @@ public final class CardText {
                         || r.compare() == Compare.AT_MOST && r.value() == 0;
                 yield your + " Leader " + (not ? "doesn't match: " : "") + leader(r.filter());
             }
-            case LEADER_COLORS -> your + " Leader has " + count(r) + " colors";
+            case LEADER_COLORS -> r.compare() == Compare.AT_LEAST && r.value() == 2
+                    ? your + " Leader is multicolored" : your + " Leader has " + count(r) + " colors";
             case RESTED -> r.value() == 0 && r.compare() != Compare.AT_LEAST ? "this card is active" : "this card is rested";
             case BATTLED_CHARACTER -> "this card battled an opponent's Character during this turn";
             case TURN -> r.whose() == TargetPlayer.OPPONENT ? "it's your opponent's turn" : "it's your turn";
@@ -497,7 +529,7 @@ public final class CardText {
             case PLACE_BOTTOM_SELF -> "place this card at the bottom of your deck";
             case LIFE_TO_HAND -> "add " + Math.max(n, 1) + " card" + (n > 1 ? "s" : "") + " from the top of your Life cards to your hand";
             case LIFE_TO_TRASH -> "trash " + Math.max(n, 1) + " card" + (n > 1 ? "s" : "") + " from the top of your Life cards";
-            case LIFE_FACE_UP -> "turn " + Math.max(n, 1) + " of your Life cards face up";
+            case LIFE_FACE_UP -> "turn " + Math.max(n, 1) + " of your Life cards face-up";
         };
     }
 
