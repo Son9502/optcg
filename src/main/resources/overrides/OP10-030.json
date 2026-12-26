@@ -1,0 +1,27 @@
+{
+  "card_set_id": "OP10-030",
+  "reason": "The DON!! refresh is for one card, but the count landed on the target instead of the value, which the engine reads as all of them",
+  "abilities": [
+    {
+      "triggerType": "KEYWORD",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": "BANISH",
+      "effects": []
+    },
+    {
+      "triggerType": "ACTIVATED_MAIN",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {"type": "SET_DON_ACTIVE", "value": 1, "target": {"player": "SELF", "cardType": "DON", "max": 1}},
+        {"type": "RESTRICT", "value": 0, "subtype": "NO_DON_ACTIVE_BY_CHARACTERS", "duration": "THIS_TURN"}
+      ]
+    }
+  ]
+}

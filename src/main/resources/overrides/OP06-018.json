@@ -1,0 +1,33 @@
+{
+  "card_set_id": "OP06-018",
+  "reason": "The second boost depends on the opponent having a high-power Character, not on the first boost happening",
+  "abilities": [
+    {
+      "triggerType": "MAIN",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {"type": "POWER_BOOST", "value": 3000, "duration": "THIS_TURN",
+         "target": {"player": "SELF", "cardType": "LEADER_OR_CHARACTER", "max": 1}},
+        {"type": "POWER_BOOST", "value": 1000, "duration": "THIS_TURN",
+         "target": {"player": "SELF", "cardType": "LEADER_OR_CHARACTER", "max": 1},
+         "requirements": [{"kind": "CARDS", "whose": "OPPONENT", "filter": {"cardType": "CHARACTER", "minPower": 7000}}]}
+      ]
+    },
+    {
+      "triggerType": "TRIGGER",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {"type": "KO", "value": 0,
+         "target": {"player": "OPPONENT", "cardType": "CHARACTER", "max": 1, "maxPower": 5000}}
+      ]
+    }
+  ]
+}

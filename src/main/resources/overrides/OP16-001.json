@@ -1,0 +1,20 @@
+{
+  "card_set_id": "OP16-001",
+  "reason": "The Rush grant can pick either of two kinds of Character, a named one or a typed one with high power; the compiler kept only the power",
+  "abilities": [
+    {
+      "triggerType": "ACTIVATED_MAIN",
+      "donRequired": 0,
+      "isOncePerTurn": true,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {"type": "GRANT_KEYWORD", "value": 0, "keyword": "RUSH", "duration": "THIS_TURN",
+         "target": {"player": "SELF", "cardType": "CHARACTER", "max": 1,
+                    "anyOf": [{"nameFilter": "Monkey.D.Luffy"},
+                              {"subtype": "Whitebeard Pirates", "minPower": 8000}]}}
+      ]
+    }
+  ]
+}
