@@ -1,0 +1,27 @@
+{
+  "card_set_id": "EB02-022",
+  "reason": "Condition counts no power, has no number",
+  "abilities": [
+    {
+      "triggerType": "ON_PLAY",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "PLAY_CARD",
+          "value": 0,
+          "target": {"player": "SELF", "zone": "HAND", "cardType": "CHARACTER", "max": 1, "maxPower": 6000, "noEffect": true},
+          "subtype": null,
+          "duration": null,
+          "keyword": null,
+          "requirements": [
+            {"kind": "CARDS", "compare": "AT_MOST", "value": 2, "filter": {"minPower": 5000}}
+          ]
+        }
+      ]
+    }
+  ]
+}

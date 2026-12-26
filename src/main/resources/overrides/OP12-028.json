@@ -1,0 +1,56 @@
+{
+  "card_set_id": "OP12-028",
+  "reason": "Search filter of two alternatives (an attribute, or a color and card type) lost",
+  "abilities": [
+    {
+      "triggerType": "ACTIVATED_MAIN",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [
+        {
+          "type": "DON_REST",
+          "amount": 1
+        },
+        {
+          "type": "REST_SELF",
+          "amount": 1
+        }
+      ],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "SEARCH_DECK",
+          "value": 5,
+          "target": {
+            "player": "SELF",
+            "zone": "DECK",
+            "max": 1,
+            "anyOf": [
+              {
+                "attribute": "Slash"
+              },
+              {
+                "cardType": "EVENT",
+                "colors": [
+                  "Green"
+                ]
+              }
+            ]
+          },
+          "subtype": null,
+          "duration": null,
+          "keyword": null,
+          "requirements": [
+            {
+              "kind": "LEADER",
+              "filter": {
+                "nameFilter": "Roronoa Zoro"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

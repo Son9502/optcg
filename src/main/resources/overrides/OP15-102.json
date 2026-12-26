@@ -1,0 +1,60 @@
+{
+  "card_set_id": "OP15-102",
+  "reason": "Cost condition read as a Leader type, and the scraped text lost the minus sign",
+  "abilities": [
+    {
+      "triggerType": "PASSIVE",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "COST_MODIFY",
+          "value": -3,
+          "target": {
+            "player": "THIS_CARD",
+            "zone": "HAND"
+          },
+          "subtype": null,
+          "duration": null,
+          "keyword": null,
+          "requirements": [
+            {
+              "kind": "CARDS",
+              "filter": {
+                "subtype": "Sky Island",
+                "minPower": 7000
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "triggerType": "ON_PLAY",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "REST",
+          "value": 0,
+          "target": {
+            "player": "OPPONENT",
+            "cardType": "CHARACTER",
+            "maxCostOf": "OPPONENT_LIFE",
+            "max": 1
+          },
+          "subtype": null,
+          "duration": null,
+          "keyword": null,
+          "requirements": []
+        }
+      ]
+    }
+  ]
+}

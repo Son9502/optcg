@@ -1,0 +1,34 @@
+{
+  "card_set_id": "OP16-005",
+  "reason": "Two-part condition, cost change never applied",
+  "abilities": [
+    {
+      "triggerType": "PASSIVE",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "COST_MODIFY",
+          "value": -3,
+          "target": {"player": "THIS_CARD", "zone": "HAND"},
+          "subtype": null,
+          "duration": null,
+          "keyword": null,
+          "requirements": [{"kind": "CARDS", "filter": {"subtype": "Whitebeard Pirates", "minPower": 8000}}]
+        }
+      ]
+    },
+    {
+      "triggerType": "KEYWORD",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": "BLOCKER",
+      "effects": []
+    }
+  ]
+}

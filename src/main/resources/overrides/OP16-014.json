@@ -1,0 +1,36 @@
+{
+  "card_set_id": "OP16-014",
+  "reason": "[On K.O.] plays from the hand",
+  "abilities": [
+    {
+      "triggerType": "WOULD_BE_REMOVED_BY_OPPONENT_EFFECT",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [{"type": "KO_SELF", "amount": 1}],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {"type": "REPLACE","value": 0, "target": {"player": "SELF", "cardType": "CHARACTER"}}
+      ]
+    },
+    {
+      "triggerType": "ON_KO",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [
+        {
+          "type": "TRASH", "amount": 1,
+          "filter": {"zone": "HAND","cardType": "CHARACTER","minPower": 8000,"maxPower": 8000}
+        }
+      ],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "PLAY_CARD","value": 0,
+          "target": {"player": "THIS_CARD", "zone": "TRASH"}
+        }
+      ]
+    }
+  ]
+}
