@@ -42,11 +42,37 @@ What must be true for an effect to happen goes in the effect's `requirements`. A
 ]
 ```
 
-- `kind`: what is counted. `LIFE`, `HAND`, `TRASH`, `DECK`, `DON` (on the field) count cards. `CARDS` counts cards that pass `filter`, in the filter's `zone` (your Characters if left out; `"zone": "TRASH"` counts your trash). `LEADER` is 1 if the Leader passes `filter`. `LEADER_COLORS` is how many colors the Leader has. `RESTED` (this card), `BATTLED_CHARACTER` (this card, this turn) and `TURN` are 1 when true.
+- `kind`: what is counted. `LIFE`, `HAND`, `TRASH`, `DECK`, `DON` (on the field) count cards. `CARDS` counts cards that pass `filter`, in the filter's `zone` (your Characters if left out; `"zone": "TRASH"` counts your trash). `LEADER` is 1 if the Leader passes `filter`. `LEADER_COLORS` is how many colors the Leader has. `RESTED` (this card), `BATTLED_CHARACTER` (this card, this turn) and `TURN` are 1 when true. `ATTACKER` is 1 if the attacking card passes `filter`, and is only checked by battle protection (below).
 - `whose`: `SELF` (the default), `OPPONENT`, or `ALL` for both players added up. For `TURN`, whose turn it is.
 - `compare` and `value`: `AT_LEAST`, `AT_MOST` or `EXACTLY` that number. Leave both out for "at least 1", which reads as "is" for `LEADER`, `RESTED` and `TURN`; "is not" is `"compare": "EXACTLY", "value": 0`.
 - `filter`: `Target`'s fields. In a requirement, `nameFilter` is a whole card name, or names joined with `|` for any of them.
 
 An effect written with `requirements` ignores its `condition`, `conditionValue` and `subtype` for this; an effect without them gets requirements built from those fields, as the compiler writes them. An ability's own `condition` is still only read for `YOUR_TURN` and `OPPONENTS_TURN`: put any other condition on its effects.
 
-An override can only use what the engine supports. If a card needs something the engine can't express (a filter of "this attribute or that color"), the engine needs that first.
+## Either of two filters
+
+A target's `anyOf` lists alternative filters: a card must pass the target's own filters and at least one alternative. "Reveal up to 1 (Slash) attribute card or green Event":
+
+```json
+"target": {"player": "SELF", "zone": "DECK", "max": 1,
+           "anyOf": [{"attribute": "Slash"}, {"cardType": "EVENT", "colors": ["Green"]}]}
+```
+
+An alternative uses `Target`'s filter fields (type, cost, power, attribute, color, name and so on); its `player`, `zone`, `max` and `maxCostOf` are not used.
+
+## Passive restrictions
+
+Two effects on a `PASSIVE` ability hold for as long as the ability is on:
+
+- **"Cannot be K.O.'d in battle [by …]":** `PREVENT_KO` with `"subtype": "IN_BATTLE"`. Its target is the cards it covers (`THIS_CARD` for this Character). An `ATTACKER` requirement says which attackers it holds against; leave it out for all of them. "If your Leader has the (Slash) attribute, this Character cannot be K.O.'d in battle by (Slash) attribute cards":
+
+  ```json
+  {"type": "PREVENT_KO", "subtype": "IN_BATTLE", "target": {"player": "THIS_CARD"},
+   "requirements": [{"kind": "LEADER", "filter": {"attribute": "Slash"}},
+                    {"kind": "ATTACKER", "filter": {"attribute": "Slash"}}]}
+  ```
+
+  "By Characters without the (Special) attribute" is `{"kind": "ATTACKER", "compare": "EXACTLY", "value": 0, "filter": {"attribute": "Special"}}`. A `PREVENT_KO` without `IN_BATTLE` does nothing on a passive ability yet, because the compiler writes the same effect for "cannot be K.O.'d by effects".
+- **"This card in your hand cannot be played by effects":** `{"type": "RESTRICT", "subtype": "NOT_PLAYED_BY_EFFECTS", "target": {"player": "THIS_CARD", "zone": "HAND"}}`. A "play a card from your hand" effect skips the card. Playing it from the hand yourself, or from the trash or deck by an effect, is still allowed.
+
+An override can only use what the engine supports. If a card needs something the engine can't express, the engine needs that first.

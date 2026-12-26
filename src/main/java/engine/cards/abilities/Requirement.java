@@ -53,6 +53,8 @@ public record Requirement(
         RESTED,            // 1 if this card is rested
         BATTLED_CHARACTER, // 1 if this card battled an opponent's Character this turn
         TURN,              // 1 if it's whose turn
+        ATTACKER,          // 1 if the attacker in the battle being checked matches the filter; 0 outside
+                           // a battle check (only "cannot be K.O.'d in battle by …" passes one)
         IF_YOU_DO,         // "if you do": always 1 for now, since effects resolve in order
         UNMET              // a condition the data names without its subject (no Leader name, an
                            // unknown attribute): never holds, as before requirements
@@ -78,14 +80,26 @@ public record Requirement(
 
     /** Whether every requirement holds for {@code source}, the player who controls {@code sourceCard}. */
     public static boolean allHold(List<Requirement> requirements, GameState gs, Player source, Card sourceCard) {
+        return allHold(requirements, gs, source, sourceCard, null);
+    }
+
+    /** As {@link #allHold(List, GameState, Player, Card)}, during a battle that {@code attacker} is attacking in. */
+    public static boolean allHold(List<Requirement> requirements, GameState gs, Player source, Card sourceCard,
+                                  Card attacker) {
         if (requirements == null) return true;
-        for (Requirement r : requirements) if (!r.holds(gs, source, sourceCard)) return false;
+        for (Requirement r : requirements) if (!r.holds(gs, source, sourceCard, attacker)) return false;
         return true;
     }
 
     public boolean holds(GameState gs, Player source, Card sourceCard) {
+        return holds(gs, source, sourceCard, null);
+    }
+
+    public boolean holds(GameState gs, Player source, Card sourceCard, Card attacker) {
         if (kind == Kind.UNMET) return false;
-        int count = count(gs, source, sourceCard);
+        int count = kind == Kind.ATTACKER
+                ? (attacker != null && matches(attacker) ? 1 : 0)
+                : count(gs, source, sourceCard);
         return switch (compare) {
             case AT_LEAST -> count >= value;
             case AT_MOST -> count <= value;
@@ -161,7 +175,7 @@ public record Requirement(
         Target t = filter;
         Target rest = new Target(t.player(), t.zone(), t.cardType(), t.max(), t.maxCost(), t.minCost(), t.maxPower(),
                 t.minPower(), t.subtype(), null, t.attribute(), t.colors(), t.excludeName(), t.rested(),
-                t.baseCost(), t.basePower(), t.noEffect(), t.maxCostOf());
+                t.baseCost(), t.basePower(), t.noEffect(), t.maxCostOf(), t.anyOf());
         return EffectFactory.matches(card, rest);
     }
 

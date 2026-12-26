@@ -18,6 +18,10 @@ import java.util.List;
  * @param noEffect    only cards with no effect text ("no base effect")
  * @param maxCostOf   a cost bound counted when the effect resolves ("cost equal to or less than the
  *                    number of your opponent's Life cards"); null for none. Checked with maxCost.
+ * @param anyOf       alternative filters ("a (Slash) attribute card or a green Event"): a card must
+ *                    pass this target's own filters and at least one of these. Null or empty for none.
+ *                    Each alternative's filters are checked as a target's are; its player, zone, max
+ *                    and counted cost bound are not used.
  */
 public record Target(
     TargetPlayer player,
@@ -37,7 +41,8 @@ public record Target(
     boolean baseCost,
     boolean basePower,
     boolean noEffect,
-    CostBound maxCostOf){
+    CostBound maxCostOf,
+    List<Target> anyOf){
 
         /** {@code maxPower} for "0 power or less", since 0 means no bound. */
         public static final int ZERO_OR_LESS = -1;
@@ -45,6 +50,15 @@ public record Target(
         /** What a cost bound counts, read when the effect resolves. */
         public enum CostBound {
             LIFE, OPPONENT_LIFE, DON_FIELD, OPPONENT_DON_FIELD
+        }
+
+        /** A target with no alternative filters: the shape every target had before "or" was stored. */
+        public Target(TargetPlayer player, ZoneType zone, CardType cardType, int max, int maxCost, int minCost,
+                      int maxPower, int minPower, String subtype, String nameFilter, Attribute attribute,
+                      List<Color> colors, String excludeName, boolean rested, boolean baseCost,
+                      boolean basePower, boolean noEffect, CostBound maxCostOf) {
+            this(player, zone, cardType, max, maxCost, minCost, maxPower, minPower, subtype, nameFilter,
+                    attribute, colors, excludeName, rested, baseCost, basePower, noEffect, maxCostOf, null);
         }
 
         /** A target with no counted cost bound: the shape every target had before one was stored. */

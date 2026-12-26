@@ -247,8 +247,9 @@ public final class CardReadinessReport {
                 add(found, card, Check.EMPTY_ABILITY, String.valueOf(a.triggerType()));
             }
             if (a.triggerType() == Trigger.PASSIVE && !noEffects) {
-                // Always-on power, keyword and cost effects are applied; the rest of a passive ability isn't
-                String others = a.effects().stream().filter(e -> !ContinuousEffects.appliesAlways(e))
+                // Always-on power, keyword and cost effects, battle K.O. protection and "cannot be played
+                // by effects" are acted on; the rest of a passive ability isn't
+                String others = a.effects().stream().filter(e -> !ContinuousEffects.handled(e))
                         .map(e -> String.valueOf(e.type())).distinct().collect(Collectors.joining(" "));
                 if (!others.isEmpty()) add(found, card, Check.NOT_DISPATCHED, "PASSIVE " + others);
             } else if (a.triggerType() != null && !DISPATCHED.contains(a.triggerType()) && !noEffects) {
