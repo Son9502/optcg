@@ -1,0 +1,32 @@
+{
+  "card_set_id": "EB02-019",
+  "reason": "The [On Play] rest checks the Leader's type, but the compiler kept the condition without the type, so it always happened",
+  "abilities": [
+    {
+      "triggerType": "PASSIVE",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {"type": "GRANT_KEYWORD", "value": 0, "keyword": "RUSH_CHARACTER",
+         "target": {"player": "THIS_CARD"},
+         "requirements": [{"kind": "CARDS", "whose": "OPPONENT", "compare": "AT_LEAST", "value": 2, "filter": {"cardType": "CHARACTER"}}]}
+      ]
+    },
+    {
+      "triggerType": "ON_PLAY",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {"type": "REST", "value": 0,
+         "target": {"player": "OPPONENT", "cardType": "CHARACTER", "max": 1, "maxCost": 4},
+         "requirements": [{"kind": "LEADER", "filter": {"subtype": "Straw Hat Crew"}}]}
+      ]
+    }
+  ]
+}
