@@ -1,0 +1,43 @@
+{
+  "card_set_id": "OP11-114",
+  "reason": "Both players' Life added together",
+  "abilities": [
+    {
+      "triggerType": "MAIN",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [{"type": "DON_REST","amount": 3}],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "KO",
+          "value": 1,
+          "target": {"player": "OPPONENT", "cardType": "CHARACTER", "max":1, "baseCost": true, "maxCost": 5},
+          "subtype": null,
+          "duration": null,
+          "keyword": null,
+          "requirements": [{"kind": "LIFE", "whose": "ALL", "compare": "AT_LEAST", "value": 5}]
+        }
+      ]
+    },
+    {
+      "triggerType": "COUNTER",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "POWER_BOOST",
+          "value": 3000,
+          "target": {"player": "SELF", "cardType": "LEADER", "max": 1},
+          "subtype": null,
+          "duration": "THIS_BATTLE",
+          "requirements": []
+        }
+      ]
+    }
+  ]
+}

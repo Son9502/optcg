@@ -1,0 +1,71 @@
+{
+  "card_set_id" : "ST21-017",
+  "reason" : "K.O's condition has no number",
+  "abilities" : [ {
+    "triggerType" : "MAIN",
+    "donRequired" : 0,
+    "isOncePerTurn" : false,
+    "costs" : [ ],
+    "condition" : null,
+    "keyword" : null,
+    "effects" : [ {
+      "type" : "POWER_REDUCE",
+      "value" : 5000,
+      "target" : {
+        "player" : "OPPONENT",
+        "zone" : null,
+        "cardType" : "CHARACTER",
+        "subtype" : null,
+        "nameFilter" : null,
+        "attribute" : null,
+        "max" : 1,
+        "maxCost" : 0,
+        "minCost" : 0,
+        "maxPower" : 0,
+        "minPower" : 0
+      },
+      "condition" : null,
+      "subtype" : null,
+      "duration" : "THIS_TURN"
+    }, {
+      "type" : "KO",
+      "value" : 0,
+      "target" : {
+        "player" : "OPPONENT",
+        "zone" : null,
+        "cardType" : "CHARACTER",
+        "subtype" : null,
+        "nameFilter" : null,
+        "attribute" : null,
+        "max" : 1,
+        "maxCost" : 0,
+        "minCost" : 0,
+        "maxPower" : 2000,
+        "minPower" : 0
+      },
+      "condition" : null,
+      "subtype" : null,
+      "duration" : null,
+      "requirements" : [ {
+        "kind" : "CARDS",
+        "compare" : "AT_LEAST",
+        "value" : 1,
+        "filter" : {
+          "minPower" : 6000
+        }
+      } ]
+    } ]
+  }, {
+    "triggerType" : "TRIGGER",
+    "donRequired" : 0,
+    "isOncePerTurn" : false,
+    "costs" : [ ],
+    "condition" : null,
+    "keyword" : null,
+    "effects" : [ {
+      "type" : "ACTIVATE_MAIN",
+      "value" : 0,
+      "target" : null
+    } ]
+  } ]
+}

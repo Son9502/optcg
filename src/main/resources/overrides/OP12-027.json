@@ -1,0 +1,31 @@
+{
+  "card_set_id": "OP12-027",
+  "reason": "Compiled as an always-on rest",
+  "abilities": [
+    {
+      "triggerType": "WOULD_BE_KO_BY_OPPONENT_EFFECT",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [{"type": "REST_SELF", "amount": 0}],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "REPLACE",
+          "value": 1,
+          "target":  {"player": "SELF", "cardType": "CHARACTER", "maxCost": 5, "attribute": "Slash"},
+          "requirements": []
+        }
+      ]
+    },
+    {
+      "triggerType": "KEYWORD",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": "BLOCKER",
+      "effects": []
+    }
+  ]
+}

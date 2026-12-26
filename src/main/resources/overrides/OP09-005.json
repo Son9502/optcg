@@ -1,0 +1,64 @@
+{
+  "card_set_id": "OP09-005",
+  "reason": "Opponent's count with base power is lost",
+  "abilities": [
+    {
+      "triggerType": "KEYWORD",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": "BLOCKER",
+      "effects": []
+    },
+    {
+      "triggerType": "ON_PLAY",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "DRAW",
+          "value": 2,
+          "target": {
+            "player": "SELF"
+          },
+          "requirements": [
+            {
+              "kind": "CARDS",
+              "whose": "OPPONENT",
+              "compare": "AT_LEAST",
+              "value": 2,
+              "filter": {
+                "minPower": 5000,
+                "basePower": true
+              }
+            }
+          ]
+        },
+        {
+          "type": "TRASH",
+          "value": 1,
+          "target": {
+            "player": "SELF",
+            "zone": "HAND"
+          },
+          "requirements": [
+            {
+              "kind": "CARDS",
+              "whose": "OPPONENT",
+              "compare": "AT_LEAST",
+              "value": 2,
+              "filter": {
+                "minPower": 5000,
+                "basePower": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

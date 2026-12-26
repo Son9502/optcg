@@ -1,0 +1,79 @@
+{
+  "card_set_id": "OP16-015",
+  "reason": "Leader name \"includes\" plus a DON!! count",
+  "abilities": [
+    {
+      "triggerType": "PASSIVE",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "COST_MODIFY",
+          "value": -2,
+          "target": {
+            "player": "THIS_CARD",
+            "zone": "HAND"
+          },
+          "subtype": null,
+          "duration": null,
+          "keyword": null,
+          "requirements": [
+            {
+              "kind": "LEADER",
+              "filter": {
+                "nameFilter": "Portgas.D.Ace|Ace & Newgate|Luffy & Ace"
+              }
+            },
+            {
+              "kind": "DON",
+              "compare": "AT_LEAST",
+              "value": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "triggerType": "OPPONENTS_ATTACK",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [
+        {
+          "type": "TRASH",
+          "amount": 1,
+          "filter": {
+            "zone": "HAND",
+            "cardType": "CHARACTER",
+            "minPower": 8000,
+            "maxPower": 8000
+          }
+        }
+      ],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "SET_BASE_POWER",
+          "value": 7000,
+          "target": {
+            "player": "SELF",
+            "cardType": "LEADER",
+            "max": 1
+          },
+          "duration": "THIS_TURN"
+        },
+        {
+          "type": "SET_BASE_POWER",
+          "value": 7000,
+          "target": {
+            "player": "THIS_CARD"
+          },
+          "duration": "THIS_TURN"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "card_set_id": "OP12-036",
+  "reason": "Not played by effects from the hand; battle protection from (Slash) attackers",
+  "abilities": [
+    {
+      "triggerType": "PASSIVE",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "RESTRICT",
+          "value": 0,
+          "subtype": "NOT_PLAYED_BY_EFFECTS",
+          "target": {
+            "player": "THIS_CARD",
+            "zone": "HAND"
+          },
+          "duration": null,
+          "keyword": null,
+          "requirements": []
+        }
+      ]
+    },
+    {
+      "triggerType": "PASSIVE",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "PREVENT_KO",
+          "value": 0,
+          "subtype": "IN_BATTLE",
+          "target": {
+            "player": "THIS_CARD"
+          },
+          "duration": null,
+          "keyword": null,
+          "requirements": [
+            {
+              "kind": "LEADER",
+              "filter": {
+                "attribute": "Slash"
+              }
+            },
+            {
+              "kind": "ATTACKER",
+              "filter": {
+                "attribute": "Slash"
+              }
+            }
+          ]
+        },
+        {
+          "type": "POWER_BOOST",
+          "value": 1000,
+          "target": {
+            "player": "THIS_CARD"
+          },
+          "requirements": [
+            {
+              "kind": "LEADER",
+              "filter": {
+                "attribute": "Slash"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

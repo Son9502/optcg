@@ -1,0 +1,82 @@
+{
+  "card_set_id": "EB01-012",
+  "reason": "Type read as a name; \"no other [Name]\" missing",
+  "abilities": [
+    {
+      "triggerType": "ON_PLAY",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "SET_DON_ACTIVE",
+          "value": 2,
+          "target": {
+            "player": "SELF",
+            "cardType": "DON",
+            "max": 2
+          },
+          "subtype": null,
+          "duration": null,
+          "keyword": null,
+          "requirements": [
+            {
+              "kind": "LEADER",
+              "filter": {
+                "subtype": "Supernovas"
+              }
+            },
+            {
+              "kind": "CARDS",
+              "compare": "AT_MOST",
+              "value": 1,
+              "filter": {
+                "nameFilter": "Cavendish"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "triggerType": "WHEN_ATTACKING",
+      "donRequired": 0,
+      "isOncePerTurn": false,
+      "costs": [],
+      "condition": null,
+      "keyword": null,
+      "effects": [
+        {
+          "type": "SET_DON_ACTIVE",
+          "value": 2,
+          "target": {
+            "player": "SELF",
+            "cardType": "DON",
+            "max": 2
+          },
+          "subtype": null,
+          "duration": null,
+          "keyword": null,
+          "requirements": [
+            {
+              "kind": "LEADER",
+              "filter": {
+                "subtype": "Supernovas"
+              }
+            },
+            {
+              "kind": "CARDS",
+              "compare": "AT_MOST",
+              "value": 1,
+              "filter": {
+                "nameFilter": "Cavendish"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
