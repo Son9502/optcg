@@ -64,6 +64,27 @@ class AbilityManagerTest {
     }
 
     @Test
+    void fireListener_hearsEachAbilityThatFires_andNotOneThatDoesnt() {
+        gs.moveCard(TestUtils.makeCard(source, 1000), source.getDeck());
+        Card card = TestUtils.makeCard(source, 2000);
+        Ability onPlay = drawAbility(Trigger.ON_PLAY, 1, false);
+        Ability gated = donGatedDrawAbility(Trigger.ON_PLAY, 1); // no DON!! attached: doesn't fire
+        card.addAbility(onPlay);
+        card.addAbility(gated);
+        List<Ability> heard = new java.util.ArrayList<>();
+        am.setFireListener((ability, from) -> {
+            assertSame(card, from);
+            assertTrue(source.getHand().isEmpty(), "heard before the effects resolve");
+            heard.add(ability);
+        });
+
+        am.dispatch(Trigger.ON_PLAY, card, source);
+
+        assertEquals(List.of(onPlay), heard);
+        assertEquals(1, source.getHand().getCards().size());
+    }
+
+    @Test
     void dispatch_wrongTrigger_doesNotFire() {
         gs.moveCard(TestUtils.makeCard(source, 1000), source.getDeck());
         Card card = TestUtils.makeCard(source, 2000);

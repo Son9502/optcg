@@ -90,6 +90,21 @@ class ReplacementEffectsTest {
     }
 
     @Test
+    void aPaidReplacement_isHeardByTheFireListener() {
+        Card guard = character(p2, 4000, "Crew",
+                replacement(Trigger.WOULD_BE_KO_BY_OPPONENT_EFFECT, THIS, 0, false, cost(Cost.CostType.TRASH, 1)));
+        inHand(p2);
+        List<Card> heard = new java.util.ArrayList<>();
+        gs.getAbilityManager().setFireListener((ability, source) -> heard.add(source));
+
+        gs.koByEffect(guard, p2); // its own player's effect: not covered, nothing paid
+        assertEquals(List.of(), heard);
+        gs.moveCard(guard, p2.getField());
+        gs.koByEffect(guard, p1);
+        assertEquals(List.of(guard), heard);
+    }
+
+    @Test
     void koInBattle_isReplacedByALifeCard_butAKoByAnEffectIsnt() {
         Card guard = character(p2, 2000, "Crew",
                 replacement(Trigger.WOULD_BE_KO_IN_BATTLE, THIS, 0, false, cost(Cost.CostType.LIFE_TO_HAND, 1)));

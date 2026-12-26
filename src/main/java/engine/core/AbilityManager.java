@@ -36,9 +36,19 @@ import java.util.List;
 public class AbilityManager {
 
     private final GameState gameState;
+    private java.util.function.BiConsumer<Ability, Card> onFire = (ability, card) -> {};
 
     public AbilityManager(GameState gameState) {
         this.gameState = gameState;
+    }
+
+    /**
+     * Calls {@code listener} each time an ability fires, before its effects resolve, and
+     * each time a replacement effect is paid: for tests and tools that check which
+     * abilities a game actually used. Replaces any earlier listener.
+     */
+    public void setFireListener(java.util.function.BiConsumer<Ability, Card> listener) {
+        this.onFire = java.util.Objects.requireNonNull(listener, "listener");
     }
 
     // ── Public API ───────────────────────────────────────────────────────────
@@ -188,6 +198,7 @@ public class AbilityManager {
                     if (!gameState.canAffordActivation(owner, ability.getCosts(), source)) continue;
                     if (!gameState.getCostConfirmer().pay(owner, source, ability)) continue;
                     if (!gameState.payActivationCost(owner, ability.getCosts(), source)) continue;
+                    onFire.accept(ability, source);
                     if (ability.isOncePerTurn()) ability.markUsed();
                     gameState.refreshContinuous();
                     return true;
@@ -242,6 +253,7 @@ public class AbilityManager {
     }
 
     private void fireAbility(Ability ability, Card card, Player actingPlayer) {
+        onFire.accept(ability, card);
         for (EffectData effectData : ability.getEffects()) {
             Effect effect = EffectFactory.build(effectData, card);
             effect.apply(gameState, actingPlayer);
