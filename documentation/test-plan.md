@@ -26,7 +26,7 @@ Every test gives the same result on every run: anything random goes through the 
 
 | Role | Level 1: unit | Level 2: scenario | Levels 3–5 | Other checks |
 |---|---|---|---|---|
-| **Librarian** (`tools/`) | `ParserTest`, `EffectLexerTest`, `EffectParserTest`, `TokenTest`: each grammar rule and token type | — | — | Level 6. Every card in the starter decks must show no flags. |
+| **Librarian** (`tools/`) | `ParserTest`, `EffectLexerTest`, `EffectParserTest`, `TokenTest`: each grammar rule and token type | — | — | Level 6. Every card in the starter decks must show no flags: `StarterDeckReadinessTest` fails on any `CardReadinessReport` finding in them (it needs compiled card data, so it's skipped in CI). |
 | **Card database** | `CardDatabaseTest` (data-dependent cases skip without compiled data) | Real decks load from card-ID lists | Level 3 runs on the real decks once they're in | A first-run test: with no `compiled/` folder, card data is fetched and compiled, then the game starts |
 | **Registrar** (deck lists) | `DeckValidatorTest`: one case per rule, and a list breaking several rules reports all of them; `DeckListReaderTest`: a malformed file gives a clear error, not a crash | The deck menu lists only legal decks and warns about unsupported cards; the same file gives the same result from `deck-check` and from the menu | Level 3 runs a custom deck once custom decks are in | The `deck` command (if built): each subcommand with scripted input |
 | **Referee** (`engine/`) | `GameStateTest`, `TurnManagerTest`, `BattleHandlerTest`, `AbilityManagerTest`, `EffectFactoryTest`, `CardTest`, zone tests | **Every card in the starter decks is played at least once**, and each of its abilities fires. Each rules bug gets a failing scenario first, then the fix. | Level 3 invariants; level 4 | — |
@@ -59,7 +59,7 @@ Checked after every decision in level 3 and level 4 games. A failure stops the g
 | Decisions go through `PlayerController`; one stdin reader | Decider and controller unit and scenario tests; `SharedInputTest` |
 | A full game plays to a correctly declared winner | Level 3, on synthetic and then real decks |
 | `GameFactory` deals 4–6 real starter decks | Card database scenario test; level 3 on the real decks |
-| Every card in those decks passes the report and is played by a scripted test | Level 6 on the deck cards; level 2 for each card |
+| Every card in those decks passes the report and is played by a scripted test | Level 6 on the deck cards (`StarterDeckReadinessTest`); level 2 for each card |
 | Difficulty measurably changes the AI's play | Level 5 |
 | A move suggestion at any decision point, with reasons | Advisor unit tests; level 3 with suggestions requested at every decision |
 | A new player gets through the walkthrough unaided | Walkthrough scenario test; level 7 |
