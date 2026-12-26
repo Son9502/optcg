@@ -119,11 +119,12 @@ public final class EffectChoices {
         String whose = owner == null || owner == chooser ? "" : owner.getName() + "'s ";
         Zone zone = card.getZone();
         ZoneType type = zone == null ? null : zone.getType();
-        if (type == ZoneType.LIFE && !card.isFaceUp()) {
+        boolean hidden = !engine.control.PlayerView.canSee(card, chooser); // the same rule as card details
+        if (hidden && type == ZoneType.LIFE) {
             String lifeOf = owner == null || owner == chooser ? "Life card " : owner.getName() + "'s life card ";
             return lifeOf + (zone.getCards().indexOf(card) + 1) + " (face down)";
         }
-        if (type == ZoneType.HAND && owner != null && owner != chooser) {
+        if (hidden) {
             return "Card " + (zone.getCards().indexOf(card) + 1) + " in " + owner.getName() + "'s hand";
         }
         String name = card.getData() != null ? card.getData().name() : "card " + card.getInstanceId();

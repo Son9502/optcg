@@ -41,6 +41,28 @@ class PlayerViewTest {
     }
 
     @Test
+    void aDecisionsOfferedCards_areInTheView_onlyIfTheChooserMaySeeThem() {
+        Card fromDeck = p1.getDeck().getCards().get(0);           // e.g. revealed by a search
+        Card inTheirHand = p2.getHand().getCards().get(0);
+        Card faceDownLife = p1.getLife().getCards().get(0);
+        Card inMyHand = p1.getHand().getCards().get(0);           // shown already: not repeated
+        Decision pick = new Decision(DecisionType.EFFECT_TARGET, p1, "Choose a card", java.util.List.of(
+                new Option(new Move.PickCard(fromDeck.getInstanceId()), "a"),
+                new Option(new Move.PickCard(inTheirHand.getInstanceId()), "b"),
+                new Option(new Move.PickCard(faceDownLife.getInstanceId()), "c"),
+                new Option(new Move.PickCard(inMyHand.getInstanceId()), "d"),
+                new Option(new Move.Pass(), "Choose none")));
+
+        assertEquals(java.util.List.of(fromDeck), PlayerView.of(gs, pick).offered());
+        assertEquals(java.util.List.of(), PlayerView.of(gs, p1).offered());
+
+        faceDownLife.flip(); // face up: anyone may see it, and the view shows it already
+        assertTrue(PlayerView.canSee(faceDownLife, p2));
+        assertTrue(PlayerView.canSee(inTheirHand, p2));
+        assertFalse(PlayerView.canSee(inTheirHand, p1));
+    }
+
+    @Test
     void eachPlayer_getsTheirOwnView() {
         assertEquals(p2.getHand().getCards(), PlayerView.of(gs, p2).hand());
         assertEquals(p1.getName(), PlayerView.of(gs, p2).opponent().name());

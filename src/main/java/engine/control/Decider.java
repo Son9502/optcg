@@ -61,7 +61,7 @@ public final class Decider {
         Objects.requireNonNull(decision, "decision");
         state.refreshContinuous(); // what the chooser sees is the game as it stands
         PlayerController controller = controllerFor(decision.chooser());
-        int choice = controller.choose(decision, PlayerView.of(state, decision.chooser()));
+        int choice = controller.choose(decision, PlayerView.of(state, decision));
         if (!decision.isValidChoice(choice)) {
             throw new IllegalStateException(controller.getClass().getSimpleName() + " chose " + choice
                     + " for " + decision.type() + ", which has options 0 to " + (decision.options().size() - 1));
