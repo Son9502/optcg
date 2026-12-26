@@ -8,12 +8,15 @@ import engine.cards.Leader;
 import engine.cards.abilities.Ability;
 import engine.cards.abilities.AbilityData;
 import engine.cards.abilities.Condition;
+import engine.cards.abilities.Requirement;
 import engine.cards.abilities.Trigger;
 import engine.cards.effects.EffectData;
+import engine.cards.effects.EffectFactory;
 import engine.cards.effects.EffectType;
 import engine.cards.effects.Target;
 import engine.cards.effects.Target.TargetPlayer;
 import engine.cards.keywords.Keyword;
+import engine.cards.types.Attribute;
 import engine.cards.types.CardType;
 import engine.player.Player;
 import engine.zones.ZoneType;
@@ -160,5 +163,95 @@ class ContinuousEffectsTest {
         c.getAbilities().forEach(a -> a.setNegated(true));
         gs.refreshContinuous();
         assertEquals(4000, c.getTotalPower());
+    }
+
+    // ── Passive restrictions: battle K.O. protection and "cannot be played by effects" ──
+
+    private Card fighter(Player owner, Attribute attribute) {
+        CardData data = new CardData("TEST-AT", "TEST-SET", "Fighter", "", "", "TestSet",
+                null, CardType.CHARACTER, attribute, null, 3, 5000, 0, null, 0.0, List.of());
+        Card c = new Card("c-at-" + attribute, data, owner);
+        owner.getField().add(c);
+        return c;
+    }
+
+    private static Requirement attackerIs(Requirement.Compare compare, int value, Attribute attribute) {
+        return new Requirement(Requirement.Kind.ATTACKER, null, compare, value,
+                new Target(TargetPlayer.SELF, null, null, 0, 0, 0, 0, 0, null, null, attribute, null));
+    }
+
+    private static EffectData protection(Requirement... requirements) {
+        return new EffectData(EffectType.PREVENT_KO, 0, thisCard(), ContinuousEffects.IN_BATTLE, null, null, null,
+                null, 0, List.of(requirements));
+    }
+
+    @Test
+    void battleProtection_byAnAttribute_holdsOnlyAgainstAttackersWithIt() {
+        Card guard = card(p1, 3, 3000, 0, null, protection(attackerIs(null, 0, Attribute.Slash)));
+        p1.getField().add(guard);
+        guard.rest();
+        Card slash = fighter(p2, Attribute.Slash);
+        Card strike = fighter(p2, Attribute.Strike);
+        gs.setActivePlayer(p2);
+        BattleSystem battle = new BattleSystem(gs, new TurnManager(gs));
+
+        battle.resolve(slash, guard, 0);
+        assertTrue(p1.getField().getCards().contains(guard), "a (Slash) attacker can't K.O. it in battle");
+        battle.resolve(strike, guard, 0);
+        assertFalse(p1.getField().getCards().contains(guard), "any other attacker can");
+    }
+
+    @Test
+    void battleProtection_withoutAnAttribute_andItsOtherRequirements() {
+        // "cannot be K.O.'d in battle by Characters without the (Special) attribute", while you have 2+ Life
+        Requirement lifeTwo = new Requirement(Requirement.Kind.LIFE, null, Requirement.Compare.AT_LEAST, 2, null);
+        Card guard = card(p1, 3, 3000, 0, null,
+                protection(attackerIs(Requirement.Compare.EXACTLY, 0, Attribute.Special), lifeTwo));
+        p1.getField().add(guard);
+        Card special = fighter(p2, Attribute.Special);
+        Card strike = fighter(p2, Attribute.Strike);
+
+        assertFalse(ContinuousEffects.protectedInBattle(gs, guard, strike), "no Life: its requirement fails");
+        p1.getLife().add(engine.TestUtils.makeCard(p1, 1000));
+        p1.getLife().add(engine.TestUtils.makeCard(p1, 1000));
+        assertTrue(ContinuousEffects.protectedInBattle(gs, guard, strike));
+        assertFalse(ContinuousEffects.protectedInBattle(gs, guard, special));
+        assertTrue(ContinuousEffects.handled(protection()), "the readiness report counts it as acted on");
+    }
+
+    @Test
+    void preventKo_withoutInBattle_isNotABattleProtection() {
+        // The compiler writes this for "cannot be K.O.'d by effects" too: battles must not read it
+        EffectData unmarked = new EffectData(EffectType.PREVENT_KO, 0, thisCard(), null, null, null, null, null, 0);
+        Card guard = card(p1, 3, 3000, 0, null, unmarked);
+        p1.getField().add(guard);
+        assertFalse(ContinuousEffects.protectedInBattle(gs, guard, fighter(p2, Attribute.Strike)));
+        assertFalse(ContinuousEffects.handled(unmarked));
+    }
+
+    @Test
+    void notPlayedByEffects_keepsTheCardOutOfAPlayFromTheHand_butNotFromTheTrash() {
+        Target inHand = new Target(TargetPlayer.THIS_CARD, ZoneType.HAND, null, 1, 0, 0, 0, 0, null, null, null, null);
+        EffectData restriction = new EffectData(EffectType.RESTRICT, 0, inHand,
+                ContinuousEffects.NOT_PLAYED_BY_EFFECTS, null, null, null, null, 0);
+        Card stubborn = card(p1, 3, 4000, 0, null, restriction);
+        Card other = card(p1, 2, 3000, 0, null);
+        gs.moveCard(stubborn, p1.getHand());
+        gs.moveCard(other, p1.getHand());
+
+        EffectFactory.build(play(ZoneType.HAND, 0), null).apply(gs, p1);
+        assertTrue(p1.getHand().getCards().contains(stubborn));
+        assertTrue(p1.getField().getCards().contains(other), "the other card is played");
+
+        gs.moveCard(stubborn, p1.getTrash());
+        EffectFactory.build(play(ZoneType.TRASH, 1), null).apply(gs, p1);
+        assertTrue(p1.getField().getCards().contains(stubborn), "the restriction holds only in the hand");
+        assertTrue(ContinuousEffects.handled(restriction));
+    }
+
+    private static EffectData play(ZoneType from, int max) {
+        return new EffectData(EffectType.PLAY_CARD, 0,
+                new Target(TargetPlayer.SELF, from, CardType.CHARACTER, max, 0, 0, 0, 0, null, null, null, null),
+                null, null, null, null, null, 0);
     }
 }

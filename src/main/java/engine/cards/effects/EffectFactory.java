@@ -9,6 +9,7 @@ import engine.cards.abilities.Trigger;
 import engine.cards.keywords.Keyword;
 //import engine.cards.types.Attribute;
 import engine.cards.types.CardType;
+import engine.core.ContinuousEffects;
 import engine.core.GameState;
 import engine.player.Player;
 import engine.zones.Zone;
@@ -246,6 +247,8 @@ public class EffectFactory {
         List<Card> filtered = pool.stream()
                 .filter(c -> matchesFilters(c, t))
                 .filter(c -> counted < 0 || (c.getData() != null && c.getEffectiveCost() <= counted))
+                // "This card in your hand cannot be played by effects"
+                .filter(c -> e.type() != EffectType.PLAY_CARD || !ContinuousEffects.cannotBePlayedByEffects(gs, c))
                 .collect(Collectors.toList());
 
         // Determine how many to act on: max takes priority, else value; 0 = all
@@ -360,6 +363,10 @@ public class EffectFactory {
                 if (card.getData().colors().stream()
                         .noneMatch(c -> c == targetColor)) return false;
             }
+        }
+        // Alternatives ("a (Slash) attribute card or a green Event"): at least one must pass
+        if (t.anyOf() != null && !t.anyOf().isEmpty()) {
+            return t.anyOf().stream().anyMatch(alt -> alt != null && matchesFilters(card, alt));
         }
         return true;
     }
@@ -587,7 +594,7 @@ public class EffectFactory {
         if (t == null || t.zone() != null) return e;
         Target fromHand = new Target(t.player(), ZoneType.HAND, t.cardType(), t.max(), t.maxCost(), t.minCost(),
                 t.maxPower(), t.minPower(), t.subtype(), t.nameFilter(), t.attribute(), t.colors(), t.excludeName(),
-                t.rested(), t.baseCost(), t.basePower(), t.noEffect(), t.maxCostOf());
+                t.rested(), t.baseCost(), t.basePower(), t.noEffect(), t.maxCostOf(), t.anyOf());
         return new EffectData(e.type(), e.value(), fromHand, e.subtype(), e.condition(), e.duration(), e.keyword(),
                 e.choices(), e.conditionValue(), e.requirements());
     }

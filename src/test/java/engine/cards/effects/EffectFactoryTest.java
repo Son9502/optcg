@@ -2350,4 +2350,52 @@ class EffectFactoryTest {
         assertTrue(a1.isNegated(), "First card's ability should be negated");
         assertTrue(a2.isNegated(), "Second card's ability should be negated");
     }
+
+    // ── Alternative filters: "a (Slash) attribute card or a green Event" ──
+
+    private static Target filter(CardType type, Attribute attribute, List<Color> colors) {
+        return new Target(null, null, type, 0, 0, 0, 0, 0, null, null, attribute, colors);
+    }
+
+    private static Target anyOf(int maxCost, Target... alternatives) {
+        return new Target(Target.TargetPlayer.SELF, ZoneType.DECK, null, 1, maxCost, 0, 0, 0, null, null, null, null,
+                null, false, false, false, false, null, List.of(alternatives));
+    }
+
+    @Test
+    void anyOf_aCardMatchesIfItPassesOneAlternative_andTheTargetsOwnFilters() {
+        Target slashOrGreenEvent = anyOf(0, filter(null, Attribute.Slash, null),
+                filter(CardType.EVENT, null, List.of(Color.Green)));
+        Card slash = makeAttributeCard(source, 5000, 5, Attribute.Slash);
+        Card greenEvent = makeColorCard(source, 0, 2, Color.Green, CardType.EVENT);
+        Card redEvent = makeColorCard(source, 0, 2, Color.Red, CardType.EVENT);
+        Card strike = makeAttributeCard(source, 5000, 5, Attribute.Strike);
+
+        assertTrue(EffectFactory.matches(slash, slashOrGreenEvent));
+        assertTrue(EffectFactory.matches(greenEvent, slashOrGreenEvent));
+        assertFalse(EffectFactory.matches(redEvent, slashOrGreenEvent));
+        assertFalse(EffectFactory.matches(strike, slashOrGreenEvent));
+
+        Target cheap = anyOf(3, filter(null, Attribute.Slash, null), filter(CardType.EVENT, null, List.of(Color.Green)));
+        assertFalse(EffectFactory.matches(slash, cheap), "the target's own cost bound still applies");
+        assertTrue(EffectFactory.matches(greenEvent, cheap));
+    }
+
+    @Test
+    void anyOf_isReadFromJson_andAPlayFromTheHandKeepsIt() throws Exception {
+        Target t = new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+                "{\"player\": \"SELF\", \"max\": 1, \"anyOf\": [{\"attribute\": \"Slash\"}, "
+                        + "{\"cardType\": \"EVENT\", \"colors\": [\"Green\"]}]}", Target.class);
+        assertEquals(2, t.anyOf().size());
+        assertEquals(Attribute.Slash, t.anyOf().get(0).attribute());
+
+        Card strike = makeAttributeCard(source, 3000, 2, Attribute.Strike);
+        Card slash = makeAttributeCard(source, 4000, 2, Attribute.Slash);
+        gs.moveCard(strike, source.getHand());
+        gs.moveCard(slash, source.getHand());
+        EffectData play = new EffectData(EffectType.PLAY_CARD, 0, t, null, null, null, null, null, 0);
+        EffectFactory.build(play, null).apply(gs, source);
+        assertTrue(source.getField().getCards().contains(slash));
+        assertTrue(source.getHand().getCards().contains(strike), "the zone added for a play keeps the alternatives");
+    }
 }

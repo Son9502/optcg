@@ -3,6 +3,7 @@ package engine.core;
 import engine.cards.Card;
 import engine.cards.abilities.Ability;
 import engine.cards.abilities.Condition;
+import engine.cards.abilities.Requirement;
 import engine.cards.abilities.Trigger;
 import engine.cards.effects.EffectData;
 import engine.cards.effects.EffectFactory;
@@ -55,6 +56,80 @@ public final class ContinuousEffects {
         return t == null || t.zone() != ZoneType.HAND || t.player() == Target.TargetPlayer.THIS_CARD;
     }
 
+    /**
+     * Whether the engine acts on this effect of a passive ability: always-on effects, a battle
+     * K.O. protection ({@link #protectedInBattle}) and "cannot be played by effects"
+     * ({@link #cannotBePlayedByEffects}).
+     */
+    public static boolean handled(EffectData e) {
+        return appliesAlways(e) || isBattleProtection(e) || isPlayRestriction(e);
+    }
+
+    /**
+     * The PREVENT_KO subtype for "cannot be K.O.'d in battle [by …]". The compiler writes a passive
+     * PREVENT_KO for other protections too ("cannot be K.O.'d by effects"), which the engine doesn't
+     * act on yet, so only one marked this way protects in battle.
+     */
+    public static final String IN_BATTLE = "IN_BATTLE";
+
+    static boolean isBattleProtection(EffectData e) {
+        return e != null && e.type() == EffectType.PREVENT_KO && IN_BATTLE.equals(e.subtype());
+    }
+
+    /** The restriction subtype for "this card in your hand cannot be played by effects". */
+    public static final String NOT_PLAYED_BY_EFFECTS = "NOT_PLAYED_BY_EFFECTS";
+
+    static boolean isPlayRestriction(EffectData e) {
+        return e != null && e.type() == EffectType.RESTRICT && NOT_PLAYED_BY_EFFECTS.equals(e.subtype());
+    }
+
+    /**
+     * Whether a passive "cannot be K.O.'d in battle" covers {@code defender} against {@code attacker}.
+     * The passive is a PREVENT_KO with subtype {@value #IN_BATTLE} on one of the defender's owner's
+     * cards in play; its target says
+     * which cards it covers (this card if left out), and an {@code ATTACKER} requirement says which
+     * attackers it holds against ("by (Slash) attribute cards"). Its other requirements, its
+     * [DON!! xN] and its turn are checked as for any always-on effect.
+     */
+    public static boolean protectedInBattle(GameState gs, Card defender, Card attacker) {
+        Player owner = defender == null ? null : defender.getOwner();
+        if (owner == null) return false;
+        for (Card source : inPlay(owner)) {
+            for (Ability ability : source.getAbilities()) {
+                if (!applies(ability, gs, owner, source, false)) continue;
+                for (EffectData e : ability.getEffects()) {
+                    if (!isBattleProtection(e)) continue;
+                    if (!Requirement.allHold(e.requirements(), gs, owner, source, attacker)) continue;
+                    if (targets(gs, owner, source, e, false).contains(defender)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether "this card in your hand cannot be played by effects" holds for {@code card}: it's in
+     * its owner's hand and has a passive RESTRICT {@value #NOT_PLAYED_BY_EFFECTS} whose requirements hold.
+     */
+    public static boolean cannotBePlayedByEffects(GameState gs, Card card) {
+        if (card == null || card.getZone() == null || card.getZone().getType() != ZoneType.HAND) return false;
+        Player owner = card.getOwner();
+        for (Ability ability : card.getAbilities()) {
+            if (!applies(ability, gs, owner, card, true)) continue;
+            for (EffectData e : ability.getEffects()) {
+                if (isPlayRestriction(e) && EffectFactory.conditionHolds(e, gs, owner, card)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** A passive ability that is on: not negated, its [DON!! xN] met, its turn matching. */
+    private static boolean applies(Ability ability, GameState gs, Player owner, Card source, boolean inHand) {
+        if (ability.getTriggerType() != Trigger.PASSIVE || ability.isNegated()) return false;
+        if (ability.getDonRequired() > 0 && (inHand || source.countDon() < ability.getDonRequired())) return false;
+        return turnMatches(ability.getCondition(), gs, owner);
+    }
+
     /** Clears and reapplies every always-on effect in the game. */
     public static void refresh(GameState gs) {
         List<Player> players = new ArrayList<>(2);
@@ -81,9 +156,7 @@ public final class ContinuousEffects {
 
     private static void applyAbilities(GameState gs, Player owner, Card source, boolean inHand) {
         for (Ability ability : source.getAbilities()) {
-            if (ability.getTriggerType() != Trigger.PASSIVE || ability.isNegated()) continue;
-            if (ability.getDonRequired() > 0 && (inHand || source.countDon() < ability.getDonRequired())) continue;
-            if (!turnMatches(ability.getCondition(), gs, owner)) continue;
+            if (!applies(ability, gs, owner, source, inHand)) continue;
             for (EffectData e : ability.getEffects()) {
                 if (!appliesAlways(e)) continue;
                 if (!EffectFactory.conditionHolds(e, gs, owner, source)) continue; // its turn too

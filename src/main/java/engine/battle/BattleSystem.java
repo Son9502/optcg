@@ -6,6 +6,7 @@ import engine.cards.abilities.Trigger;
 import engine.cards.keywords.Keyword;
 import engine.cards.types.CardType;
 import engine.core.AbilityManager;
+import engine.core.ContinuousEffects;
 import engine.core.GameState;
 import engine.core.TurnManager;
 import engine.player.Player;
@@ -262,6 +263,7 @@ public class BattleSystem {
                 // A replacement ("… would be K.O.'d, you may … instead") is offered only if it would be K.O.'d
                 AbilityManager am = gameState.getAbilityManager();
                 if (!effectiveTarget.hasKeyword(Keyword.CANNOT_KO)
+                        && !ContinuousEffects.protectedInBattle(gameState, effectiveTarget, attacker)
                         && !(am != null && am.replaceRemoval(effectiveTarget, true, true, attacker.getOwner()))) {
                     gameState.trash(targetOwner, effectiveTarget);
                     effectiveTarget.detachDonCards();
