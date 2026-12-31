@@ -15,6 +15,84 @@ Phases 0–2 built the engine (see [CHANGELOG.md](CHANGELOG.md)). From here the 
 
 ---
 
+## Screens by version
+
+How the game looks at each step. Every screen shows the whole board for both players: the Leader, the **Stage** (one slot each, empty or holding a Stage card), up to five Characters, Life, hand, deck, Trash and DON!!.
+
+| Version | Screen | Why then |
+|---|---|---|
+| **v1** | A stacked game screen in 80 columns: both players' boards, the log, the advisor, then the options ([MVP.md](MVP.md) items 12 and 14). With piped input it prints a plain transcript instead | It fits any terminal, and a learner sees the whole position at once |
+| **v1.5** | Optional: the board drawn as card boxes, with the advisor, log and hand in panels beside it, and cards picked with the arrow keys | Panels need about 110 columns and a terminal library, which the v1.5 deck editor needs anyway. v2 replaces this screen, so it can be skipped |
+| **v2** | A browser table: cards as colored frames showing cost, power and keywords (no art), the advisor's suggested card and target marked on the board, and a coach panel beside it with the suggestion, the reason and the legal moves | v2 already moves play to the browser |
+| **v3** | v2's table, plus chat between human players | There are no human opponents before online play |
+
+Chatting with the CPU or the advisor in your own words isn't planned for any version: an LLM stating rules risks teaching the wrong game (see [MVP.md](MVP.md#out-of-scope)).
+
+The mockups below show the same moment: Turn 4, your Main Phase, Red Luffy against Green Zoro. Card names, powers and costs are placeholders.
+
+**v1: stacked, 80 columns**
+
+```text
+┌─ OPPONENT ───────────────────────────────────────────────────────────────────┐
+│ Green Zoro · Life ■■■ · Hand 6 · Deck 34 · Trash 3 · DON!! ●●●●●             │
+│ Leader  Roronoa Zoro    5000  active    Stage  (empty)                       │
+│         1 Jinbe         4000  rested                                         │
+│         2 Law           2000  active    [Blocker]                            │
+└──────────────────────────────────────────────────────────────────────────────┘
+┌─ YOU · Turn 4 · Main Phase ──────────────────────────────────────────────────┐
+│ Red Luffy · Life ■■■■ · Hand 4 · Deck 33 · Trash 2 · DON!! ●●○○ (2 left)     │
+│ Leader  Monkey.D.Luffy  5000  active    Stage  Thousand Sunny                │
+│         1 Nami          2000  active                                         │
+│         2 Zoro          5000  rested                                         │
+│         3 Sanji         4000  active    [Rush]  played this turn             │
+│ Hand    Chopper c1 · Nico Robin c3 · Guard Point c1 [Counter] · Usopp c2     │
+└──────────────────────────────────────────────────────────────────────────────┘
+┌─ LOG ────────────────────────────────────────────────────────────────────────┐
+│ T4  You played Sanji (−2 DON!!)                                              │
+│ T4  You drew Chopper                                                         │
+│ T3  Zoro attacked your Leader: you lost 1 Life                               │
+└──────────────────────────────────────────────────────────────────────────────┘
+┌─ ADVISOR ────────────────────────────────────────────────────────────────────┐
+│ Give Sanji 1 DON!! (5000) and attack Zoro. Then Luffy takes the              │
+│ last DON!! (6000) and attacks too, so Law can block only one.                │
+└──────────────────────────────────────────────────────────────────────────────┘
+1 Sanji attacks         4 Play Chopper (cost 1)
+2 Luffy attacks         5 Play Usopp (cost 2)
+3 Attach DON!!          6 End turn            ? why   l log
+> 
+```
+
+**v1.5: side by side, about 110 columns**
+
+```text
+CPU · Green Zoro   Life ■■■  Hand 6  Deck 34  Trash 3                 ┌─ ADVISOR ──────────────────────────────┐
+┌──────────┐ ┌──────────┐ ┌┄┄┄┄┄┄┄┄┄┄┐ ┌┄┄┄┄┄┄┄┄┄┄┐ ┌┄┄┄┄┄┄┄┄┄┄┐      │ Give Sanji 1 DON!! (5000) and attack.  │
+│ JINBE    │ │ LAW      │ ┆          ┆ ┆          ┆ ┆          ┆      │ Luffy takes the last DON!! (6000):     │
+│ 4000     │ │ 2000     │ ┆          ┆ ┆          ┆ ┆          ┆      │ Law can block only one.                │
+│ rested   │ │ Blocker  │ ┆          ┆ ┆          ┆ ┆          ┆      └────────────────────────────────────────┘
+└──────────┘ └──────────┘ └┄┄┄┄┄┄┄┄┄┄┘ └┄┄┄┄┄┄┄┄┄┄┘ └┄┄┄┄┄┄┄┄┄┄┘      ┌─ LOG ──────────────────────────────────┐
+             ┌──────────┐ ┌──────────┐                                │ T4  You played Sanji                   │
+             │ ZORO     │ │ STAGE    │                                │ T4  You drew Chopper                   │
+             │ LEADER   │ │ (empty)  │                                │ T3  You lost 1 Life                    │
+             │ 5000     │ │          │                                └────────────────────────────────────────┘
+             └──────────┘ └──────────┘                                ┌─ HAND ─────────────────────────────────┐
+──────────────────────── TURN 4 · MAIN ─────────────────────────      │ 1 Chopper      c1  3000                │
+             ┌──────────┐ ┌──────────┐                                │ 2 Nico Robin   c3  5000                │
+             │ LUFFY    │ │ STAGE    │                                │ 3 Guard Point  c1  Counter             │
+             │ LEADER   │ │ T. SUNNY │                                │ 4 Usopp        c2  2000  On Play       │
+             │ 5000     │ │          │                                └────────────────────────────────────────┘
+             └──────────┘ └──────────┘
+┌──────────┐ ┌──────────┐ ┌──────────┐ ┌┄┄┄┄┄┄┄┄┄┄┐ ┌┄┄┄┄┄┄┄┄┄┄┐
+│ NAMI     │ │ ZORO     │ │ SANJI    │ ┆          ┆ ┆          ┆
+│ 2000     │ │ 5000     │ │ 4000     │ ┆          ┆ ┆          ┆
+│ active   │ │ rested   │ │ Rush NEW │ ┆          ┆ ┆          ┆
+└──────────┘ └──────────┘ └──────────┘ └┄┄┄┄┄┄┄┄┄┄┘ └┄┄┄┄┄┄┄┄┄┄┘
+You · Red Luffy    Life ■■■■  Hand 4  Deck 33  DON!! ●●○○
+←→ select   Enter play/attack   D attach DON!!   ? advisor   L log   E end turn
+```
+
+---
+
 ## v1 — MVP: learn and practice in the terminal
 
 The full definition, build order, design rules and a checkable definition of done are in [MVP.md](MVP.md). In short:
@@ -69,6 +147,8 @@ After learning the rules, a beginner's first real question is "which deck should
 
 6. **A deck editor (`DeckEditor`).** v1 plays custom deck lists and checks them; this adds the interactive builder in the terminal: pick a Leader, search and filter cards (name, color, cost, type, subtype, set), page through results, and see a deck summary (cost curve, colors, counters) with the validator's result after every change. It only offers cards that keep the deck legal, and it fits here because a player choosing a deck from their profile's recommendation will want to adjust it. It contains no rules of its own: it asks v1's `DeckValidator`, and its search and draft model carry over to v2's browser.
 
+7. **Optional: a side-by-side game screen.** The board as card boxes, with the advisor, log and hand in panels beside it (see [Screens by version](#screens-by-version)). It shares a terminal library with the deck editor, and v2's browser replaces it.
+
 v1.5 is rule-based and needs no trained model. ML step 2 later replaces the hand-written measures with a learned player-style model, once v2.1 has collected human games. The starting point for each color's style is [documentation/color-identity.md](documentation/color-identity.md).
 
 ## More leader guides
@@ -98,6 +178,7 @@ TurnRunner ──► Decider ──► WebSocketController (one per browser)
 - The terminal client stays, for debugging.
 - Single-player against the v1 AI. The page stays on GitHub Pages; the game server runs on AWS (see [documentation/hosting-aws.md](documentation/hosting-aws.md))
 - Card names, costs and power shown as text; **no card art**, keeping with the disclaimer in the README
+- The table shows both players' Leader, Stage, Characters, Life, hand, deck, Trash and DON!!, with a coach panel beside it (see [Screens by version](#screens-by-version))
 
 ## v2.1 — Game recording
 
@@ -111,6 +192,7 @@ v1's decision log already is the recording format: seed + decks + each chosen op
 
 - Deck building in the browser, with legality from v1's `DeckValidator`, the search from v1.5's `DeckEditor`, and a deck rating from v1.1's deck-strength model, explained by its features (curve, removal density, keyword density, DON ramp)
 - Online play: vs friend (gamer tag), vs local (region matchmaking), vs global. Each remote player is a `WebSocketController`, as in v2
+- Chat between human players during a game
 - Tournament mode: bracket-style matchups
 - Needs accounts and a hosted game server, so it's the largest jump in hosting cost. On AWS this adds Cognito (accounts), DynamoDB (players, matches, ratings) and autoscaling for the game servers
 
