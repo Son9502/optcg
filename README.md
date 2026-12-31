@@ -95,7 +95,7 @@ Details for each version are in [ROADMAP.md](ROADMAP.md).
 | [MVP.md](MVP.md) | What v1 must do, what works today, the order to build it in, and a checkable definition of done |
 | [ROADMAP.md](ROADMAP.md) | Every version after Phase 2, in detail |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the engine and the offline tools fit together, and the invariants between them |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | How to help, what's open for contributions, and the no-card-text rule |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Why pull requests aren't accepted, how to report a bug, and the no-card-text rule |
 | [CHANGELOG.md](CHANGELOG.md) | What each finished phase delivered |
 | [DEVLOG.md](DEVLOG.md) | What was built by hand, what was AI-assisted, the key prompts used, and what changed through iteration |
 | [documentation/rules.md](documentation/rules.md) | Condensed game rules, as this engine implements them |
@@ -111,7 +111,7 @@ Details for each version are in [ROADMAP.md](ROADMAP.md).
 
 ## Contributing
 
-Bug reports and help with card coverage are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first, in particular the rule that no card text or card art goes into this repo.
+This project is open source but closed to contributions: pull requests aren't accepted. Bug reports are welcome as issues, and you're free to fork it under the MIT License. [CONTRIBUTING.md](CONTRIBUTING.md) explains why, and the rule that no card text or card art goes into this repo.
 
 ## License
 
